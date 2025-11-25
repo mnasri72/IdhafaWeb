@@ -4,6 +4,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { isAdmin } from '../utils/roleHelpers';
 import TrainerProfileModal from '../components/TrainerProfileModal';
+import LockedTrainerProfileModal from '../components/LockedTrainerProfileModal';
 import { useToast } from '../components/ToastContext';
 import AutocompleteInput from '../components/AutocompleteInput';
 
@@ -18,6 +19,7 @@ const TrainersList = () => {
   const [viewMode, setViewMode] = useState('grid');
   const [selectedTrainer, setSelectedTrainer] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [showLockedModal, setShowLockedModal] = useState(false);
   const [searchSuggestions, setSearchSuggestions] = useState([]);
   const [specialtySuggestions, setSpecialtySuggestions] = useState([]);
   const [isGuest, setIsGuest] = useState(false);
@@ -128,20 +130,28 @@ const TrainersList = () => {
 
   const openTrainerProfile = async (trainerId) => {
     try {
-      // Tracking consultation
-      await api.post('/history/trainers/view', { trainerId });
-      // Re-fetch company limits (compteur)
-      await fetchCompanyLimits();
-      // Charger le profil formateur
+      // Check if user is free/guest or has no subscription
+      const isUserFreeOrGuest = !user || user.subscription_status !== 'active';
+      
+      // Load trainer data
       const response = await trainersAPI.getById(trainerId);
       if (!response.data.reviews) {
         response.data.reviews = [];
       }
       setSelectedTrainer(response.data);
-      setShowModal(true);
+
+      if (isUserFreeOrGuest) {
+        // Show locked modal for free/guest users
+        setShowLockedModal(true);
+      } else {
+        // Track consultation and show full modal for paid users
+        await api.post('/history/trainers/view', { trainerId });
+        await fetchCompanyLimits();
+        setShowModal(true);
+      }
     } catch (error) {
       console.error('Failed to fetch trainer profile:', error);
-      toast.show('Veuillez vous connecter et avoir un abonnement actif pour voir les profils complets', 'error');
+      toast.show('Erreur lors du chargement du profil', 'error');
     }
   };
 
@@ -440,6 +450,16 @@ const TrainersList = () => {
           reviews={selectedTrainer.reviews}
           onClose={() => {
             setShowModal(false);
+            setSelectedTrainer(null);
+          }}
+        />
+      )}
+
+      {showLockedModal && selectedTrainer && (
+        <LockedTrainerProfileModal
+          trainer={selectedTrainer.trainer || selectedTrainer}
+          onClose={() => {
+            setShowLockedModal(false);
             setSelectedTrainer(null);
           }}
         />
