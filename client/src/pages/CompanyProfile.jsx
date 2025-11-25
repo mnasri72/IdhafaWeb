@@ -376,7 +376,8 @@ const CompanyProfile = () => {
                         </div>
                         <div>
                           <label className="block text-sm font-medium mb-2">Matricule Fiscale *</label>
-                          <input type="text" value={companyInfo.fiscalId} onChange={(e) => handleCompanyInfoChange('fiscalId', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" required />
+                          <input type="text" value={companyInfo.fiscalId} disabled className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 cursor-not-allowed text-gray-600" required />
+                          <p className="text-xs text-gray-500 mt-1">Le Matricule Fiscale ne peut pas être modifié après l'enregistrement</p>
                         </div>
                         <div>
                           <label className="block text-sm font-medium mb-2">Nom d'utilisateur (interne)</label>

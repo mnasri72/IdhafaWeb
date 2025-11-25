@@ -120,9 +120,17 @@ const Register = () => {
     if (!formData.photo) newErrors.photo = 'Photo requise';
     if (!formData.firstName.trim()) newErrors.firstName = 'Prénom requis';
     if (!formData.lastName.trim()) newErrors.lastName = 'Nom requis';
-    if (!formData.cin.trim()) newErrors.cin = selectedRole === 'company' ? 'Matricule Fiscale requise' : 'CIN requis';
-    if (selectedRole === 'company' && !formData.fiscalId.trim()) {
-      newErrors.fiscalId = 'Matricule Fiscale requise';
+    if (!formData.cin.trim()) {
+      newErrors.cin = selectedRole === 'company' ? 'Matricule Fiscale requise' : 'CIN requis';
+    } else if (selectedRole === 'company' && !/^\d{7}[A-Za-z]$/.test(formData.cin.trim())) {
+      newErrors.cin = 'Format invalide. Utilisez: 7 chiffres + 1 lettre (ex: 1234567R)';
+    }
+    if (selectedRole === 'company') {
+      if (!formData.fiscalId.trim()) {
+        newErrors.fiscalId = 'Matricule Fiscale requise';
+      } else if (!/^\d{7}[A-Za-z]$/.test(formData.fiscalId.trim())) {
+        newErrors.fiscalId = 'Format invalide. Utilisez: 7 chiffres + 1 lettre (ex: 1234567R)';
+      }
     }
     if (!formData.civilite) newErrors.civilite = 'Civilité requise';
     if (!formData.ville) newErrors.ville = 'Ville requise';
@@ -620,13 +628,20 @@ const Register = () => {
                   </label>
                   <input
                     type="text"
-                    value={formData.cin}
-                    onChange={(e) => setFormData({ ...formData, cin: e.target.value })}
+                    maxLength="8"
+                    value={formData.cin.toUpperCase()}
+                    onChange={(e) => {
+                      const value = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+                      if (value.length <= 8) {
+                        setFormData({ ...formData, cin: value });
+                      }
+                    }}
                     className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
                       errors.cin ? 'border-red-300' : 'border-gray-300'
                     }`}
-                    placeholder={selectedRole === 'company' ? 'Matricule Fiscale' : 'Numéro CIN'}
+                    placeholder={selectedRole === 'company' ? '1234567R' : 'Numéro CIN'}
                   />
+                  {selectedRole === 'company' && <p className="text-xs text-gray-500 mt-1">Format: 7 chiffres + 1 lettre (ex: 1234567R)</p>}
                   {errors.cin && <p className="text-red-600 text-sm mt-1">{errors.cin}</p>}
                 </div>
 
@@ -636,13 +651,20 @@ const Register = () => {
                     <label className="block text-sm font-medium text-gray-700 mb-2">Matricule Fiscale *</label>
                     <input
                       type="text"
-                      value={formData.fiscalId}
-                      onChange={(e) => setFormData({ ...formData, fiscalId: e.target.value })}
+                      maxLength="8"
+                      value={formData.fiscalId.toUpperCase()}
+                      onChange={(e) => {
+                        const value = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+                        if (value.length <= 8) {
+                          setFormData({ ...formData, fiscalId: value });
+                        }
+                      }}
                       className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
                         errors.fiscalId ? 'border-red-300' : 'border-gray-300'
                       }`}
-                      placeholder="Matricule Fiscale de l'entreprise"
+                      placeholder="1234567R"
                     />
+                    <p className="text-xs text-gray-500 mt-1">Format: 7 chiffres + 1 lettre (ex: 1234567R)</p>
                     {errors.fiscalId && <p className="text-red-600 text-sm mt-1">{errors.fiscalId}</p>}
                   </div>
                 )}
@@ -889,9 +911,11 @@ const Register = () => {
             {/* STEP 2: Informations professionnelles (Trainer/Company only) */}
             {currentStep === 2 && selectedRole !== 'student' && (
               <>
-                {/* Statut Social */}
+                {/* Statut Social / Statut Juridique */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Statut Social *</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    {selectedRole === 'trainer' ? 'Statut Social *' : 'Statut Juridique *'}
+                  </label>
                   <select
                     value={formData.statutSocial2}
                     onChange={(e) => setFormData({ ...formData, statutSocial2: e.target.value })}
@@ -900,10 +924,26 @@ const Register = () => {
                     }`}
                   >
                     <option value="">Sélectionner un statut</option>
-                    <option value="actif">Actif</option>
-                    <option value="etudiant">Étudiant</option>
-                    <option value="chomeur">Chômeur</option>
-                    <option value="retraite">Retraité</option>
+                    {selectedRole === 'trainer' ? (
+                      <>
+                        <option value="independant">Indépendant</option>
+                        <option value="societe">Société</option>
+                        <option value="portage_salarial">Portage Salarial</option>
+                        <option value="fonctionnaire">Fonctionnaire</option>
+                        <option value="salarie">Salarié</option>
+                        <option value="retraite">Retraité</option>
+                        <option value="autre">Autre</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="sarl">SARL</option>
+                        <option value="suarl">SUARL</option>
+                        <option value="entreprise_individuelle">Entreprise Individuelle</option>
+                        <option value="sa">SA</option>
+                        <option value="association">Association</option>
+                        <option value="cooperative">Coopérative</option>
+                      </>
+                    )}
                   </select>
                   {errors.statutSocial2 && <p className="text-red-600 text-sm mt-1">{errors.statutSocial2}</p>}
                 </div>
