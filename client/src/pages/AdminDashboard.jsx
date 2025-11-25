@@ -5,6 +5,7 @@ import TrainerProfileModal from '../components/TrainerProfileModal';
 import EditUserRoleModal from '../components/EditUserRoleModal';
 import { useToast } from '../components/ToastContext';
 import SearchableSelect from '../components/SearchableSelect';
+import PaymentsTab from '../components/PaymentsTab';
 
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('users');
@@ -346,6 +347,7 @@ const AdminDashboard = () => {
     { id: 'trainings', label: 'Formations', icon: '📚', desc: 'Gérer les formations' },
     { id: 'tenders', label: "Appels d'Offres", icon: '📋', desc: 'Gérer les appels' },
     { id: 'trainers', label: 'Formateurs', icon: '👨‍🏫', desc: 'Gérer les formateurs' },
+    { id: 'payments', label: 'Paiements', icon: '💳', desc: 'Suivi des paiements' },
     { id: 'orders', label: 'Commandes', icon: '🧾', desc: 'Commandes virement' },
     { id: 'stats', label: 'Statistiques', icon: '📊', desc: 'Vue d\'ensemble' },
     { id: 'settings', label: 'Paramètres', icon: '⚙️', desc: 'Configuration' }
@@ -852,6 +854,11 @@ const AdminDashboard = () => {
                 />
               )}
             </div>
+          )}
+
+          {/* Payments Tab */}
+          {activeTab === 'payments' && (
+            <PaymentsTab />
           )}
 
           {/* Orders Tab */}

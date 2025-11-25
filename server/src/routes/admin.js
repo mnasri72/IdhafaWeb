@@ -367,6 +367,164 @@ router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
   }
 });
 
+/* -------------------- PAYMENTS TRACKING -------------------- */
+// GET /api/admin/payments - comprehensive payments/transactions tracking
+router.get('/payments', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { page = 1, limit = 20, type = '', status = '', search = '' } = req.query;
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
+    const offset = (pageNum - 1) * limitNum;
+
+    // Ensure table exists
+    await ensurePaymentsTransactionsTable();
+
+    let params = [];
+    let paramIdx = 1;
+    let where = 'WHERE 1=1';
+
+    // Type filter: 'subscription' or 'training' or 'all'
+    if (type && type !== 'all') {
+      where += ` AND transaction_type = $${paramIdx}`;
+      params.push(type);
+      paramIdx++;
+    }
+
+    // Status filter
+    if (status && status !== 'all') {
+      where += ` AND status = $${paramIdx}`;
+      params.push(status);
+      paramIdx++;
+    }
+
+    // Search filter (by company name, email, or order reference)
+    if (search) {
+      where += ` AND (company_name ILIKE $${paramIdx} OR user_email ILIKE $${paramIdx} OR order_reference ILIKE $${paramIdx} OR payer_name ILIKE $${paramIdx})`;
+      params.push(`%${search}%`);
+      paramIdx++;
+    }
+
+    const query = `
+      SELECT
+        id,
+        transaction_type,
+        order_reference,
+        payer_name,
+        payer_email,
+        company_name,
+        user_email,
+        pack_name,
+        item_name,
+        quantity,
+        unit_price,
+        amount,
+        currency,
+        status,
+        payment_method,
+        created_at,
+        updated_at,
+        COUNT(*) OVER() AS total_count
+      FROM payments_transactions
+      ${where}
+      ORDER BY created_at DESC
+      LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
+    `;
+    params.push(limitNum, offset);
+
+    const result = await pool.query(query, params);
+    const totalCount = result.rows.length ? parseInt(result.rows[0].total_count, 10) : 0;
+
+    // Calculate stats - separate query for cleaner stats
+    const statsParams = [];
+    let statsParamIdx = 1;
+    let statsWhere = 'WHERE 1=1';
+
+    if (type && type !== 'all') {
+      statsWhere += ` AND transaction_type = $${statsParamIdx}`;
+      statsParams.push(type);
+      statsParamIdx++;
+    }
+
+    if (status && status !== 'all') {
+      statsWhere += ` AND status = $${statsParamIdx}`;
+      statsParams.push(status);
+      statsParamIdx++;
+    }
+
+    if (search) {
+      statsWhere += ` AND (company_name ILIKE $${statsParamIdx} OR user_email ILIKE $${statsParamIdx} OR order_reference ILIKE $${statsParamIdx} OR payer_name ILIKE $${statsParamIdx})`;
+      statsParams.push(`%${search}%`);
+      statsParamIdx++;
+    }
+
+    const statsQuery = `
+      SELECT
+        COUNT(*) AS total_transactions,
+        SUM(CASE WHEN status IN ('paid', 'completed') THEN amount ELSE 0 END) AS total_revenue,
+        SUM(CASE WHEN status IN ('paid', 'completed') THEN 1 ELSE 0 END) AS completed_transactions,
+        SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending_transactions,
+        SUM(CASE WHEN transaction_type = 'subscription' AND status IN ('paid', 'completed') THEN amount ELSE 0 END) AS subscription_revenue,
+        SUM(CASE WHEN transaction_type = 'training' AND status IN ('paid', 'completed') THEN amount ELSE 0 END) AS training_revenue
+      FROM payments_transactions
+      ${statsWhere}
+    `;
+
+    const statsResult = await pool.query(statsQuery, statsParams);
+    const stats = statsResult.rows[0] || {};
+
+    res.json({
+      transactions: result.rows,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        totalCount,
+        totalPages: Math.ceil(totalCount / limitNum)
+      },
+      stats: {
+        totalTransactions: parseInt(stats.total_transactions) || 0,
+        totalRevenue: parseFloat(stats.total_revenue) || 0,
+        completedTransactions: parseInt(stats.completed_transactions) || 0,
+        pendingTransactions: parseInt(stats.pending_transactions) || 0,
+        subscriptionRevenue: parseFloat(stats.subscription_revenue) || 0,
+        trainingRevenue: parseFloat(stats.training_revenue) || 0
+      }
+    });
+  } catch (err) {
+    console.error('Admin get payments error:', err);
+    res.status(500).json({ error: 'Failed to fetch payments', details: err.message });
+  }
+});
+
+// Helper function to ensure payments_transactions table exists
+const ensurePaymentsTransactionsTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS payments_transactions (
+        id SERIAL PRIMARY KEY,
+        transaction_type VARCHAR(50) NOT NULL CHECK (transaction_type IN ('subscription', 'training')),
+        order_reference VARCHAR(100),
+        payer_name VARCHAR(255),
+        payer_email VARCHAR(255),
+        company_name VARCHAR(255),
+        user_email VARCHAR(255),
+        pack_name VARCHAR(255),
+        item_name VARCHAR(255),
+        quantity INTEGER DEFAULT 1,
+        unit_price NUMERIC(10,2),
+        amount NUMERIC(10,2) NOT NULL,
+        currency VARCHAR(3) DEFAULT 'DT',
+        status VARCHAR(50) DEFAULT 'pending' CHECK (status IN ('pending', 'completed', 'paid', 'failed', 'refunded')),
+        payment_method VARCHAR(100),
+        notes TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+  } catch (err) {
+    console.warn('ensurePaymentsTransactionsTable error:', err.message);
+  }
+};
+
 export default router;
 
 /* -------------------- ORDERS (Admin) -------------------- */

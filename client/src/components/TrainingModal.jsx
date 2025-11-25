@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './ToastContext';
+import QuotationModal from './QuotationModal';
 
 const TrainingModal = ({ training, trainers, onClose }) => {
   const { user } = useAuth();
   const toast = useToast();
   const [isClosing, setIsClosing] = useState(false);
+  const [showQuotationModal, setShowQuotationModal] = useState(false);
 
   const handleClose = () => {
     setIsClosing(true);
@@ -97,6 +99,15 @@ const TrainingModal = ({ training, trainers, onClose }) => {
 
   return (
     <>
+      {showQuotationModal && (
+        <QuotationModal 
+          training={training} 
+          onClose={() => {
+            setShowQuotationModal(false);
+            handleClose();
+          }} 
+        />
+      )}
       {/* Backdrop */}
       <div
         className={`fixed inset-0 bg-black transition-opacity duration-300 z-40 ${
@@ -252,7 +263,9 @@ const TrainingModal = ({ training, trainers, onClose }) => {
                     </span>
                   </div>
 
-                  <button className="w-full bg-white text-primary-600 font-bold py-3 px-4 rounded-lg hover:bg-gray-50 transition-colors duration-200 border-2 border-primary-300 mb-3">
+                  <button 
+                    onClick={() => setShowQuotationModal(true)}
+                    className="w-full bg-white text-primary-600 font-bold py-3 px-4 rounded-lg hover:bg-gray-50 transition-colors duration-200 border-2 border-primary-300 mb-3">
                     📋 Demander un devis
                   </button>
 

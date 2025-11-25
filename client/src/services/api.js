@@ -55,12 +55,11 @@ export const adminAPI = {
   approveUser: (id) => api.put(`/admin/users/${id}/approve`),
   rejectUser: (id) => api.put(`/admin/users/${id}/reject`),
   updateUser: (id, data) => api.put(`/admin/users/${id}`, data), // e.g. { role: 'trainer' }
-  deleteUser: (id) => api.delete(`/admin/users/${id}`)
+  deleteUser: (id) => api.delete(`/admin/users/${id}`),
+  listOrders: (params) => api.get('/admin/orders', { params }),
+  activateOrder: (id) => api.put(`/admin/orders/${id}/activate`),
+  listPayments: (params) => api.get('/admin/payments', { params })
 };
-
-// Admin orders API
-adminAPI.listOrders = (params) => api.get('/admin/orders', { params });
-adminAPI.activateOrder = (id) => api.put(`/admin/orders/${id}/activate`);
 
 // Abonnement API (after api is initialized)
 export const abonnementAPI = {
