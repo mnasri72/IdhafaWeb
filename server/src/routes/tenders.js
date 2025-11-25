@@ -4,6 +4,60 @@ import { authenticate, optionalAuthenticate, checkSubscription } from '../middle
 
 const router = express.Router();
 
+// Get public tenders (no authentication required) - for public listing
+router.get('/public/list', async (req, res) => {
+  try {
+    const { category, search, status, page = 1, limit = 12 } = req.query;
+    const offset = (page - 1) * limit;
+
+    let query = `
+      SELECT t.id, t.title, t.description, t.category_id, t.company_id, t.location, 
+             t.deadline, t.status, t.created_at, t.views,
+             tc.name as category_name, tc.slug as category_slug,
+             c.company_name, COUNT(*) OVER() as total_count
+      FROM tenders t
+      LEFT JOIN tender_categories tc ON t.category_id = tc.id
+      LEFT JOIN companies c ON t.company_id = c.id
+      WHERE t.status = 'active'
+    `;
+    const params = [];
+    let paramCount = 1;
+
+    if (category) {
+      query += ` AND tc.slug = $${paramCount}`;
+      params.push(category);
+      paramCount++;
+    }
+
+    if (search) {
+      query += ` AND (t.title ILIKE $${paramCount} OR t.description ILIKE $${paramCount})`;
+      params.push(`%${search}%`);
+      paramCount++;
+    }
+
+    query += ` ORDER BY t.created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+    params.push(limit, offset);
+
+    const result = await pool.query(query, params);
+
+    const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
+    const totalPages = Math.ceil(totalCount / limit);
+
+    res.json({
+      tenders: result.rows,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        totalCount,
+        totalPages
+      }
+    });
+  } catch (error) {
+    console.error('Get public tenders error:', error);
+    res.status(500).json({ error: 'Failed to fetch tenders' });
+  }
+});
+
 // Get all tenders with filters (requires authentication - Company or Admin only)
 router.get('/', authenticate, async (req, res) => {
   try {

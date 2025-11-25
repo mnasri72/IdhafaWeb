@@ -32,6 +32,7 @@ export const trainingsAPI = {
 // Tenders API
 export const tendersAPI = {
   getAll: (params) => api.get('/tenders', { params }),
+  getPublic: (params) => api.get('/tenders/public/list', { params }),
   getById: (id) => api.get(`/tenders/${id}`),
   getCategories: () => api.get('/tenders/categories/all'),
   create: (data) => api.post('/tenders', data),

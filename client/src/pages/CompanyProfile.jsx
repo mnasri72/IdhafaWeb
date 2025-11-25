@@ -105,6 +105,12 @@ const CompanyProfile = () => {
       const res = await api.get('/companies/profile');
       const c = res.data.company || res.data;
       if (c) {
+        // Convert relative logo URLs to absolute URLs
+        let logoUrl = c.logo_url || prev.logoUrl;
+        if (logoUrl && !logoUrl.startsWith('http')) {
+          logoUrl = `http://localhost:5000${logoUrl}`;
+        }
+        
         setCompanyInfo(prev => ({
           ...prev,
           companyName: c.company_name || c.companyName || prev.companyName,
@@ -114,7 +120,7 @@ const CompanyProfile = () => {
           phone2: c.phone_2 || prev.phone2,
           email1: c.email_1 || prev.email1,
           email2: c.email_2 || prev.email2,
-          logoUrl: c.logo_url || prev.logoUrl,
+          logoUrl: logoUrl,
           nomUtilisateur: c.nom_utilisateur || prev.nomUtilisateur,
           domain: c.domain || prev.domain,
           domaineActivites: c.domaine_activites || prev.domaineActivites,

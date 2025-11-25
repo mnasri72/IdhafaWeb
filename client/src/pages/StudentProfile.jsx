@@ -25,6 +25,13 @@ const StudentProfile = () => {
   const [profileImagePreview, setProfileImagePreview] = useState(null);
 
   useEffect(() => {
+    // Initialize profile image from user data
+    if (user?.photo_url) {
+      setProfileImagePreview(user.photo_url);
+    }
+  }, [user]);
+
+  useEffect(() => {
     if (activeTab === 'favorites') {
       fetchFavorites();
     }
@@ -47,7 +54,7 @@ const StudentProfile = () => {
     setPersonalInfo(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleProfileImageUpload = (e) => {
+  const handleProfileImageUpload = async (e) => {
     const file = e.target.files[0];
     if (file) {
       if (!file.type.startsWith('image/')) {
@@ -58,11 +65,29 @@ const StudentProfile = () => {
         toast.show('L\'image doit être inférieure à 5MB', 'error');
         return;
       }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setProfileImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
+      setLoading(true);
+      try {
+        // Convert file to base64
+        const reader = new FileReader();
+        reader.onloadend = async () => {
+          try {
+            const res = await api.post('/users/upload-photo', { photo: reader.result });
+            setProfileImagePreview(res.data.photo_url);
+            toast.show('Photo de profil mise à jour', 'success');
+          } catch (error) {
+            console.error('Failed to upload photo:', error);
+            toast.show('Erreur lors de l\'upload de la photo', 'error');
+            setProfileImagePreview(reader.result);
+          } finally {
+            setLoading(false);
+          }
+        };
+        reader.readAsDataURL(file);
+      } catch (error) {
+        console.error('Error reading file:', error);
+        toast.show('Erreur lors de la lecture du fichier', 'error');
+        setLoading(false);
+      }
     }
   };
 

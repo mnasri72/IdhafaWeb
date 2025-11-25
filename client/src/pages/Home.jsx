@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import api from '../services/api';
+import api, { trainingsAPI, trainersAPI, tendersAPI } from '../services/api';
 
 const Home = () => {
   const navigate = useNavigate();
@@ -13,9 +13,9 @@ const Home = () => {
   const [formateurSuggestions, setFormateurSuggestions] = useState([]);
 
   useEffect(() => {
-    api.get('/trainings?limit=4').then(res => setFormations(res.data.trainings || []));
-    api.get('/trainers?limit=4').then(res => setFormateurs(res.data.trainers || []));
-    api.get('/appels-offres?limit=4').then(res => setTenders(res.data.tenders || []));
+    trainingsAPI.getAll({ limit: 4 }).then(res => setFormations(res.data.trainings || [])).catch(err => console.error('Failed to fetch trainings:', err));
+    trainersAPI.getAll({ limit: 4 }).then(res => setFormateurs(res.data.trainers || [])).catch(err => console.error('Failed to fetch trainers:', err));
+    tendersAPI.getPublic({ limit: 4 }).then(res => setTenders(res.data.tenders || [])).catch(err => console.error('Failed to fetch tenders:', err));
   }, []);
 
   // Simulated autocomplete for formations
