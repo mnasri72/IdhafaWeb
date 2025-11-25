@@ -1,0 +1,511 @@
+import express from 'express';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { body, validationResult } from 'express-validator';
+import pool from '../config/database.js';
+import { authenticate } from '../middleware/auth.js';
+import { sendVerificationCode, verifyCode, clearVerification } from '../utils/emailService.js';
+import { resizeBase64Image } from '../utils/imageResizer.js';
+
+const router = express.Router();
+
+// Register
+router.post('/register',
+  [
+    body('email').isEmail().normalizeEmail(),
+    body('password').isLength({ min: 6 }),
+    body('role').isIn(['student', 'company', 'trainer']),
+    body('firstName').trim().notEmpty().isLength({ max: 100 }).withMessage('First name must be at most 100 characters'),
+    body('lastName').trim().notEmpty().isLength({ max: 100 }).withMessage('Last name must be at most 100 characters'),
+    body('phone').optional().isLength({ max: 20 }).withMessage('Phone must be at most 20 characters'),
+    body('cin').optional().isLength({ max: 20 }).withMessage('CIN must be at most 20 characters'),
+    body('domaine').optional().isLength({ max: 255 }).withMessage('Domain must be at most 255 characters')
+  ],
+  async (req, res) => {
+    try {
+      console.log('Register endpoint called with body:', req.body);
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        console.log('Validation errors:', JSON.stringify(errors.array(), null, 2));
+        return res.status(400).json({ 
+          errors: errors.array(),
+          message: errors.array().map(e => `${e.path}: ${e.msg}`).join(', ')
+        });
+      }
+
+      const { email, password, role, firstName, lastName, phone, cin, emailVerified } = req.body;
+      console.log('Extracted data:', { email, role, firstName, lastName, phone, cin, emailVerified });
+
+      // Email verification required for trainers and companies, optional for students
+      if (role !== 'student' && !emailVerified) {
+        console.log('Email not verified for non-student role');
+        return res.status(400).json({ error: 'Email must be verified before registration' });
+      }
+      console.log('Email verified');
+
+      // Check if user exists
+      console.log('Checking if user exists for email:', email);
+      const userExists = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+      console.log('User exists query result:', userExists.rows.length, 'rows found');
+      if (userExists.rows.length > 0) {
+        console.log('User already exists with ID:', userExists.rows[0].id);
+        return res.status(400).json({ error: 'Email already registered' });
+      }
+      console.log('User does not exist, proceeding');
+
+      // Validate field lengths before database operations
+      const fieldValidations = [
+        { field: 'firstName', value: firstName, max: 100 },
+        { field: 'lastName', value: lastName, max: 100 },
+        { field: 'phone', value: phone, max: 20 },
+        { field: 'cin', value: cin, max: 20 },
+        { field: 'domaine', value: req.body.domaine, max: 255 }
+      ];
+
+      for (const validation of fieldValidations) {
+        if (validation.value && validation.value.length > validation.max) {
+          console.error(`❌ Field ${validation.field} exceeds max length of ${validation.max} characters`);
+          return res.status(400).json({
+            error: `${validation.field} field is too long (maximum ${validation.max} characters)`
+          });
+        }
+      }
+
+      // Hash password
+      const hashedPassword = await bcrypt.hash(password, 10);
+
+      // Insert user with is_verified = TRUE since email is already verified
+      console.log('Inserting user into database...');
+      const result = await pool.query(
+        `INSERT INTO users (email, password, role, first_name, last_name, phone, cin, is_verified)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE)
+         RETURNING id, email, role, first_name, last_name`,
+        [email, hashedPassword, role, firstName, lastName, phone, cin]
+      );
+
+      const user = result.rows[0];
+      console.log('User created with ID:', user.id);
+
+      // Create role-specific profile
+      if (role === 'student') {
+        console.log('Creating student profile...');
+        await pool.query('INSERT INTO students (user_id) VALUES ($1)', [user.id]);
+        console.log('Student profile created');
+      } else if (role === 'trainer') {
+        console.log('Creating trainer profile...');
+        const { photo, domaine, motsCles } = req.body;
+        console.log('Trainer data:', { domaine, motsCles: motsCles?.length, photoSize: photo ? `${photo.length} bytes` : 'null' });
+        
+        // Validate domaine length
+        if (domaine && domaine.length > 255) {
+          return res.status(400).json({ error: 'Domaine field is too long (maximum 255 characters)' });
+        }
+        
+        // Validate keywords length
+        if (Array.isArray(motsCles) && motsCles.length > 0) {
+          for (let i = 0; i < motsCles.length; i++) {
+            const keyword = motsCles[i];
+            if (keyword && keyword.length > 100) {
+              return res.status(400).json({ error: `Keyword "${keyword}" is too long (maximum 100 characters)` });
+            }
+          }
+        }
+        
+        // Resize photo if provided
+        let resizedPhoto = null;
+        if (photo) {
+          try {
+            resizedPhoto = await resizeBase64Image(photo, 400, 400);
+            console.log('Photo resized successfully during registration');
+          } catch (error) {
+            console.error('Photo resize error during registration:', error);
+            // If resize fails, use original photo
+            resizedPhoto = photo;
+          }
+        }
+        
+        // Convert motsCles array to PostgreSQL array format
+        const mots_cles_array = Array.isArray(motsCles) && motsCles.length > 0 ? motsCles : null;
+        
+        await pool.query(
+          'INSERT INTO trainers (user_id, photo_url, domaine, mots_cles) VALUES ($1, $2, $3, $4)',
+          [user.id, resizedPhoto || null, domaine || null, mots_cles_array]
+        );
+        console.log('Trainer profile created');
+      } else if (role === 'company') {
+        console.log('Creating company profile...');
+        const { companyName, fiscalId, domain } = req.body;
+        console.log('Company data:', { companyName, fiscalId, domain });
+        
+        // Validate domain length
+        if (domain && domain.length > 255) {
+          return res.status(400).json({ error: 'Domain field is too long (maximum 255 characters)' });
+        }
+        
+        await pool.query(
+          'INSERT INTO companies (user_id, company_name, fiscal_id, domain) VALUES ($1, $2, $3, $4)',
+          [user.id, companyName, fiscalId, domain || null]
+        );
+        console.log('Company profile created');
+      }
+
+      // Clear verification code from database
+      await clearVerification(email);
+
+      // Generate token
+      const token = jwt.sign(
+        { userId: user.id, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: process.env.JWT_EXPIRE }
+      );
+
+      res.status(201).json({
+        message: 'Registration successful',
+        token,
+        user: {
+          id: user.id,
+          email: user.email,
+          role: user.role,
+          firstName: user.first_name,
+          lastName: user.last_name
+        }
+      });
+    } catch (error) {
+      console.error('Registration error:', error);
+      console.error('Error details:', {
+        message: error.message,
+        code: error.code,
+        detail: error.detail,
+        table: error.table,
+        column: error.column,
+        constraint: error.constraint
+      });
+      
+      // Handle specific database validation errors
+      if (error.message && error.message.includes('value too long for type character varying')) {
+        const match = error.message.match(/value too long for type character varying\((\d+)\)/);
+        const limit = match ? match[1] : 'unknown';
+        console.error(`❌ Field exceeds max length of ${limit} characters`);
+        return res.status(400).json({ 
+          error: `Field value too long. Maximum length is ${limit} characters.`,
+          details: process.env.NODE_ENV === 'development' ? error.message : undefined
+        });
+      }
+      
+      if (error.code === '23505') { // Unique constraint violation
+        return res.status(400).json({ 
+          error: 'Email already registered'
+        });
+      }
+      
+      res.status(500).json({ 
+        error: 'Registration failed',
+        details: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+);
+
+// Login
+router.post('/login',
+  [
+    body('email').isEmail().normalizeEmail(),
+    body('password').notEmpty()
+  ],
+  async (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
+
+      const { email, password } = req.body;
+
+      // Get user
+      const result = await pool.query(
+        'SELECT id, email, password, role, first_name, last_name, is_approved FROM users WHERE email = $1',
+        [email]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(401).json({ error: 'Invalid credentials' });
+      }
+
+      const user = result.rows[0];
+
+      // Check if approved (except for students)
+      if (user.role !== 'student' && !user.is_approved) {
+        return res.status(403).json({ error: 'Account pending approval' });
+      }
+
+      // Verify password
+      const isValidPassword = await bcrypt.compare(password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ error: 'Invalid credentials' });
+      }
+
+      // Generate token
+      const token = jwt.sign(
+        { userId: user.id, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: process.env.JWT_EXPIRE }
+      );
+
+      res.json({
+        message: 'Login successful',
+        token,
+        user: {
+          id: user.id,
+          email: user.email,
+          role: user.role,
+          firstName: user.first_name,
+          lastName: user.last_name
+        }
+      });
+    } catch (error) {
+      console.error('Login error:', error);
+      res.status(500).json({ error: 'Login failed' });
+    }
+  }
+);
+
+// Get current user
+router.get('/me', authenticate, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.email, u.role, u.first_name, u.last_name, u.phone, 
+              u.subscription_status, u.subscription_expires_at, u.free_consultations_used
+       FROM users u WHERE u.id = $1`,
+      [req.user.id]
+    );
+
+    res.json({ user: result.rows[0] });
+  } catch (error) {
+    console.error('Get user error:', error);
+    res.status(500).json({ error: 'Failed to get user data' });
+  }
+});
+
+// Get user profile
+router.get('/profile', authenticate, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, email, role, first_name, last_name, phone, subscription_status, subscription_expires_at 
+       FROM users WHERE id = $1`,
+      [req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json({ user: result.rows[0] });
+  } catch (error) {
+    console.error('Error fetching profile:', error);
+    res.status(500).json({ error: 'Failed to fetch profile' });
+  }
+});
+
+// Update user profile
+router.put('/profile', authenticate, async (req, res) => {
+  try {
+    const { firstName, lastName, phone } = req.body;
+
+    // Validation
+    if (!firstName || !lastName) {
+      return res.status(400).json({ error: 'First and last name are required' });
+    }
+
+    // Update database
+    const result = await pool.query(
+      `UPDATE users SET first_name = $1, last_name = $2, phone = $3 WHERE id = $4 
+       RETURNING id, email, role, first_name, last_name, phone, subscription_status`,
+      [firstName, lastName, phone || null, req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json({ user: result.rows[0] });
+  } catch (error) {
+    console.error('Error updating profile:', error);
+    res.status(500).json({ error: 'Failed to update profile' });
+  }
+});
+
+// Check if CIN/Matricule Fiscale is unique
+router.post('/check-cin', async (req, res) => {
+  try {
+    const { cin, role } = req.body;
+
+    if (!cin || !role) {
+      return res.status(400).json({ error: 'CIN and role are required' });
+    }
+
+    let query;
+    let params;
+
+    if (role === 'company') {
+      // Check in companies table for fiscal_id
+      query = 'SELECT id FROM companies WHERE fiscal_id = $1';
+      params = [cin];
+    } else {
+      // Check in users table for cin
+      query = 'SELECT id FROM users WHERE cin = $1';
+      params = [cin];
+    }
+
+    const result = await pool.query(query, params);
+
+    if (result.rows.length > 0) {
+      return res.status(400).json({
+        error: 'Ce CIN/Matricule est déjà utilisé. Vous ne pouvez vous inscrire qu\'une seule fois.'
+      });
+    }
+
+    res.json({ available: true });
+  } catch (error) {
+    console.error('Check CIN error:', error);
+    res.status(500).json({ error: 'Erreur lors de la vérification' });
+  }
+});
+
+// Send verification code to email
+// Send verification code via email
+// NOTE: This endpoint calls sendVerificationCode() which sends an email
+// If you get 500 errors here, the issue is likely:
+// 1. EMAIL_USER or EMAIL_PASSWORD not set in .env
+// 2. Gmail app password incorrect (use 2FA app password, not regular password)
+// 3. SMTP host/port configuration doesn't match email provider
+// Check server console logs for specific error details
+router.post('/send-verification-code', async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    // Validation: Check email is provided
+    if (!email) {
+      return res.status(400).json({ error: 'Email is required' });
+    }
+
+    // Validation: Check email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ error: 'Email invalide' });
+    }
+
+    // Validation: Check if email already exists
+    const userExists = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    if (userExists.rows.length > 0) {
+      return res.status(400).json({ error: 'Cet email est déjà utilisé' });
+    }
+
+    // Call sendVerificationCode - may throw error if SMTP fails
+    const result = await sendVerificationCode(email);
+
+    // Success response
+    res.json({
+      success: true,
+      message: 'Code de vérification envoyé avec succès. Veuillez vérifier votre boîte mail.',
+      email
+    });
+  } catch (error) {
+    // Log detailed error information for debugging
+    console.error('Send verification code error:', error.message);
+    
+    // Return 500 with the actual error message (which now includes helpful context)
+    res.status(500).json({ 
+      error: error.message || 'Erreur lors de l\'envoi du code'
+    });
+  }
+});
+
+// Verify the code submitted by user
+router.post('/verify-code', async (req, res) => {
+  try {
+    const { email, code } = req.body;
+
+    if (!email || !code) {
+      return res.status(400).json({ error: 'Email and code are required' });
+    }
+
+    // Verify the code
+    const result = await verifyCode(email, code);
+
+    if (!result.success) {
+      return res.status(400).json({
+        error: result.message
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Code vérifié avec succès',
+      email
+    });
+  } catch (error) {
+    console.error('Verify code error:', error);
+    res.status(500).json({ error: error.message || 'Erreur lors de la vérification' });
+  }
+});
+
+/**
+ * TEST ENDPOINT: Send a test email to verify SMTP configuration
+ * Usage: POST /api/auth/test-email with body { email: "your-email@example.com" }
+ * This helps debug email configuration issues
+ * 
+ * Returns:
+ * - 200 success: Email was sent successfully
+ * - 500 error: SMTP configuration issue (check .env and server logs)
+ */
+router.post('/test-email', async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ error: 'Email is required' });
+    }
+
+    // Send a simple test email
+    const nodemailer = (await import('nodemailer')).default;
+    const testTransport = nodemailer.createTransport({
+      host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+      port: parseInt(process.env.EMAIL_PORT) || 587,
+      secure: false,
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASSWORD
+      }
+    });
+
+    const info = await testTransport.sendMail({
+      from: process.env.EMAIL_USER,
+      to: email,
+      subject: 'AL-IDHAFA Email Configuration Test',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2>Email Configuration Test</h2>
+          <p>✅ If you received this email, your SMTP configuration is correct!</p>
+          <p><strong>From:</strong> ${process.env.EMAIL_USER}</p>
+          <p><strong>SMTP Host:</strong> ${process.env.EMAIL_HOST || 'smtp.gmail.com'}</p>
+          <p><strong>SMTP Port:</strong> ${process.env.EMAIL_PORT || 587}</p>
+          <p>You can now use the verification code feature in registration.</p>
+        </div>
+      `
+    });
+
+    res.json({
+      success: true,
+      message: 'Test email sent successfully',
+      messageId: info.messageId
+    });
+  } catch (error) {
+    console.error('Test email error:', error.message);
+    res.status(500).json({
+      error: `Email test failed: ${error.message}`,
+      hint: 'Check EMAIL_USER, EMAIL_PASSWORD, EMAIL_HOST, and EMAIL_PORT in .env file'
+    });
+  }
+});
+
+export default router;

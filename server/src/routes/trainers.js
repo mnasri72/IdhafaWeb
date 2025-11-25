@@ -1,0 +1,765 @@
+import express from 'express';
+import pool from '../config/database.js';
+import { authenticate, checkSubscription, optionalAuthenticate } from '../middleware/auth.js';
+
+const router = express.Router();
+
+// Get all trainers with filters (public, with blur indicator for non-subscribed users)
+router.get('/', optionalAuthenticate, async (req, res) => {
+  try {
+    const { specialty, region, search, page = 1, limit = 12 } = req.query;
+    // Determine if requester should be treated as subscribed
+    const isGuest = !req.user;
+    let isSubscribed = req.user && (req.user.subscription_status === 'active' || req.user.role === 'admin');
+    
+    // Determine how many trainers can be viewed without blur
+    // Guest: 5 free
+    // Free plan: 10 total (5 guest + 5 free plan)
+    // Premium: unlimited
+    let clearVisibleCount = isGuest ? 5 : 10;
+    
+    const pageNum = parseInt(page) || 1;
+    const limitNum = parseInt(limit) || 12;
+    const offset = (pageNum - 1) * limitNum;
+
+    // Debug: log current requester and company counters (if any) and compute subscription based on company status
+    try {
+      const uid = req.user?.id || 'anonymous';
+      console.log(`[trainers] request by user=${uid} role=${req.user?.role || 'guest'} subscription_status=${req.user?.subscription_status || 'none'}`);
+      if (req.user && req.user.role === 'company') {
+        const compRow = await pool.query('SELECT id, consultations_restantes_formateur_detail, communications_restantes_formateur, statut_abonnement, awaiting_activation FROM companies WHERE user_id = $1', [req.user.id]);
+        if (compRow.rows.length > 0) {
+          const c = compRow.rows[0];
+          console.log(`[trainers] company id=${c.id} statut_abonnement=${c.statut_abonnement} awaiting_activation=${c.awaiting_activation} consultations_restantes_formateur_detail=${c.consultations_restantes_formateur_detail} communications_restantes_formateur=${c.communications_restantes_formateur}`);
+          // If company has Pack Standard Annuel and not awaiting, present effectively unlimited counters
+          if (c.statut_abonnement === 'Pack Standard Annuel' && c.awaiting_activation === false) {
+            // Company has been activated by admin: treat as subscribed and give unlimited visibility
+            isSubscribed = true;
+            clearVisibleCount = 9999;
+          }
+        } else {
+          console.log('[trainers] no company row found for this user');
+        }
+      }
+    } catch (err) {
+      console.warn('[trainers] failed to fetch company debug info:', err?.message || err);
+    }
+
+    let query = `
+      SELECT 
+        t.*,
+        COALESCE(t.rating, 0)::float AS rating,
+        u.first_name, u.last_name, u.email, u.phone,
+        ROW_NUMBER() OVER (ORDER BY t.rating DESC, t.intervention_count DESC) as row_num,
+        COUNT(*) OVER() as total_count
+      FROM trainers t
+      JOIN users u ON t.user_id = u.id
+      WHERE u.is_approved = TRUE
+    `;
+    const params = [];
+    let paramCount = 1;
+
+    if (specialty) {
+      query += ` AND $${paramCount} = ANY(t.specialties)`;
+      params.push(specialty);
+      paramCount++;
+    }
+
+    if (search) {
+      query += ` AND (u.first_name ILIKE $${paramCount} OR u.last_name ILIKE $${paramCount} OR array_to_string(t.specialties, ' ') ILIKE $${paramCount})`;
+      params.push(`%${search}%`);
+      paramCount++;
+    }
+
+    query += ` ORDER BY t.rating DESC, t.intervention_count DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+    params.push(limitNum, offset);
+
+    const result = await pool.query(query, params);
+
+    const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
+    const totalPages = Math.ceil(totalCount / limitNum);
+
+    // Add blur indicator and mask sensitive info
+    const trainers = result.rows.map((trainer, index) => {
+      const rowNum = trainer.row_num;
+      const isBlurred = rowNum > clearVisibleCount;
+      
+      const trainerData = {
+        ...trainer,
+        isBlurred  // True if this trainer should be displayed blurred
+      };
+
+      // Mask sensitive info if not subscribed
+      if (!isSubscribed) {
+        trainerData.email = 'N/A';
+        trainerData.phone = 'N/A';
+        trainerData.cv_url = null;
+      }
+
+      return trainerData;
+    });
+
+    // Debug: log a summary of why trainers are blurred for this request
+    try {
+      const uid = req.user?.id || 'anonymous';
+      console.log(`[trainers] summary user=${uid} isSubscribed=${isSubscribed} isGuest=${isGuest} clearVisibleCount=${clearVisibleCount} totalCount=${totalCount} returned=${trainers.length}`);
+      // Log first up to 10 trainer blur decisions
+      trainers.slice(0, Math.min(10, trainers.length)).forEach(t => {
+        console.log(`[trainers] trainer id=${t.id} row=${t.row_num} isBlurred=${t.isBlurred} email=${t.email === 'N/A' ? 'masked' : 'visible'} phone=${t.phone === 'N/A' ? 'masked' : 'visible'}`);
+      });
+    } catch (err) {
+      console.warn('[trainers] debug logging failed:', err?.message || err);
+    }
+
+    res.json({
+      trainers,
+      isGuest,
+      clearVisibleCount,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        totalCount,
+        totalPages
+      }
+    });
+  } catch (error) {
+    console.error('Get trainers error:', error);
+    res.status(500).json({ error: 'Failed to fetch trainers' });
+  }
+});
+
+// Get trainer profile
+router.get('/profile', authenticate, async (req, res) => {
+  try {
+    await ensureTrainerProfileColumns();
+
+    const result = await pool.query(
+      `SELECT t.*, u.first_name, u.last_name, u.email, u.phone
+       FROM trainers t
+       JOIN users u ON t.user_id = u.id
+       WHERE t.user_id = $1`,
+      [req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      // Return basic user info if trainer profile doesn't exist yet
+      const userResult = await pool.query(
+        `SELECT id, first_name, last_name, email, phone FROM users WHERE id = $1`,
+        [req.user.id]
+      );
+      return res.json({ trainer: userResult.rows[0] || {} });
+    }
+
+    // Return trainer data with proper formatting
+    const trainer = result.rows[0];
+    res.json({ 
+      trainer: {
+        ...trainer,
+        firstName: trainer.first_name,
+        lastName: trainer.last_name
+      }
+    });
+  } catch (error) {
+    console.error('Get trainer profile error:', error);
+    res.status(500).json({ error: 'Failed to fetch trainer profile' });
+  }
+});
+
+// Update trainer profile
+router.put('/profile', authenticate, async (req, res) => {
+  try {
+    await ensureTrainerProfileColumns();
+
+    const {
+      firstName,
+      lastName,
+      phone,
+      civilite,
+      dateOfBirth,
+      address,
+      city,
+      mobilePhone,
+      website,
+      vehicled,
+      professionalAddress,
+      socialStatus,
+      hourlyRate,
+      availability,
+      competencies,
+      keywords,
+      showCompetencies,
+      showKeywords,
+      socialMedia,
+      mobility
+    } = req.body;
+
+    // Check if trainer exists
+    const trainerExists = await pool.query(
+      'SELECT id FROM trainers WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    // Parse JSON strings if needed
+    let competenciesData = competencies;
+    let keywordsData = keywords;
+    let socialMediaData = socialMedia;
+    let mobilityData = mobility;
+
+    if (typeof competencies === 'string') {
+      competenciesData = JSON.parse(competencies);
+    }
+    if (typeof keywords === 'string') {
+      keywordsData = JSON.parse(keywords);
+    }
+    if (typeof socialMedia === 'string') {
+      socialMediaData = JSON.parse(socialMedia);
+    }
+    if (typeof mobility === 'string') {
+      mobilityData = JSON.parse(mobility);
+    }
+
+    if (trainerExists.rows.length === 0) {
+      // Create trainer profile if doesn't exist
+      await pool.query(
+        `INSERT INTO trainers (
+          user_id, civilite, date_of_birth, address, city, mobile_phone,
+          website, vehicled, professional_address, social_status, hourly_rate,
+          availability_status, competencies, keywords, show_competencies,
+          show_keywords, social_media, mobility
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+        [
+          req.user.id,
+          civilite,
+          dateOfBirth,
+          address,
+          city,
+          mobilePhone,
+          website,
+          vehicled,
+          professionalAddress,
+          socialStatus,
+          hourlyRate,
+          availability,
+          JSON.stringify(competenciesData),
+          keywordsData || [],
+          showCompetencies !== false,
+          showKeywords !== false,
+          JSON.stringify(socialMediaData),
+          JSON.stringify(mobilityData)
+        ]
+      );
+    } else {
+      // Update existing trainer profile
+      await pool.query(
+        `UPDATE trainers 
+         SET civilite = $2, date_of_birth = $3, address = $4, city = $5,
+             mobile_phone = $6, website = $7, vehicled = $8, professional_address = $9,
+             social_status = $10, hourly_rate = $11, availability_status = $12,
+             competencies = $13, keywords = $14, show_competencies = $15,
+             show_keywords = $16, social_media = $17, mobility = $18
+         WHERE user_id = $1`,
+        [
+          req.user.id,
+          civilite,
+          dateOfBirth,
+          address,
+          city,
+          mobilePhone,
+          website,
+          vehicled,
+          professionalAddress,
+          socialStatus,
+          hourlyRate,
+          availability,
+          JSON.stringify(competenciesData),
+          keywordsData || [],
+          showCompetencies !== false,
+          showKeywords !== false,
+          JSON.stringify(socialMediaData),
+          JSON.stringify(mobilityData)
+        ]
+      );
+    }
+
+    // Fetch updated profile
+    const result = await pool.query(
+      `SELECT t.*, u.first_name, u.last_name, u.email, u.phone
+       FROM trainers t
+       JOIN users u ON t.user_id = u.id
+       WHERE t.user_id = $1`,
+      [req.user.id]
+    );
+
+    res.json({ 
+      trainer: result.rows[0],
+      message: 'Trainer profile updated successfully'
+    });
+  } catch (error) {
+    console.error('Update trainer profile error:', error);
+    res.status(500).json({ error: 'Failed to update trainer profile' });
+  }
+});
+
+// Update trainer photo separately
+router.put('/profile/photo', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can update their photo' });
+    }
+
+    const { photo } = req.body;
+
+    if (!photo) {
+      return res.status(400).json({ error: 'Photo is required' });
+    }
+
+    // Validate photo size (max 1MB base64)
+    if (photo.length > 1000000) {
+      return res.status(400).json({ error: 'Photo is too large (max 1MB)' });
+    }
+
+    console.log('Updating trainer photo for user:', req.user.id);
+
+    // Import and resize image
+    const { resizeBase64Image } = await import('../utils/imageResizer.js');
+    let resizedPhoto;
+    try {
+      resizedPhoto = await resizeBase64Image(photo, 400, 400);
+      console.log('Image resized successfully');
+    } catch (error) {
+      console.error('Image resize error:', error);
+      // If resize fails, use original photo
+      resizedPhoto = photo;
+    }
+
+    // Check if trainer exists
+    const existingTrainer = await pool.query(
+      'SELECT id FROM trainers WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    let result;
+
+    if (existingTrainer.rows.length > 0) {
+      // Update photo in trainers table
+      result = await pool.query(
+        `UPDATE trainers 
+         SET photo_url = $1
+         WHERE user_id = $2
+         RETURNING *`,
+        [resizedPhoto, req.user.id]
+      );
+      console.log('Photo updated successfully');
+    } else {
+      // Trainer profile doesn't exist, create it with photo
+      result = await pool.query(
+        `INSERT INTO trainers (user_id, photo_url)
+         VALUES ($1, $2)
+         RETURNING *`,
+        [req.user.id, resizedPhoto]
+      );
+      console.log('Trainer profile created with photo');
+    }
+
+    return res.json({ 
+      success: true, 
+      trainer: result.rows[0], 
+      message: 'Photo updated successfully' 
+    });
+
+  } catch (error) {
+    console.error('ERROR in PUT /profile/photo:', error);
+    console.error('Error message:', error.message);
+    console.error('Error code:', error.code);
+    
+    return res.status(500).json({ 
+      error: 'Failed to update photo',
+      message: error.message
+    });
+  }
+});
+
+
+router.get('/:id', optionalAuthenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await pool.query(`
+      SELECT 
+        t.*,
+        COALESCE(t.rating, 0)::float AS rating,
+        u.first_name, u.last_name, u.email, u.phone, u.created_at as member_since
+      FROM trainers t
+      JOIN users u ON t.user_id = u.id
+      WHERE t.id = $1 AND u.is_approved = TRUE
+    `, [id]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer not found' });
+    }
+
+    const trainer = result.rows[0];
+
+    // Only track a view if there is a logged-in viewer
+      if (req.user?.id && req.user.id !== trainer.user_id) {
+      await pool.query(
+        'INSERT INTO profile_views (viewer_id, viewed_id) VALUES ($1, $2)',
+        [req.user.id, trainer.user_id]
+      );
+
+      // If viewer is a company, enforce company-specific consultation counters unless company has Pack Standard Annuel
+      if (req.user.role === 'company') {
+        try {
+          // Fetch company row for this user
+          const companyRes = await pool.query('SELECT id, consultations_restantes_formateur_detail, statut_abonnement, awaiting_activation FROM companies WHERE user_id = $1 FOR UPDATE', [req.user.id]);
+          if (companyRes.rows.length > 0) {
+            const comp = companyRes.rows[0];
+            // If company has full pack and is not awaiting activation, skip counters
+            if (comp.statut_abonnement === 'Pack Standard Annuel' && comp.awaiting_activation === false) {
+              // unlimited access - do nothing
+            } else {
+              const remaining = comp.consultations_restantes_formateur_detail;
+              if (remaining <= 0) {
+                return res.status(403).json({ error: 'Consultation limit reached. Please upgrade your subscription to view trainer details.' });
+              }
+
+              // Decrement counter
+              await pool.query(
+                'UPDATE companies SET consultations_restantes_formateur_detail = consultations_restantes_formateur_detail - 1 WHERE user_id = $1',
+                [req.user.id]
+              );
+            }
+          }
+        } catch (err) {
+          console.warn('Failed to decrement company consultation counter:', err.message);
+        }
+      }
+    }
+
+    let isSubscribed = req.user && (req.user.subscription_status === 'active' || req.user.role === 'admin');
+    // If requester is a company, treat company pack as subscription
+    if (!isSubscribed && req.user && req.user.role === 'company') {
+      try {
+        const compRow = await pool.query('SELECT statut_abonnement, awaiting_activation FROM companies WHERE user_id = $1', [req.user.id]);
+        if (compRow.rows.length > 0) {
+          const c = compRow.rows[0];
+          if (c.statut_abonnement === 'Pack Standard Annuel' && c.awaiting_activation === false) {
+            isSubscribed = true;
+          }
+        }
+      } catch (err) {
+        console.warn('[trainers] failed to check company subscription for profile view:', err?.message || err);
+      }
+    }
+
+    // Get reviews
+    const reviewsResult = await pool.query(`
+      SELECT r.*, u.first_name, u.last_name
+      FROM reviews r
+      JOIN users u ON r.reviewer_id = u.id
+      WHERE r.reviewee_id = $1
+      ORDER BY r.created_at DESC
+      LIMIT 10
+    `, [trainer.user_id]);
+
+    const safeTrainer = isSubscribed
+      ? trainer
+      : { ...trainer, email: 'N/A', phone: 'N/A', cv_url: null };
+
+    res.json({
+      trainer: safeTrainer,
+      reviews: reviewsResult.rows
+    });
+  } catch (error) {
+    console.error('Get trainer error:', error);
+    res.status(500).json({ error: 'Failed to fetch trainer' });
+  }
+});
+
+// Send invitation to trainer (protected)
+router.post('/:id/invite', authenticate, checkSubscription, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { message } = req.body;
+
+    // Get trainer's user_id
+    const trainerResult = await pool.query('SELECT user_id FROM trainers WHERE id = $1', [id]);
+    if (trainerResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer not found' });
+    }
+
+    const receiver_id = trainerResult.rows[0].user_id;
+
+    // Check if invitation already exists
+    const existingInvitation = await pool.query(
+      'SELECT id FROM invitations WHERE sender_id = $1 AND receiver_id = $2 AND status = $3',
+      [req.user.id, receiver_id, 'pending']
+    );
+
+    if (existingInvitation.rows.length > 0) {
+      return res.status(400).json({ error: 'Invitation already sent' });
+    }
+
+    // Before creating invitation, if sender is company, check communication counters
+    if (req.user.role === 'company') {
+      try {
+        const comp = await pool.query('SELECT communications_restantes_formateur, statut_abonnement, awaiting_activation FROM companies WHERE user_id = $1', [req.user.id]);
+        if (comp.rows.length > 0) {
+          const c = comp.rows[0];
+          // If company has full pack and not awaiting activation, skip counter checks
+          if (c.statut_abonnement === 'Pack Standard Annuel' && c.awaiting_activation === false) {
+            // unlimited communications
+          } else {
+            const commRemaining = c.communications_restantes_formateur;
+            if (commRemaining <= 0) {
+              return res.status(403).json({ error: 'Communication limit reached. Please upgrade your subscription to send invitations.' });
+            }
+
+            // Decrement counter
+            await pool.query('UPDATE companies SET communications_restantes_formateur = communications_restantes_formateur - 1 WHERE user_id = $1', [req.user.id]);
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to check/decrement communication counter:', err.message);
+      }
+    }
+
+    const result = await pool.query(`
+      INSERT INTO invitations (sender_id, receiver_id, message, status)
+      VALUES ($1, $2, $3, 'pending')
+      RETURNING *
+    `, [req.user.id, receiver_id, message]);
+
+    res.status(201).json({ invitation: result.rows[0] });
+  } catch (error) {
+    console.error('Send invitation error:', error);
+    res.status(500).json({ error: 'Failed to send invitation' });
+  }
+});
+
+// Get trainer's invitations (protected)
+router.get('/invitations/received', authenticate, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT i.*, u.first_name, u.last_name, u.email, c.company_name
+      FROM invitations i
+      JOIN users u ON i.sender_id = u.id
+      LEFT JOIN companies c ON c.user_id = u.id
+      WHERE i.receiver_id = $1
+      ORDER BY i.created_at DESC
+    `, [req.user.id]);
+
+    res.json({ invitations: result.rows });
+  } catch (error) {
+    console.error('Get invitations error:', error);
+    res.status(500).json({ error: 'Failed to fetch invitations' });
+  }
+});
+
+// Respond to invitation (protected)
+router.put('/invitations/:id/respond', authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body; // 'accepted' or 'rejected'
+
+    const result = await pool.query(`
+      UPDATE invitations 
+      SET status = $1, responded_at = CURRENT_TIMESTAMP
+      WHERE id = $2 AND receiver_id = $3
+      RETURNING *
+    `, [status, id, req.user.id]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Invitation not found' });
+    }
+
+    res.json({ invitation: result.rows[0] });
+  } catch (error) {
+    console.error('Respond to invitation error:', error);
+    res.status(500).json({ error: 'Failed to respond to invitation' });
+  }
+});
+
+// Add review for trainer (protected)
+router.post('/:id/review', authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    let { rating, comment } = req.body;
+
+    // Validate inputs
+    if (!comment || !comment.trim()) {
+      return res.status(400).json({ error: 'Le commentaire est requis' });
+    }
+
+    if (!rating) {
+      return res.status(400).json({ error: 'La note est requise' });
+    }
+
+    // Convert rating to number
+    rating = parseInt(rating, 10);
+
+    if (isNaN(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ error: 'La note doit être entre 1 et 5' });
+    }
+
+    // Get trainer's user_id
+    const trainerResult = await pool.query('SELECT user_id FROM trainers WHERE id = $1', [id]);
+    if (trainerResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Formateur non trouvé' });
+    }
+
+    const reviewee_id = trainerResult.rows[0].user_id;
+
+    // Check if already reviewed
+    const existingReview = await pool.query(
+      'SELECT id FROM reviews WHERE reviewer_id = $1 AND reviewee_id = $2',
+      [req.user.id, reviewee_id]
+    );
+
+    if (existingReview.rows.length > 0) {
+      return res.status(400).json({ error: 'Vous avez déjà évalué ce formateur' });
+    }
+
+    // Create the review
+    const result = await pool.query(`
+      INSERT INTO reviews (reviewer_id, reviewee_id, rating, comment)
+      VALUES ($1, $2, $3, $4)
+      RETURNING id, reviewer_id, reviewee_id, rating, comment, created_at
+    `, [req.user.id, reviewee_id, rating, comment.trim()]);
+
+    const review = result.rows[0];
+
+    // Update trainer's average rating and total reviews
+    const ratingUpdate = await pool.query(`
+      UPDATE trainers 
+      SET rating = (
+        SELECT COALESCE(AVG(rating), 0)::float FROM reviews WHERE reviewee_id = $1
+      ),
+      total_reviews = (
+        SELECT COUNT(*) FROM reviews WHERE reviewee_id = $1
+      ),
+      updated_at = NOW()
+      WHERE user_id = $1
+      RETURNING rating, total_reviews
+    `, [reviewee_id]);
+
+    res.status(201).json({ 
+      success: true,
+      message: 'Avis ajouté avec succès',
+      review: {
+        ...review,
+        trainerRating: ratingUpdate.rows[0].rating,
+        trainerTotalReviews: ratingUpdate.rows[0].total_reviews
+      }
+    });
+  } catch (error) {
+    console.error('Add review error:', error);
+    res.status(500).json({ error: 'Erreur lors de l\'ajout de l\'avis' });
+  }
+});
+
+// ===== TRAINER PROFILE MANAGEMENT =====
+
+// Ensure trainer profile table has required columns
+const ensureTrainerProfileColumns = async () => {
+  try {
+    // Add all the new columns for enhanced trainer profile
+    await pool.query(`
+      ALTER TABLE trainers 
+      ADD COLUMN IF NOT EXISTS civilite VARCHAR(10),
+      ADD COLUMN IF NOT EXISTS date_of_birth DATE,
+      ADD COLUMN IF NOT EXISTS address VARCHAR(500),
+      ADD COLUMN IF NOT EXISTS city VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS mobile_phone VARCHAR(20),
+      ADD COLUMN IF NOT EXISTS website VARCHAR(500),
+      ADD COLUMN IF NOT EXISTS vehicled VARCHAR(10),
+      ADD COLUMN IF NOT EXISTS professional_address VARCHAR(500),
+      ADD COLUMN IF NOT EXISTS social_status VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS photo_url VARCHAR(500),
+      ADD COLUMN IF NOT EXISTS competencies JSONB DEFAULT '[]',
+      ADD COLUMN IF NOT EXISTS keywords TEXT[] DEFAULT '{}',
+      ADD COLUMN IF NOT EXISTS show_competencies BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_keywords BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS social_media JSONB DEFAULT '{}',
+      ADD COLUMN IF NOT EXISTS mobility JSONB DEFAULT '{}'
+    `);
+  } catch (error) {
+    console.warn('Trainer profile columns check failed:', error.message);
+  }
+};
+
+// Ensure domain_suggestions table exists
+const ensureDomainSuggestionsTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS domain_suggestions (
+      id SERIAL PRIMARY KEY,
+      trainer_id INTEGER NOT NULL REFERENCES trainers(id) ON DELETE CASCADE,
+      domain VARCHAR(255) NOT NULL,
+      description TEXT,
+      status VARCHAR(50) DEFAULT 'pending',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+};
+
+// Get domain suggestions
+router.get('/domain-suggestions', authenticate, async (req, res) => {
+  try {
+    await ensureDomainSuggestionsTable();
+
+    const trainer = await pool.query(
+      'SELECT id FROM trainers WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (trainer.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer profile not found' });
+    }
+
+    const result = await pool.query(
+      'SELECT * FROM domain_suggestions WHERE trainer_id = $1 ORDER BY created_at DESC',
+      [trainer.rows[0].id]
+    );
+
+    res.json({ suggestions: result.rows });
+  } catch (error) {
+    console.error('Get domain suggestions error:', error);
+    res.status(500).json({ error: 'Failed to fetch domain suggestions' });
+  }
+});
+
+// Submit domain suggestion
+router.post('/domain-suggestions', authenticate, async (req, res) => {
+  try {
+    await ensureDomainSuggestionsTable();
+
+    const { domain, description } = req.body;
+
+    if (!domain) {
+      return res.status(400).json({ error: 'Domain is required' });
+    }
+
+    const trainer = await pool.query(
+      'SELECT id FROM trainers WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (trainer.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer profile not found' });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO domain_suggestions (trainer_id, domain, description, status)
+       VALUES ($1, $2, $3, 'pending')
+       RETURNING *`,
+      [trainer.rows[0].id, domain, description]
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    console.error('Submit domain suggestion error:', error);
+    res.status(500).json({ error: 'Failed to submit domain suggestion' });
+  }
+});
+
+export default router;

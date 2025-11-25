@@ -1,0 +1,771 @@
+import express from 'express';
+import pool from '../config/database.js';
+import { authenticate } from '../middleware/auth.js';
+import multer from 'multer';
+import path from 'path';
+import fs from 'fs';
+import { sendMail } from '../utils/emailService.js';
+
+
+const router = express.Router();
+
+// Ensure company_orders table exists
+const ensureCompanyOrdersTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS company_orders (
+        id SERIAL PRIMARY KEY,
+        company_id INTEGER REFERENCES companies(id) ON DELETE CASCADE,
+        order_reference VARCHAR(32) UNIQUE NOT NULL,
+        pack_name VARCHAR(100) NOT NULL,
+        amount NUMERIC(10,2) NOT NULL,
+        status VARCHAR(50) DEFAULT 'pending',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+  } catch (error) {
+    console.warn('company_orders table setup error:', error.message);
+  }
+};
+
+// Helper to generate unique order reference
+function generateOrderReference() {
+  return 'CMD-' + Math.random().toString(36).substr(2, 8).toUpperCase() + Date.now().toString().slice(-5);
+}
+
+// Finalize offline payment (virement bancaire)
+router.post('/abonnement/finaliser', authenticate, async (req, res) => {
+  try {
+    await ensureCompaniesTable();
+    await ensureCompanyOrdersTable();
+
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can finalize orders' });
+    }
+
+    // Get company
+    const companyRes = await pool.query('SELECT * FROM companies WHERE user_id = $1', [req.user.id]);
+    if (companyRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Company profile not found' });
+    }
+    const company = companyRes.rows[0];
+
+    // Create order
+    const orderReference = generateOrderReference();
+    const packName = 'Pack Standard Annuel';
+    const amount = 100.00;
+    const orderRes = await pool.query(
+      `INSERT INTO company_orders (company_id, order_reference, pack_name, amount)
+       VALUES ($1, $2, $3, $4) RETURNING *`,
+      [company.id, orderReference, packName, amount]
+    );
+
+    // Set awaiting_activation in company profile (add column if needed)
+    try {
+      await pool.query(`ALTER TABLE companies ADD COLUMN IF NOT EXISTS awaiting_activation BOOLEAN DEFAULT false`);
+    } catch (e) {}
+    await pool.query('UPDATE companies SET awaiting_activation = true WHERE id = $1', [company.id]);
+
+    // Send email with RIB and order reference
+    const rib = process.env.RIB_BANCAIRE || 'RIB: 123 456 789 00000000000 - Banque: AL-IDHAFA';
+    const mailOptions = {
+      to: company.email_1 || company.email || req.user.email,
+      subject: 'Confirmation de Commande - Paiement par Virement Bancaire',
+      html: `
+        <div style="font-family: Arial,sans-serif;max-width:600px;margin:0 auto;">
+          <h2 style="color:#4F46E5;">Confirmation de Commande</h2>
+          <p>Bonjour ${company.company_name},</p>
+          <p>Votre commande pour le <b>Pack Standard Annuel</b> (100 DT) a bien été enregistrée.</p>
+          <p><b>Référence de commande :</b> <span style="color:#4F46E5;">${orderReference}</span></p>
+          <p>Merci d'effectuer le virement sur le compte suivant :</p>
+          <div style="background:#F3F4F6;padding:16px;border-radius:8px;margin:16px 0;">
+            <b>${rib}</b>
+          </div>
+          <p>Merci d'indiquer la référence de commande dans le motif du virement.</p>
+          <p>Votre accès illimité sera activé dès réception du paiement.</p>
+          <hr/>
+          <p style="font-size:12px;color:#888;">AL-IDHAFA - Plateforme de Formation</p>
+        </div>
+      `
+    };
+    await sendMail(mailOptions);
+
+    res.json({ success: true, order: orderRes.rows[0], reference: orderReference });
+  } catch (error) {
+    console.error('Error finalizing offline payment:', error);
+    res.status(500).json({ error: 'Erreur lors de la finalisation de la commande' });
+  }
+});
+
+// GET /api/companies/abonnement/info - returns pack info and payment details (RIB)
+router.get('/abonnement/info', authenticate, async (req, res) => {
+  try {
+    await ensureCompaniesTable();
+
+    // Get company if exists
+    const companyRes = await pool.query('SELECT id, company_name, statut_abonnement, awaiting_activation FROM companies WHERE user_id = $1', [req.user.id]);
+    const company = companyRes.rows[0] || null;
+
+    const packName = 'Pack Standard Annuel';
+    const amount = 100.00;
+    const rib = process.env.RIB_BANCAIRE || 'RIB: 123 456 789 00000000000 - Banque: AL-IDHAFA';
+
+    res.json({
+      pack: { name: packName, amount },
+      payment: { rib },
+      company: company ? { id: company.id, company_name: company.company_name, statut_abonnement: company.statut_abonnement, awaiting_activation: company.awaiting_activation } : null
+    });
+  } catch (error) {
+    console.error('Error fetching abonnement info:', error);
+    res.status(500).json({ error: 'Failed to fetch abonnement info' });
+  }
+});
+
+// Configure multer for logo uploads
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadDir = path.join(process.cwd(), 'uploads', 'logos');
+    // Create directory if it doesn't exist
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    // Generate unique filename with timestamp
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, 'logo-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const upload = multer({
+  storage: storage,
+  limits: {
+    fileSize: parseInt(process.env.MAX_FILE_SIZE) || 5242880 // 5MB default
+  },
+  fileFilter: (req, file, cb) => {
+    // Check if file is an image
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only image files are allowed'), false);
+    }
+  }
+});
+
+// Ensure companies table exists
+const ensureCompaniesTable = async () => {
+  try {
+    // First create the table if it doesn't exist
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS companies (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        company_name VARCHAR(255) NOT NULL,
+        fiscal_id VARCHAR(50) UNIQUE NOT NULL,
+        logo_url VARCHAR(500),
+        nom_utilisateur VARCHAR(255),
+        domain VARCHAR(255),
+        domaine_activites VARCHAR(255),
+        address_1 VARCHAR(500),
+        address_2 VARCHAR(500),
+        phone_1 VARCHAR(20),
+        phone_2 VARCHAR(20),
+        email_1 VARCHAR(255),
+        email_2 VARCHAR(255),
+        responsible_name VARCHAR(255),
+        responsible_title VARCHAR(255),
+        responsible_email VARCHAR(255),
+        responsible_phone VARCHAR(20),
+        company_type VARCHAR(100)[],
+        statut_abonnement VARCHAR(100) DEFAULT 'Test Gratuit',
+        consultations_restantes_formateur_detail INTEGER DEFAULT 10,
+        communications_restantes_formateur INTEGER DEFAULT 10,
+        consultations_restantes_appels_offres INTEGER DEFAULT 10,
+        awaiting_activation BOOLEAN DEFAULT false,
+        date_fin_abonnement_gratuit DATE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    // Add missing columns if they don't exist
+    const columnsToAdd = [
+      'nom_utilisateur VARCHAR(255)',
+      'domaine_activites VARCHAR(255)',
+      'phone_1 VARCHAR(20)',
+      'phone_2 VARCHAR(20)',
+      'email_1 VARCHAR(255)',
+      'email_2 VARCHAR(255)',
+      'responsible_name VARCHAR(255)',
+      'responsible_title VARCHAR(255)',
+      'responsible_email VARCHAR(255)',
+      'responsible_phone VARCHAR(20)',
+      'company_type VARCHAR(100)[]',
+      'statut_abonnement VARCHAR(100) DEFAULT \'Test Gratuit\'',
+      'consultations_restantes_formateur_detail INTEGER DEFAULT 10',
+      'communications_restantes_formateur INTEGER DEFAULT 10',
+      'consultations_restantes_appels_offres INTEGER DEFAULT 10',
+      'awaiting_activation BOOLEAN DEFAULT false',
+      'date_fin_abonnement_gratuit DATE'
+    ];
+
+    for (const columnDef of columnsToAdd) {
+      const columnName = columnDef.split(' ')[0];
+      try {
+        await pool.query(`ALTER TABLE companies ADD COLUMN IF NOT EXISTS ${columnDef}`);
+        console.log(`✓ Added column ${columnName} to companies table`);
+      } catch (error) {
+        // Column might already exist or other error
+        console.log(`Note: Column ${columnName} check:`, error.message.substring(0, 50));
+      }
+    }
+
+  } catch (error) {
+    console.warn('Companies table setup error:', error.message);
+  }
+};
+
+const ensureConsultationRequestsTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS consultation_requests (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        subject VARCHAR(255) NOT NULL,
+        message TEXT NOT NULL,
+        preferred_date DATE,
+        status VARCHAR(50) DEFAULT 'pending',
+        admin_response TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+  } catch (error) {
+    console.warn('Consultation requests table may already exist:', error.message);
+  }
+};
+
+// Get company profile
+router.get('/profile', authenticate, async (req, res) => {
+  try {
+    await ensureCompaniesTable();
+
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can access company profile' });
+    }
+
+    const result = await pool.query(
+      `SELECT c.* FROM companies c 
+       JOIN users u ON c.user_id = u.id 
+       WHERE u.id = $1`,
+      [req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      // Company doesn't have profile yet, return user data
+      const userResult = await pool.query(
+        `SELECT id, email, role, first_name, last_name, phone FROM users WHERE id = $1`,
+        [req.user.id]
+      );
+      return res.json({ company: userResult.rows[0] });
+    }
+
+    res.json({ company: result.rows[0] });
+  } catch (error) {
+    console.error('Error fetching company profile:', error);
+    res.status(500).json({ error: 'Failed to fetch company profile' });
+  }
+});
+
+// Get company activity/history
+router.get('/history', authenticate, async (req, res) => {
+  try {
+    await ensureCompaniesTable();
+
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can access company history' });
+    }
+
+    // Get company record
+    const compRes = await pool.query('SELECT id, user_id, company_name, statut_abonnement FROM companies WHERE user_id = $1', [req.user.id]);
+    if (compRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Company profile not found' });
+    }
+
+    const company = compRes.rows[0];
+
+    // 1) Trainers consulted by this company (via profile_views)
+    const trainersConsultedRes = await pool.query(
+      `SELECT DISTINCT t.id, u.first_name, u.last_name, t.cv_url, t.photo_url, pv.viewed_at
+       FROM profile_views pv
+       JOIN users u ON u.id = pv.viewed_id
+       JOIN trainers t ON t.user_id = u.id
+       WHERE pv.viewer_id = $1
+       ORDER BY pv.viewed_at DESC
+       LIMIT 100`,
+      [req.user.id]
+    );
+
+    // 2) Trainings consulted by this company (via profile_views with training IDs)
+    const trainingsConsultedRes = await pool.query(
+      `SELECT DISTINCT tr.id, tr.title, tr.slug, tr.price, tr.duration_days, tr.image_url, pv.viewed_at
+       FROM profile_views pv
+       JOIN trainings tr ON tr.id::text = pv.viewed_id::text
+       WHERE pv.viewer_id = $1 AND pv.viewed_id::text ~ '^[0-9]+$'
+       ORDER BY pv.viewed_at DESC
+       LIMIT 100`,
+      [req.user.id]
+    );
+
+    // 3) Tenders consulted by this company (via tenders views counter, but we can track via profile_views too)
+    const tendersConsultedRes = await pool.query(
+      `SELECT DISTINCT t.id, t.title, t.description, t.location, t.deadline, t.views, pv.viewed_at
+       FROM profile_views pv
+       JOIN tenders t ON t.id::text = pv.viewed_id::text
+       WHERE pv.viewer_id = $1 AND pv.viewed_id::text ~ '^[0-9]+$'
+       ORDER BY pv.viewed_at DESC
+       LIMIT 100`,
+      [req.user.id]
+    );
+
+    // 2) Trainers this company invited (invitations sent)
+    const invitationsSentRes = await pool.query(
+      `SELECT i.id, i.receiver_id, i.message, i.status, i.created_at, u.first_name, u.last_name, c.company_name as receiver_company
+       FROM invitations i
+       LEFT JOIN users u ON u.id = i.receiver_id
+       LEFT JOIN companies c ON c.user_id = i.receiver_id
+       WHERE i.sender_id = $1
+       ORDER BY i.created_at DESC
+       LIMIT 100`,
+      [req.user.id]
+    );
+
+    // 3) Consultation requests submitted by this company
+    const consultationRequestsRes = await pool.query(
+      `SELECT id, subject, message, preferred_date, status, created_at, updated_at
+       FROM consultation_requests
+       WHERE user_id = $1
+       ORDER BY created_at DESC
+       LIMIT 100`,
+      [req.user.id]
+    );
+
+    // 4) Tenders (appels d'offres) published by this company
+    const tendersRes = await pool.query(
+      `SELECT id, title, status, created_at, deadline
+       FROM tenders
+       WHERE company_id = $1
+       ORDER BY created_at DESC
+       LIMIT 100`,
+      [company.id]
+    );
+
+    // 5) Views on the company's profile (who viewed this company's page)
+    const profileViewsRes = await pool.query(
+      `SELECT pv.id, pv.viewer_id, pv.viewed_at, u.first_name, u.last_name, u.role
+       FROM profile_views pv
+       LEFT JOIN users u ON u.id = pv.viewer_id
+       WHERE pv.viewed_id = $1
+       ORDER BY pv.viewed_at DESC
+       LIMIT 100`,
+      [req.user.id]
+    );
+
+    // 6) Aggregated subscription info
+    const userRes = await pool.query('SELECT subscription_status, subscription_expires_at FROM users WHERE id = $1', [req.user.id]);
+
+    res.json({
+      company: {
+        id: company.id,
+        user_id: company.user_id,
+        company_name: company.company_name,
+        statut_abonnement: company.statut_abonnement
+      },
+      subscription: userRes.rows[0] || {},
+      trainersConsulted: trainersConsultedRes.rows,
+      trainingsConsulted: trainingsConsultedRes.rows,
+      tendersConsulted: tendersConsultedRes.rows,
+      invitationsSent: invitationsSentRes.rows,
+      consultationRequests: consultationRequestsRes.rows,
+      tenders: tendersRes.rows,
+      profileViews: profileViewsRes.rows
+    });
+  } catch (error) {
+    console.error('Error fetching company history:', error);
+    res.status(500).json({ error: 'Failed to fetch company history' });
+  }
+});
+
+// Update company profile
+router.put('/profile', authenticate, async (req, res) => {
+  try {
+    await ensureCompaniesTable();
+
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can update company profile' });
+    }
+
+    const {
+      companyName,
+      fiscalId,
+      logoUrl,
+      nomUtilisateur,
+      domain,
+      domaineActivites,
+      address,
+      address2,
+      city,
+      phone1,
+      phone2,
+      email1,
+      email2,
+      responsiblePerson,
+      responsibleTitle,
+      responsibleEmail,
+      responsiblePhone,
+      companyType,
+      statutAbonnement,
+      consultationsRestantesFormateurDetail,
+      communicationsRestantesFormateur,
+      consultationsRestantesAppelsOffres,
+      dateFinAbonnementGratuit
+    } = req.body;
+
+    // Required fields validation
+    if (!companyName || !fiscalId) {
+      return res.status(400).json({ error: 'Company name and fiscal ID are required' });
+    }
+
+    // Check if company profile exists
+    const existingCompany = await pool.query(
+      'SELECT id FROM companies WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    let result;
+
+    // Normalize companyType if it's a JSON/string
+    let companyTypeArr = companyType;
+    if (typeof companyType === 'string' && companyType.trim().startsWith('[')) {
+      try {
+        companyTypeArr = JSON.parse(companyType);
+      } catch (e) {
+        companyTypeArr = companyType.split(',').map(s => s.trim()).filter(Boolean);
+      }
+    }
+
+    if (existingCompany.rows.length > 0) {
+      // Update existing company profile with extended fields
+      result = await pool.query(
+        `UPDATE companies
+         SET company_name = $1,
+             fiscal_id = $2,
+             logo_url = $3,
+             nom_utilisateur = $4,
+             domain = $5,
+             domaine_activites = $6,
+             address_1 = $7,
+             address_2 = $8,
+             phone_1 = $9,
+             phone_2 = $10,
+             email_1 = $11,
+             email_2 = $12,
+             responsible_name = $13,
+             responsible_title = $14,
+             responsible_email = $15,
+             responsible_phone = $16,
+             company_type = $17,
+             statut_abonnement = $18,
+             consultations_restantes_formateur_detail = $19,
+             communications_restantes_formateur = $20,
+             consultations_restantes_appels_offres = $21,
+             date_fin_abonnement_gratuit = $22
+         WHERE user_id = $23
+         RETURNING *`,
+        [
+          companyName,
+          fiscalId,
+          logoUrl || null,
+          nomUtilisateur || null,
+          domain || null,
+          domaineActivites || null,
+          address || null,
+          address2 || null,
+          phone1 || null,
+          phone2 || null,
+          email1 || null,
+          email2 || null,
+          responsiblePerson || null,
+          responsibleTitle || null,
+          responsibleEmail || null,
+          responsiblePhone || null,
+          companyTypeArr || null,
+          statutAbonnement || null,
+          consultationsRestantesFormateurDetail || 10,
+          communicationsRestantesFormateur || 10,
+          consultationsRestantesAppelsOffres || 10,
+          dateFinAbonnementGratuit || null,
+          req.user.id
+        ]
+      );
+    } else {
+      // Create new company profile with extended fields
+      result = await pool.query(
+        `INSERT INTO companies (
+           user_id, company_name, fiscal_id, logo_url, nom_utilisateur, domain, domaine_activites,
+           address_1, address_2, phone_1, phone_2, email_1, email_2,
+           responsible_name, responsible_title, responsible_email, responsible_phone,
+           company_type, statut_abonnement, consultations_restantes_formateur_detail,
+           communications_restantes_formateur, consultations_restantes_appels_offres, date_fin_abonnement_gratuit
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+         RETURNING *`,
+        [
+          req.user.id,
+          companyName,
+          fiscalId,
+          logoUrl || null,
+          nomUtilisateur || null,
+          domain || null,
+          domaineActivites || null,
+          address || null,
+          address2 || null,
+          phone1 || null,
+          phone2 || null,
+          email1 || null,
+          email2 || null,
+          responsiblePerson || null,
+          responsibleTitle || null,
+          responsibleEmail || null,
+          responsiblePhone || null,
+          companyTypeArr || null,
+          statutAbonnement || null,
+          consultationsRestantesFormateurDetail || 10,
+          communicationsRestantesFormateur || 10,
+          consultationsRestantesAppelsOffres || 10,
+          dateFinAbonnementGratuit || null
+        ]
+      );
+    }
+
+    res.json({ company: result.rows[0], message: 'Company profile updated successfully' });
+  } catch (error) {
+    console.error('Error updating company profile:', error);
+    res.status(500).json({ error: 'Failed to update company profile' });
+  }
+});
+
+// Upload company logo
+router.post('/upload-logo', authenticate, upload.single('logo'), async (req, res) => {
+  try {
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can upload logos' });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+
+    // Create logo URL (relative path for serving)
+    const logoUrl = `/uploads/logos/${req.file.filename}`;
+
+    // Update company profile with logo URL
+    await pool.query(
+      'UPDATE companies SET logo_url = $1 WHERE user_id = $2',
+      [logoUrl, req.user.id]
+    );
+
+    res.json({
+      logoUrl,
+      message: 'Logo uploaded successfully'
+    });
+  } catch (error) {
+    console.error('Error uploading logo:', error);
+    res.status(500).json({ error: 'Failed to upload logo' });
+  }
+});
+
+// Get company favorites (trainers)
+router.get('/favorites/trainers', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can access this' });
+    }
+
+    const result = await pool.query(
+      `SELECT t.* FROM trainers t
+       WHERE t.id IN (
+         SELECT trainer_id FROM favorites WHERE user_id = $1 AND type = 'trainer'
+       )
+       ORDER BY t.created_at DESC`,
+      [req.user.id]
+    );
+
+    res.json({ trainers: result.rows });
+  } catch (error) {
+    console.error('Error fetching favorite trainers:', error);
+    res.status(500).json({ error: 'Failed to fetch favorite trainers' });
+  }
+});
+
+// Remove favorite trainer
+router.delete('/favorites/trainers/:trainerId', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can manage favorites' });
+    }
+
+    const { trainerId } = req.params;
+
+    await pool.query(
+      'DELETE FROM favorites WHERE user_id = $1 AND trainer_id = $2 AND type = $3',
+      [req.user.id, trainerId, 'trainer']
+    );
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error removing favorite trainer:', error);
+    res.status(500).json({ error: 'Failed to remove favorite trainer' });
+  }
+});
+
+// Get company favorites (trainings)
+router.get('/favorites/trainings', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can access this' });
+    }
+
+    const result = await pool.query(
+      `SELECT t.* FROM trainings t
+       WHERE t.id IN (
+         SELECT training_id FROM favorites WHERE user_id = $1 AND type = 'training'
+       )
+       ORDER BY t.created_at DESC`,
+      [req.user.id]
+    );
+
+    res.json({ trainings: result.rows });
+  } catch (error) {
+    console.error('Error fetching favorite trainings:', error);
+    res.status(500).json({ error: 'Failed to fetch favorite trainings' });
+  }
+});
+
+// Remove favorite training
+router.delete('/favorites/trainings/:trainingId', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can manage favorites' });
+    }
+
+    const { trainingId } = req.params;
+
+    await pool.query(
+      'DELETE FROM favorites WHERE user_id = $1 AND training_id = $2 AND type = $3',
+      [req.user.id, trainingId, 'training']
+    );
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error removing favorite training:', error);
+    res.status(500).json({ error: 'Failed to remove favorite training' });
+  }
+});
+
+// Get consultation requests
+router.get('/consultation-requests', authenticate, async (req, res) => {
+  try {
+    await ensureConsultationRequestsTable();
+
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can access this' });
+    }
+
+    const result = await pool.query(
+      `SELECT * FROM consultation_requests 
+       WHERE user_id = $1
+       ORDER BY created_at DESC`,
+      [req.user.id]
+    );
+
+    res.json({ requests: result.rows || [] });
+  } catch (error) {
+    console.error('Error fetching consultation requests:', error);
+    res.status(500).json({ error: 'Failed to fetch consultation requests' });
+  }
+});
+
+// Submit consultation request
+router.post('/consultation-request', authenticate, async (req, res) => {
+  try {
+    await ensureConsultationRequestsTable();
+
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can submit consultation requests' });
+    }
+
+    const { subject, message, preferredDate } = req.body;
+
+    if (!subject || !message) {
+      return res.status(400).json({ error: 'Subject and message are required' });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO consultation_requests (user_id, subject, message, preferred_date, status, created_at)
+       VALUES ($1, $2, $3, $4, 'pending', NOW())
+       RETURNING *`,
+      [req.user.id, subject, message, preferredDate || null]
+    );
+
+    res.status(201).json({ request: result.rows[0] });
+  } catch (error) {
+    console.error('Error submitting consultation request:', error);
+    res.status(500).json({ error: 'Failed to submit consultation request' });
+  }
+});
+
+// Update company subscription status
+router.put('/abonnement', authenticate, async (req, res) => {
+  try {
+    await ensureCompaniesTable();
+
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can update subscription' });
+    }
+
+    const { statut_abonnement } = req.body;
+
+    if (!statut_abonnement) {
+      return res.status(400).json({ error: 'Subscription status is required' });
+    }
+
+    // Check if company profile exists
+    const existingCompany = await pool.query(
+      'SELECT id FROM companies WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (existingCompany.rows.length === 0) {
+      return res.status(404).json({ error: 'Company profile not found' });
+    }
+
+    // Update subscription status
+    const result = await pool.query(
+      `UPDATE companies
+       SET statut_abonnement = $1
+       WHERE user_id = $2
+       RETURNING *`,
+      [statut_abonnement, req.user.id]
+    );
+
+    res.json({
+      company: result.rows[0],
+      message: 'Subscription updated successfully'
+    });
+  } catch (error) {
+    console.error('Error updating subscription:', error);
+    res.status(500).json({ error: 'Failed to update subscription' });
+  }
+});
+
+export default router;

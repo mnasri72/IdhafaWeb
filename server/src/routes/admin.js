@@ -1,0 +1,466 @@
+/* import express from 'express';
+import pool from '../config/database.js';
+import { authenticate } from '../middleware/auth.js';
+import { sendMail } from '../utils/emailService.js';
+import { sendMail } from '../utils/emailService.js';
+
+const router = express.Router();
+
+// Middleware to make sure only admins can access
+const requireAdmin = (req, res, next) => {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  next();
+};
+
+// Ensure company_orders table exists (defensive - in case companies route hasn't been hit)
+const ensureCompanyOrdersTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS company_orders (
+        id SERIAL PRIMARY KEY,
+        company_id INTEGER REFERENCES companies(id) ON DELETE CASCADE,
+        order_reference VARCHAR(32) UNIQUE NOT NULL,
+        pack_name VARCHAR(100) NOT NULL,
+        amount NUMERIC(10,2) NOT NULL,
+        status VARCHAR(50) DEFAULT 'pending',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+  } catch (err) {
+    console.warn('ensureCompanyOrdersTable error:', err.message);
+  }
+};
+
+// ✅ GET /api/admin/users
+// Returns a list of users with pagination
+router.get('/users', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { search = '', page = 1, limit = 20 } = req.query;
+    const offset = (page - 1) * limit;
+
+    let query = `
+      SELECT 
+        id, email, role, first_name, last_name, 
+        is_approved, subscription_status, created_at,
+        COUNT(*) OVER() AS total_count
+      FROM users
+      WHERE 1=1
+    `;
+
+    const params = [];
+    let count = 1;
+
+    if (search) {
+      query += ` AND (email ILIKE $${count} OR first_name ILIKE $${count} OR last_name ILIKE $${count})`;
+      params.push(`%${search}%`);
+      count++;
+    }
+
+    query += ` ORDER BY created_at DESC LIMIT $${count} OFFSET $${count + 1}`;
+    params.push(limit, offset);
+
+    const result = await pool.query(query, params);
+
+    const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
+    const totalPages = Math.ceil(totalCount / limit);
+
+    res.json({
+      users: result.rows,
+      pagination: { page: parseInt(page), limit: parseInt(limit), totalCount, totalPages }
+    });
+  } catch (error) {
+    console.error('Admin users fetch error:', error);
+    res.status(500).json({ error: 'Failed to fetch users' });
+  }
+});
+
+export default router; */
+
+// server/src/routes/admin.js
+import express from 'express';
+import pool from '../config/database.js';
+import { authenticate } from '../middleware/auth.js';
+import { sendMail } from '../utils/emailService.js';
+
+const router = express.Router();
+
+// Only admins can access routes below
+const requireAdmin = (req, res, next) => {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  next();
+};
+
+// Ensure company_orders table exists (defensive - in case companies route hasn't been hit)
+const ensureCompanyOrdersTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS company_orders (
+        id SERIAL PRIMARY KEY,
+        company_id INTEGER REFERENCES companies(id) ON DELETE CASCADE,
+        order_reference VARCHAR(32) UNIQUE NOT NULL,
+        pack_name VARCHAR(100) NOT NULL,
+        amount NUMERIC(10,2) NOT NULL,
+        status VARCHAR(50) DEFAULT 'pending',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+  } catch (err) {
+    console.warn('ensureCompanyOrdersTable error:', err.message);
+  }
+};
+
+/* -------------------- LIST USERS -------------------- */
+// GET /api/admin/users
+router.get('/users', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { search = '', page = 1, limit = 20, role = '', status = '' } = req.query;
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
+    const offset = (pageNum - 1) * limitNum;
+
+    const params = [];
+    let paramIdx = 1;
+
+    let where = 'WHERE 1=1';
+    if (search) {
+      where += ` AND (email ILIKE $${paramIdx} OR first_name ILIKE $${paramIdx} OR last_name ILIKE $${paramIdx})`;
+      params.push(`%${search}%`);
+      paramIdx++;
+    }
+
+    if (role) {
+      where += ` AND role = $${paramIdx}`;
+      params.push(role);
+      paramIdx++;
+    }
+
+    if (status) {
+      // support simple status filtering: 'approved' => is_approved = true, others => false
+      if (status === 'approved') {
+        where += ` AND is_approved = TRUE`;
+      } else if (status === 'pending' || status === 'rejected') {
+        where += ` AND is_approved = FALSE`;
+      }
+    }
+
+    const query = `
+      SELECT
+        id, email, role, first_name, last_name,
+        is_approved, subscription_status, created_at,
+        COUNT(*) OVER() AS total_count
+      FROM users
+      ${where}
+      ORDER BY created_at DESC
+      LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
+    `;
+    params.push(limitNum, offset);
+
+    const result = await pool.query(query, params);
+    const totalCount = result.rows.length ? parseInt(result.rows[0].total_count, 10) : 0;
+
+    res.json({
+      users: result.rows,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        totalCount,
+        totalPages: Math.ceil(totalCount / limitNum)
+      }
+    });
+  } catch (err) {
+    console.error('Admin get users error:', err);
+    res.status(500).json({ error: 'Failed to fetch users' });
+  }
+});
+
+/* -------------------- UPDATE USER (approve/reject/role/subscription) -------------------- */
+// PUT /api/admin/users/:id
+// Body supports any of: { is_approved, role, subscription_status, fiscal_id (when role = 'company') }
+router.put('/users/:id', authenticate, requireAdmin, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    const { role, fiscal_id, ...otherUpdates } = req.body;
+
+    // Validate inputs
+    const allowed = ['is_approved', 'subscription_status'];
+    const updates = Object.fromEntries(
+      Object.entries(otherUpdates).filter(([k]) => allowed.includes(k))
+    );
+
+    // Validate role if provided
+    if (role && !['student', 'trainer', 'company', 'admin'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid role' });
+    }
+
+    // If changing to company, fiscal_id is required
+    if (role === 'company' && !fiscal_id) {
+      return res.status(400).json({ error: 'Fiscal ID is required for company role' });
+    }
+
+    await client.query('BEGIN');
+
+    // Update user role
+    if (role) {
+      updates.role = role;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'No valid fields to update' });
+    }
+
+    const fields = Object.keys(updates)
+      .map((k, i) => `${k} = $${i + 2}`)
+      .join(', ');
+
+    const values = [id, ...Object.values(updates)];
+
+    const result = await client.query(
+      `UPDATE users SET ${fields} WHERE id = $1 RETURNING id, email, role, first_name, last_name, is_approved, subscription_status, created_at`,
+      values
+    );
+
+    if (result.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const user = result.rows[0];
+
+    // If role changed to company, create or update company profile
+    if (role === 'company') {
+      const existingCompany = await client.query(
+        'SELECT id FROM companies WHERE user_id = $1',
+        [id]
+      );
+
+      if (existingCompany.rows.length === 0) {
+        // Create new company profile
+        await client.query(
+          `INSERT INTO companies (user_id, company_name, fiscal_id) 
+           VALUES ($1, $2, $3)`,
+          [id, user.first_name + ' ' + user.last_name, fiscal_id]
+        );
+      } else {
+        // Update existing company profile
+        await client.query(
+          `UPDATE companies SET fiscal_id = $1 WHERE user_id = $2`,
+          [fiscal_id, id]
+        );
+      }
+    }
+
+    // If role changed to trainer, create trainer profile if doesn't exist
+    if (role === 'trainer') {
+      const existingTrainer = await client.query(
+        'SELECT photo_url FROM trainers WHERE user_id = $1',
+        [id]
+      );
+
+      if (existingTrainer.rows.length === 0) {
+        await client.query(
+          `INSERT INTO trainers (user_id) VALUES ($1)`,
+          [id]
+        );
+      }
+      // If trainer already exists, preserve existing photo_url
+    }
+
+    // If role changed to student, create student profile if doesn't exist
+    if (role === 'student') {
+      const existingStudent = await client.query(
+        'SELECT id FROM students WHERE user_id = $1',
+        [id]
+      );
+
+      if (existingStudent.rows.length === 0) {
+        await client.query(
+          `INSERT INTO students (user_id) VALUES ($1)`,
+          [id]
+        );
+      }
+    }
+
+    await client.query('COMMIT');
+
+    res.json({ user });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Admin update user error:', err);
+    res.status(500).json({ error: err.message || 'Failed to update user' });
+  } finally {
+    client.release();
+  }
+});
+
+/* -------------------- QUICK APPROVE / REJECT -------------------- */
+// PUT /api/admin/users/:id/approve
+router.put('/users/:id/approve', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await pool.query(
+      `UPDATE users SET is_approved = TRUE WHERE id = $1
+       RETURNING id, email, role, first_name, last_name, is_approved, subscription_status, created_at`,
+      [id]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'User not found' });
+    res.json({ user: result.rows[0] });
+  } catch (err) {
+    console.error('Admin approve user error:', err);
+    res.status(500).json({ error: 'Failed to approve user' });
+  }
+});
+
+// PUT /api/admin/users/:id/reject
+router.put('/users/:id/reject', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await pool.query(
+      `UPDATE users SET is_approved = FALSE WHERE id = $1
+       RETURNING id, email, role, first_name, last_name, is_approved, subscription_status, created_at`,
+      [id]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'User not found' });
+    res.json({ user: result.rows[0] });
+  } catch (err) {
+    console.error('Admin reject user error:', err);
+    res.status(500).json({ error: 'Failed to reject user' });
+  }
+});
+
+/* -------------------- DELETE USER -------------------- */
+// DELETE /api/admin/users/:id
+router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+
+    await client.query('BEGIN');
+
+    // Clean related rows (adjust if your FKs are ON DELETE CASCADE)
+    await client.query('DELETE FROM invitations WHERE sender_id = $1 OR receiver_id = $1', [id]);
+    await client.query('DELETE FROM reviews WHERE reviewer_id = $1 OR reviewee_id = $1', [id]);
+    await client.query('DELETE FROM profile_views WHERE viewer_id = $1 OR viewed_id = $1', [id]);
+    await client.query('DELETE FROM trainers WHERE user_id = $1', [id]);
+    await client.query('DELETE FROM companies WHERE user_id = $1', [id]);
+    await client.query('DELETE FROM students WHERE user_id = $1', [id]);
+
+    const result = await client.query('DELETE FROM users WHERE id = $1 RETURNING id', [id]);
+
+    await client.query('COMMIT');
+
+    if (!result.rows.length) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    res.json({ message: 'User deleted' });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Admin delete user error:', err);
+    res.status(500).json({ error: 'Failed to delete user' });
+  } finally {
+    client.release();
+  }
+});
+
+export default router;
+
+/* -------------------- ORDERS (Admin) -------------------- */
+// GET /api/admin/orders - list offline orders
+router.get('/orders', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { page = 1, limit = 50 } = req.query;
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 500);
+    const offset = (pageNum - 1) * limitNum;
+
+    // Ensure table exists to avoid runtime errors
+    await ensureCompanyOrdersTable();
+
+    const result = await pool.query(
+      `SELECT o.*, c.company_name, c.email_1 as company_email, u.email as user_email
+       FROM company_orders o
+       LEFT JOIN companies c ON o.company_id = c.id
+       LEFT JOIN users u ON c.user_id = u.id
+       ORDER BY o.created_at DESC
+       LIMIT $1 OFFSET $2`,
+      [limitNum, offset]
+    );
+
+    res.json({ orders: result.rows || [] });
+  } catch (err) {
+    console.error('Admin list orders error:', err);
+    res.status(500).json({ error: 'Failed to list orders' });
+  }
+});
+
+// PUT /api/admin/orders/:id/activate - mark order as paid and activate company
+router.put('/orders/:id/activate', authenticate, requireAdmin, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    // Ensure table exists to avoid runtime errors
+    await ensureCompanyOrdersTable();
+    const { id } = req.params;
+    await client.query('BEGIN');
+
+    const orderRes = await client.query('SELECT * FROM company_orders WHERE id = $1 FOR UPDATE', [id]);
+    if (orderRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Order not found' });
+    }
+    const order = orderRes.rows[0];
+
+    // Update order status
+    await client.query(`UPDATE company_orders SET status = $1 WHERE id = $2`, ['paid', id]);
+
+    // Activate company subscription
+    await client.query(`UPDATE companies SET statut_abonnement = $1, awaiting_activation = FALSE WHERE id = $2`, ['Pack Standard Annuel', order.company_id]);
+
+    // Also mark the associated user subscription_status as active and set an expiration date
+    const compUserRes = await client.query('SELECT user_id FROM companies WHERE id = $1', [order.company_id]);
+    if (compUserRes.rows.length > 0) {
+      const userId = compUserRes.rows[0].user_id;
+      await client.query(`UPDATE users SET subscription_status = $1, subscription_expires_at = (NOW() + INTERVAL '365 days') WHERE id = $2`, ['active', userId]);
+    }
+
+    // Optionally set company counters to a high number so company can view/invite without hitting limits
+    await client.query(`UPDATE companies SET consultations_restantes_formateur_detail = GREATEST(COALESCE(consultations_restantes_formateur_detail,0), 9999), communications_restantes_formateur = GREATEST(COALESCE(communications_restantes_formateur,0), 9999) WHERE id = $1`, [order.company_id]);
+
+    // Optionally, set counters to high numbers or null if desired - keep as-is so statut controls access
+
+    // Get company and user email
+    const compRes = await client.query('SELECT company_name, email_1, user_id FROM companies WHERE id = $1', [order.company_id]);
+    const company = compRes.rows[0];
+    const userRes = await client.query('SELECT email FROM users WHERE id = $1', [company.user_id]);
+    const userEmail = company.email_1 || (userRes.rows[0] && userRes.rows[0].email);
+
+    // Send activation email
+    const mailOptions = {
+      to: userEmail,
+      subject: 'Activation de votre Pack Standard Annuel',
+      html: `
+        <div style="font-family: Arial,sans-serif;max-width:600px;margin:0 auto;">
+          <h2 style="color:#16A34A">Abonnement activé</h2>
+          <p>Bonjour ${company.company_name || ''},</p>
+          <p>Votre paiement a été confirmé et votre Pack Standard Annuel a été activé.</p>
+          <p>Vous avez désormais un accès illimité aux services.</p>
+        </div>
+      `
+    };
+    await sendMail(mailOptions);
+
+    await client.query('COMMIT');
+    res.json({ success: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Admin activate order error:', err);
+    res.status(500).json({ error: 'Failed to activate order' });
+  } finally {
+    client.release();
+  }
+});
+

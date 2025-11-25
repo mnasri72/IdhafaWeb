@@ -1,0 +1,705 @@
+/*import express from 'express';
+import pool from '../config/database.js';
+import { authenticate, checkSubscription } from '../middleware/auth.js';
+
+const router = express.Router();
+
+// Get all trainings with filters
+router.get('/', async (req, res) => {
+  try {
+    const { category, level, type, search, page = 1, limit = 12 } = req.query;
+    const offset = (page - 1) * limit;
+
+    let query = `
+      SELECT t.id, t.title, t.slug, t.description, t.objectives, t.pedagogical_objectives,
+             t.content, t.methods, t.methodology, t.category_id, t.level, t.type,
+             t.duration_days, t.duration_hours, t.price, t.status, t.scheduled_date, 
+             t.pdf_url, t.image_url, t.views, t.created_at, t.updated_at,
+             tc.name as category_name, tc.slug as category_slug,
+             COUNT(*) OVER() as total_count
+      FROM trainings t
+      LEFT JOIN training_categories tc ON t.category_id = tc.id
+      WHERE 1=1
+    `;
+    const params = [];
+    let paramCount = 1;
+
+    if (category) {
+      query += ` AND tc.slug = $${paramCount}`;
+      params.push(category);
+      paramCount++;
+    }
+
+    if (level) {
+      query += ` AND t.level = $${paramCount}`;
+      params.push(level);
+      paramCount++;
+    }
+
+    if (type) {
+      query += ` AND t.type = $${paramCount}`;
+      params.push(type);
+      paramCount++;
+    }
+
+    if (search) {
+      query += ` AND (t.title ILIKE $${paramCount} OR t.description ILIKE $${paramCount})`;
+      params.push(`%${search}%`);
+      paramCount++;
+    }
+
+    query += ` ORDER BY t.created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+    params.push(limit, offset);
+
+    const result = await pool.query(query, params);
+
+    const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
+    const totalPages = Math.ceil(totalCount / limit);
+
+    res.json({
+      trainings: result.rows,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        totalCount,
+        totalPages
+      }
+    });
+  } catch (error) {
+    console.error('Get trainings error:', error);
+    res.status(500).json({ error: 'Failed to fetch trainings' });
+  }
+});
+
+// Get single training with trainers
+router.get('/:id', authenticate, checkSubscription, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Increment views
+    await pool.query('UPDATE trainings SET views = views + 1 WHERE id = $1', [id]);
+
+    const trainingResult = await pool.query(`
+      SELECT t.id, t.title, t.slug, t.description, t.objectives, t.pedagogical_objectives,
+             t.content, t.methods, t.methodology, t.category_id, t.level, t.type,
+             t.duration_days, t.duration_hours, t.price, t.status, t.scheduled_date, 
+             t.pdf_url, t.image_url, t.views, t.created_at, t.updated_at,
+             tc.name as category_name, tc.slug as category_slug
+      FROM trainings t
+      LEFT JOIN training_categories tc ON t.category_id = tc.id
+      WHERE t.id = $1
+    `, [id]);
+
+    if (trainingResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Training not found' });
+    }
+
+    // Get trainers for this training
+    const trainersResult = await pool.query(`
+      SELECT tr.id, u.first_name, u.last_name, u.email, u.phone,
+             tr.specialties, tr.rating, tr.intervention_count
+      FROM training_trainers tt
+      JOIN trainers tr ON tt.trainer_id = tr.id
+      JOIN users u ON tr.user_id = u.id
+      WHERE tt.training_id = $1
+    `, [id]);
+
+    res.json({
+      training: trainingResult.rows[0],
+      trainers: trainersResult.rows
+    });
+  } catch (error) {
+    console.error('Get training error:', error);
+    res.status(500).json({ error: 'Failed to fetch training' });
+  }
+});
+
+// Get training categories
+router.get('/categories/all', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM training_categories ORDER BY name');
+    res.json({ categories: result.rows });
+  } catch (error) {
+    console.error('Get categories error:', error);
+    res.status(500).json({ error: 'Failed to fetch categories' });
+  }
+});
+
+// Create training (admin only)
+router.post('/', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const {
+      title, description, objectives, pedagogical_objectives,
+      content, methods, methodology, category_id, level, type,
+      duration_days, duration_hours, price, status, scheduled_date, pdf_url, image_url
+    } = req.body;
+
+    const slug = title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+
+    // Resize image if provided
+    let finalImageUrl = null;
+    if (image_url) {
+      try {
+        const { resizeBase64Image } = await import('../utils/imageResizer.js');
+        finalImageUrl = await resizeBase64Image(image_url, 800, 600);
+        console.log('Training image resized successfully, size:', finalImageUrl.length, 'bytes');
+      } catch (error) {
+        console.error('Image resize error:', error);
+        // Don't use the image if resize fails - it's too large
+        finalImageUrl = null;
+        console.warn('Image resize failed, training created without image');
+      }
+    }
+
+    const result = await pool.query(`
+      INSERT INTO trainings (
+        title, slug, description, objectives, pedagogical_objectives,
+        content, methods, methodology, category_id, level, type,
+        duration_days, duration_hours, price, status, scheduled_date, pdf_url, image_url
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+      RETURNING *
+    `, [
+      title, slug, description, objectives, pedagogical_objectives,
+      content, methods, methodology, category_id, level, type,
+      duration_days, duration_hours, price, status, scheduled_date, pdf_url, finalImageUrl
+    ]);
+
+    res.status(201).json({ training: result.rows[0] });
+  } catch (error) {
+    console.error('Create training error:', error);
+    res.status(500).json({ error: 'Failed to create training' });
+  }
+});
+
+// Update training (admin only)
+router.put('/:id', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { id } = req.params;
+    const updates = req.body;
+    
+    const fields = Object.keys(updates).map((key, index) => `${key} = $${index + 2}`).join(', ');
+    const values = [id, ...Object.values(updates)];
+
+    const result = await pool.query(
+      `UPDATE trainings SET ${fields}, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`,
+      values
+    );
+
+    res.json({ training: result.rows[0] });
+  } catch (error) {
+    console.error('Update training error:', error);
+    res.status(500).json({ error: 'Failed to update training' });
+  }
+});
+
+// Delete training (admin only)
+router.delete('/:id', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { id } = req.params;
+    await pool.query('DELETE FROM trainings WHERE id = $1', [id]);
+    res.json({ message: 'Training deleted successfully' });
+  } catch (error) {
+    console.error('Delete training error:', error);
+    res.status(500).json({ error: 'Failed to delete training' });
+  }
+});
+
+export default router;*/
+
+import express from 'express';
+import pool from '../config/database.js';
+import { authenticate, checkSubscription } from '../middleware/auth.js';
+
+const router = express.Router();
+
+// Get all trainings with filters (public)
+router.get('/', async (req, res) => {
+  try {
+    const { category, level, type, search, page = 1, limit = 12 } = req.query;
+    const offset = (page - 1) * limit;
+
+    let query = `
+      SELECT t.*, tc.name as category_name, tc.slug as category_slug,
+             COUNT(*) OVER() as total_count
+      FROM trainings t
+      LEFT JOIN training_categories tc ON t.category_id = tc.id
+      WHERE 1=1
+    `;
+    const params = [];
+    let paramCount = 1;
+
+    if (category) {
+      query += ` AND tc.slug = $${paramCount}`;
+      params.push(category);
+      paramCount++;
+    }
+
+    if (level) {
+      query += ` AND t.level = $${paramCount}`;
+      params.push(level);
+      paramCount++;
+    }
+
+    if (type) {
+      query += ` AND t.type = $${paramCount}`;
+      params.push(type);
+      paramCount++;
+    }
+
+    if (search) {
+      query += ` AND (t.title ILIKE $${paramCount} OR t.description ILIKE $${paramCount})`;
+      params.push(`%${search}%`);
+      paramCount++;
+    }
+
+    query += ` ORDER BY t.created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+    params.push(limit, offset);
+
+    const result = await pool.query(query, params);
+
+    const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
+    const totalPages = Math.ceil(totalCount / limit);
+
+    res.json({
+      trainings: result.rows,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        totalCount,
+        totalPages
+      }
+    });
+  } catch (error) {
+    console.error('Get trainings error:', error);
+    res.status(500).json({ error: 'Failed to fetch trainings' });
+  }
+});
+
+// Get training categories (public)
+router.get('/categories/all', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM training_categories ORDER BY name');
+    res.json({ categories: result.rows });
+  } catch (error) {
+    console.error('Get categories error:', error);
+    res.status(500).json({ error: 'Failed to fetch categories' });
+  }
+});
+
+// Get single training with trainers (PUBLIC READ; mask sensitive fields if not subscribed)
+router.get('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Increment views
+    await pool.query('UPDATE trainings SET views = views + 1 WHERE id = $1', [id]);
+
+    const trainingResult = await pool.query(`
+      SELECT t.*, tc.name as category_name, tc.slug as category_slug
+      FROM trainings t
+      LEFT JOIN training_categories tc ON t.category_id = tc.id
+      WHERE t.id = $1
+    `, [id]);
+
+    if (trainingResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Training not found' });
+    }
+
+    // Get trainers for this training (cast rating -> float)
+    const trainersResult = await pool.query(`
+      SELECT 
+        tr.id, 
+        u.first_name, 
+        u.last_name, 
+        u.email, 
+        u.phone,
+        tr.specialties, 
+        COALESCE(tr.rating, 0)::float AS rating, 
+        tr.intervention_count
+      FROM training_trainers tt
+      JOIN trainers tr ON tt.trainer_id = tr.id
+      JOIN users u ON tr.user_id = u.id
+      WHERE tt.training_id = $1
+    `, [id]);
+
+    // Determine subscription (req.user may not exist here)
+    const isSubscribed = req.user && (req.user.subscription_status === 'active' || req.user.role === 'admin');
+
+    const trainers = trainersResult.rows.map(tr => {
+      if (isSubscribed) return tr;
+      return {
+        ...tr,
+        email: 'N/A',
+        phone: 'N/A'
+      };
+    });
+
+    res.json({
+      training: trainingResult.rows[0],
+      trainers
+    });
+  } catch (error) {
+    console.error('Get training error:', error);
+    res.status(500).json({ error: 'Failed to fetch training' });
+  }
+});
+
+/*
+// Create training (admin only)
+router.post('/', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const {
+      title, description, objectives, pedagogical_objectives,
+      content, methods, methodology, category_id, level, type,
+      duration_days, duration_hours, price, status, scheduled_date, pdf_url
+    } = req.body;
+
+    const slug = title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+
+    const result = await pool.query(`
+      INSERT INTO trainings (
+        title, slug, description, objectives, pedagogical_objectives,
+        content, methods, methodology, category_id, level, type,
+        duration_days, duration_hours, price, status, scheduled_date, pdf_url
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+      RETURNING *
+    `, [
+      title, slug, description, objectives, pedagogical_objectives,
+      content, methods, methodology, category_id, level, type,
+      duration_days, duration_hours, price, status, scheduled_date, pdf_url
+    ]);
+
+    res.status(201).json({ training: result.rows[0] });
+  } catch (error) {
+    console.error('Create training error:', error);
+    res.status(500).json({ error: 'Failed to create training' });
+  }
+});
+*/
+
+// Create training (admin only)
+router.post('/', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    // helpers to normalize values
+    const toInt = (v, def = 0) => {
+      if (v === undefined || v === null || v === '') return def;
+      const n = parseInt(v, 10);
+      return Number.isFinite(n) ? n : def;
+    };
+    const toFloat = (v, def = 0) => {
+      if (v === undefined || v === null || v === '') return def;
+      const n = parseFloat(v);
+      return Number.isFinite(n) ? n : def;
+      };
+    const toNullIfEmpty = (v) => (v === undefined || v === null || v === '' ? null : v);
+
+    const {
+      title,
+      description,
+      objectives,
+      pedagogical_objectives,
+      content,
+      methods,
+      methodology,
+      category_id,
+      level,
+      type,
+      duration_days,
+      duration_hours,
+      price,
+      status,
+      scheduled_date,
+      pdf_url
+    } = req.body;
+
+    if (!title) {
+      return res.status(400).json({ error: 'Title is required' });
+    }
+    if (!category_id) {
+      return res.status(400).json({ error: 'Category is required' });
+    }
+
+    // Normalize/sanitize inputs
+    const slug = title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+    const categoryId = toInt(category_id, null);               // allow null if needed
+    const durationDays = toInt(duration_days, 0);              // default 0
+    const durationHours = toInt(duration_hours, 0);            // default 0 (prevents 22P02)
+    const priceValue = toFloat(price, 0);                      // default 0
+    const statusValue = toNullIfEmpty(status) || 'scheduled';  // default scheduled
+    const scheduledDate = toNullIfEmpty(scheduled_date);       // null if empty
+    const pdfUrl = toNullIfEmpty(pdf_url);
+    
+    // Handle image - get from request body if sent as base64
+    let imageUrl = toNullIfEmpty(req.body.image_url || null);
+    
+    // If image field was sent as base64 string, use it
+    if (req.body.image_data) {
+      imageUrl = req.body.image_data;
+    }
+
+    // Resize image if provided
+    let finalImageUrl = null;
+    if (imageUrl) {
+      try {
+        const { resizeBase64Image } = await import('../utils/imageResizer.js');
+        finalImageUrl = await resizeBase64Image(imageUrl, 800, 600);
+        console.log('Training image resized successfully, size:', finalImageUrl.length, 'bytes');
+      } catch (error) {
+        console.error('Image resize error:', error);
+        // Don't use the image if resize fails - it's too large
+        finalImageUrl = null;
+        console.warn('Image resize failed, training created without image');
+      }
+    }
+
+    const result = await pool.query(`
+      INSERT INTO trainings (
+        title, slug, description, objectives, pedagogical_objectives,
+        content, methods, methodology, category_id, level, type,
+        duration_days, duration_hours, price, status, scheduled_date, pdf_url, image_url
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+      RETURNING *
+    `, [
+      title,
+      slug,
+      toNullIfEmpty(description),
+      toNullIfEmpty(objectives),
+      toNullIfEmpty(pedagogical_objectives),
+      toNullIfEmpty(content),
+      toNullIfEmpty(methods),
+      toNullIfEmpty(methodology),
+      categoryId,
+      toNullIfEmpty(level) || 'beginner',
+      toNullIfEmpty(type) || 'continue',
+      durationDays,
+      durationHours,
+      priceValue,
+      statusValue,
+      scheduledDate,
+      pdfUrl,
+      finalImageUrl
+    ]);
+
+    res.status(201).json({ training: result.rows[0] });
+  } catch (error) {
+    console.error('Create training error:', error); // will show error.detail in server console if present
+    console.error('Error message:', error.message);
+    console.error('Error detail:', error.detail);
+    // surface a friendlier message + raw detail for debugging
+    return res.status(500).json({ error: 'Failed to create training', detail: error.detail || error.message });
+  }
+});
+
+
+// Update training (admin only)
+router.put('/:id', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { id } = req.params;
+    const updates = req.body;
+
+    // Helper functions to normalize values
+    const toInt = (v, def = 0) => {
+      if (v === undefined || v === null || v === '') return def;
+      const n = parseInt(v, 10);
+      return Number.isFinite(n) ? n : def;
+    };
+    const toFloat = (v, def = 0) => {
+      if (v === undefined || v === null || v === '') return def;
+      const n = parseFloat(v);
+      return Number.isFinite(n) ? n : def;
+    };
+    const toNullIfEmpty = (v) => (v === undefined || v === null || v === '' ? null : v);
+
+    // Ensure image_url column exists with proper type (TEXT for large base64 strings)
+    try {
+      await pool.query(`
+        ALTER TABLE trainings
+        ADD COLUMN IF NOT EXISTS image_url TEXT
+      `);
+    } catch (err) {
+      // Column might exist with wrong type, try to alter it
+      try {
+        await pool.query(`
+          ALTER TABLE trainings
+          ALTER COLUMN image_url TYPE TEXT
+        `);
+      } catch (e) {
+        // Column might not exist yet, that's ok
+        console.log('Could not alter image_url column:', e.message);
+      }
+    }
+
+    // Handle image data - convert from image_data to image_url
+    if (updates.image_data) {
+      updates.image_url = updates.image_data;
+      delete updates.image_data;
+    }
+
+    // Allowed fields to update
+    const allowedFields = [
+      'title', 'slug', 'description', 'objectives', 'pedagogical_objectives',
+      'content', 'methods', 'methodology', 'category_id', 'level', 'type',
+      'duration_days', 'duration_hours', 'price', 'status', 'scheduled_date', 'pdf_url', 'image_url'
+    ];
+
+    // Filter and normalize updates
+    const normalizedUpdates = {};
+    for (const [key, value] of Object.entries(updates)) {
+      if (!allowedFields.includes(key)) continue;
+
+      // Normalize specific field types
+      if (key === 'category_id') {
+        normalizedUpdates[key] = toInt(value, null);
+      } else if (key === 'duration_days' || key === 'duration_hours') {
+        normalizedUpdates[key] = toInt(value, 0);
+      } else if (key === 'price') {
+        normalizedUpdates[key] = toFloat(value, 0);
+      } else if (key === 'scheduled_date' || key === 'pdf_url') {
+        normalizedUpdates[key] = toNullIfEmpty(value);
+      } else if (key === 'image_url') {
+        // Keep image_url as-is (could be very long base64 string or null)
+        normalizedUpdates[key] = value === undefined || value === null ? null : value;
+      } else {
+        normalizedUpdates[key] = toNullIfEmpty(value);
+      }
+    }
+
+    if (Object.keys(normalizedUpdates).length === 0) {
+      return res.status(400).json({ error: 'No valid fields to update' });
+    }
+
+    const fields = Object.keys(normalizedUpdates)
+      .map((key, index) => `${key} = $${index + 2}`)
+      .join(', ');
+    const values = [id, ...Object.values(normalizedUpdates)];
+
+    console.log('UPDATE query - Fields:', fields);
+    console.log('UPDATE query - Values count:', values.length);
+    console.log('UPDATE query - Field keys:', Object.keys(normalizedUpdates));
+    console.log('UPDATE query - Field count:', Object.keys(normalizedUpdates).length);
+    console.log('UPDATE query - Has image_url:', 'image_url' in normalizedUpdates);
+    if ('image_url' in normalizedUpdates) {
+      const imageUrlLength = normalizedUpdates.image_url ? normalizedUpdates.image_url.length : 0;
+      console.log('UPDATE query - image_url length:', imageUrlLength);
+    }
+    
+    // Log field details
+    Object.keys(normalizedUpdates).forEach((key, index) => {
+      const value = normalizedUpdates[key];
+      const valueLength = value === null ? 0 : String(value).length;
+      console.log(`UPDATE query - Field ${index}: ${key} = ${valueLength} chars`);
+    });
+
+    const sqlQuery = `UPDATE trainings SET ${fields}, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`;
+    console.log('UPDATE SQL:', sqlQuery.substring(0, 200) + '...');
+
+    const result = await pool.query(
+      sqlQuery,
+      values
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Training not found' });
+    }
+
+    res.json({ training: result.rows[0] });
+  } catch (error) {
+    console.error('Update training error:', error);
+    console.error('Error message:', error.message);
+    console.error('Error detail:', error.detail);
+    res.status(500).json({ error: 'Failed to update training', detail: error.message });
+  }
+});
+
+// Delete training (admin only)
+router.delete('/:id', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const { id } = req.params;
+    await pool.query('DELETE FROM trainings WHERE id = $1', [id]);
+    res.json({ message: 'Training deleted successfully' });
+  } catch (error) {
+    console.error('Delete training error:', error);
+    res.status(500).json({ error: 'Failed to delete training' });
+  }
+});
+
+// Add review for training (protected)
+router.post('/:id/review', authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    let { rating, comment } = req.body;
+
+    // Convert rating to number
+    rating = parseInt(rating, 10);
+
+    if (!rating || !comment) {
+      return res.status(400).json({ error: 'Rating and comment are required' });
+    }
+
+    if (rating < 1 || rating > 5) {
+      return res.status(400).json({ error: 'Rating must be between 1 and 5' });
+    }
+
+    // Check if training exists
+    const trainingResult = await pool.query(
+      'SELECT id FROM trainings WHERE id = $1',
+      [id]
+    );
+
+    if (trainingResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Training not found' });
+    }
+
+    // Check if already reviewed
+    const existingReview = await pool.query(
+      'SELECT id FROM training_reviews WHERE reviewer_id = $1 AND training_id = $2',
+      [req.user.id, id]
+    );
+
+    if (existingReview.rows.length > 0) {
+      return res.status(400).json({ error: 'You have already reviewed this training' });
+    }
+
+    // Insert review
+    await pool.query(
+      `INSERT INTO training_reviews (reviewer_id, training_id, rating, comment, created_at)
+       VALUES ($1, $2, $3, $4, NOW())`,
+      [req.user.id, id, rating, comment]
+    );
+
+    res.json({ message: 'Review submitted successfully' });
+  } catch (error) {
+    console.error('Add training review error:', error);
+    res.status(500).json({ error: 'Failed to submit review' });
+  }
+});
+
+export default router;

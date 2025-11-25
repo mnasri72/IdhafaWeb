@@ -1,0 +1,159 @@
+import { Outlet, Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { isAdmin, getProfilePath } from '../utils/roleHelpers';
+import { useState, useEffect } from 'react';
+import GlobalTopNav from './GlobalTopNav';
+
+const Layout = () => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [cartCount, setCartCount] = useState(0);
+
+  useEffect(() => {
+    updateCartCount();
+    // Listen for storage changes (cart updates)
+    window.addEventListener('storage', updateCartCount);
+    return () => window.removeEventListener('storage', updateCartCount);
+  }, []);
+
+  const updateCartCount = () => {
+    const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+    setCartCount(cart.length);
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <GlobalTopNav />
+      <nav className="bg-white shadow-md">
+        <div className="container mx-auto px-4">
+          <div className="flex justify-between items-center h-16">
+            <Link to="/" className="flex items-center space-x-2">
+              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+                <span className="text-white font-bold text-xl">A</span>
+              </div>
+              <span className="text-xl font-bold text-gray-800">AL-IDHAFA</span>
+            </Link>
+
+            {/* Admin Navigation */}
+            {isAdmin(user) ? (
+              <div className="hidden md:flex space-x-6">
+                <Link to="/admin" className="text-gray-700 hover:text-primary-600 transition-colors font-medium">
+                  Tableau de Bord Admin
+                </Link>
+                <Link to="/formations" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  Formations
+                </Link>
+                <Link to="/appels-offres" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  Appels d'Offres
+                </Link>
+                <Link to="/formateurs" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  Formateurs
+                </Link>
+              </div>
+            ) : (
+              /* Regular User Navigation */
+              <div className="hidden md:flex space-x-6">
+                <Link to="/formations" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  Formations
+                </Link>
+                <Link to="/appels-offres" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  Appels d'Offres
+                </Link>
+                <Link to="/formateurs" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  Formateurs
+                </Link>
+              </div>
+            )}
+
+            <div className="flex items-center space-x-4">
+              {user ? (
+                <>
+                  {/* Show cart only for non-admin users */}
+                  {!isAdmin(user) && (
+                    <Link
+                      to="/cart"
+                      className="relative text-gray-700 hover:text-primary-600 transition-colors"
+                      onClick={updateCartCount}
+                    >
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                      </svg>
+                      {cartCount > 0 && (
+                        <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                          {cartCount}
+                        </span>
+                      )}
+                    </Link>
+                  )}
+                  
+                  {/* Profile Link */}
+                  <Link 
+                    to={getProfilePath(user)}
+                    className="text-gray-700 hover:text-primary-600 transition-colors"
+                  >
+                    {isAdmin(user) ? 'Admin' : 'Mon Profil'}
+                  </Link>
+
+                  {/* Logout Button */}
+                  <button onClick={handleLogout} className="btn-secondary">
+                    Déconnexion
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link to="/login" className="text-gray-700 hover:text-primary-600 transition-colors">
+                    Connexion
+                  </Link>
+                  <Link to="/register" className="btn-primary">
+                    Inscription
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      <main className="flex-1">
+        <Outlet />
+      </main>
+
+      <footer className="bg-gray-800 text-white py-8">
+        <div className="container mx-auto px-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div>
+              <h3 className="text-lg font-bold mb-4">AL-IDHAFA</h3>
+              <p className="text-gray-400">
+                Formation, développement IT et accompagnement professionnel
+              </p>
+            </div>
+            <div>
+              <h3 className="text-lg font-bold mb-4">Contact</h3>
+              <p className="text-gray-400">Avenue Habib Bourguiba, Kasserine 1200</p>
+              <p className="text-gray-400">idhafa.com@gmail.com</p>
+              <p className="text-gray-400">+216 40 40 99 66</p>
+            </div>
+            <div>
+              <h3 className="text-lg font-bold mb-4">Liens Rapides</h3>
+              <ul className="space-y-2">
+                <li><Link to="/formations" className="text-gray-400 hover:text-white">Formations</Link></li>
+                <li><Link to="/appels-offres" className="text-gray-400 hover:text-white">Appels d'Offres</Link></li>
+                <li><Link to="/formateurs" className="text-gray-400 hover:text-white">Formateurs</Link></li>
+              </ul>
+            </div>
+          </div>
+          <div className="mt-8 pt-8 border-t border-gray-700 text-center text-gray-400">
+            <p>&copy; 2025 AL-IDHAFA. Tous droits réservés.</p>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+export default Layout;
