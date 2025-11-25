@@ -68,6 +68,59 @@ const runMigrations = async () => {
       console.log('Note: training_reviews indexes already exist or skipped');
     }
 
+    // Migration 5: Create invitations table if it doesn't exist
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS invitations (
+          id SERIAL PRIMARY KEY,
+          sender_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          receiver_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          message TEXT,
+          status VARCHAR(50) DEFAULT 'pending',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          responded_at TIMESTAMP
+        )
+      `);
+      console.log('✓ Created invitations table');
+    } catch (err) {
+      console.log('Note: invitations table check:', err.message.substring(0, 100));
+    }
+
+    // Migration 6: Create profile_views table if it doesn't exist
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS profile_views (
+          id SERIAL PRIMARY KEY,
+          viewer_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          viewed_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created profile_views table');
+    } catch (err) {
+      console.log('Note: profile_views table check:', err.message.substring(0, 100));
+    }
+
+    // Migration 7: Create trainer_visibility table if it doesn't exist
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS trainer_visibility (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+          show_email BOOLEAN DEFAULT TRUE,
+          show_phone BOOLEAN DEFAULT TRUE,
+          show_photo BOOLEAN DEFAULT TRUE,
+          show_hourly_rate BOOLEAN DEFAULT TRUE,
+          show_documents BOOLEAN DEFAULT TRUE,
+          show_availability BOOLEAN DEFAULT TRUE,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created trainer_visibility table');
+    } catch (err) {
+      console.log('Note: trainer_visibility table check:', err.message.substring(0, 100));
+    }
+
     console.log('✓ Database migrations completed!');
   } catch (error) {
     console.error('❌ Migration error:', error.message);

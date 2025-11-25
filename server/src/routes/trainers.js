@@ -128,6 +128,147 @@ router.get('/', optionalAuthenticate, async (req, res) => {
   }
 });
 
+// ===== Visibility settings =====
+// Get visibility settings for authenticated trainer
+router.get('/settings/visibility', authenticate, async (req, res) => {
+  try {
+    // Ensure trainer_visibility table exists
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS trainer_visibility (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+        show_email BOOLEAN DEFAULT TRUE,
+        show_phone BOOLEAN DEFAULT TRUE,
+        show_photo BOOLEAN DEFAULT TRUE,
+        show_hourly_rate BOOLEAN DEFAULT TRUE,
+        show_documents BOOLEAN DEFAULT TRUE,
+        show_availability BOOLEAN DEFAULT TRUE,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    const result = await pool.query(
+      'SELECT * FROM trainer_visibility WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      // Insert defaults
+      const insert = await pool.query(
+        `INSERT INTO trainer_visibility (user_id) VALUES ($1) RETURNING *`,
+        [req.user.id]
+      );
+      return res.json({ visibility: insert.rows[0] });
+    }
+
+    res.json({ visibility: result.rows[0] });
+  } catch (error) {
+    console.error('Get visibility settings error:', error);
+    res.status(500).json({ error: 'Failed to fetch visibility settings' });
+  }
+});
+
+// Update visibility settings for authenticated trainer
+router.put('/settings/visibility', authenticate, async (req, res) => {
+  try {
+    const {
+      show_email = true,
+      show_phone = true,
+      show_photo = true,
+      show_hourly_rate = true,
+      show_documents = true,
+      show_availability = true
+    } = req.body;
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS trainer_visibility (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+        show_email BOOLEAN DEFAULT TRUE,
+        show_phone BOOLEAN DEFAULT TRUE,
+        show_photo BOOLEAN DEFAULT TRUE,
+        show_hourly_rate BOOLEAN DEFAULT TRUE,
+        show_documents BOOLEAN DEFAULT TRUE,
+        show_availability BOOLEAN DEFAULT TRUE,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    const upsert = await pool.query(
+      `INSERT INTO trainer_visibility (user_id, show_email, show_phone, show_photo, show_hourly_rate, show_documents, show_availability)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       ON CONFLICT (user_id) DO UPDATE SET
+         show_email = EXCLUDED.show_email,
+         show_phone = EXCLUDED.show_phone,
+         show_photo = EXCLUDED.show_photo,
+         show_hourly_rate = EXCLUDED.show_hourly_rate,
+         show_documents = EXCLUDED.show_documents,
+         show_availability = EXCLUDED.show_availability,
+         updated_at = CURRENT_TIMESTAMP
+       RETURNING *
+      `,
+      [req.user.id, show_email, show_phone, show_photo, show_hourly_rate, show_documents, show_availability]
+    );
+
+    res.json({ visibility: upsert.rows[0] });
+  } catch (error) {
+    console.error('Update visibility settings error:', error);
+    res.status(500).json({ error: 'Failed to update visibility settings' });
+  }
+});
+
+// ===== Profile views (who visited my profile) =====
+// Get profile views list and counters for authenticated trainer
+router.get('/profile/views', authenticate, async (req, res) => {
+  try {
+    // Ensure profile_views table exists
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS profile_views (
+        id SERIAL PRIMARY KEY,
+        viewer_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        viewed_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    // Fetch trainer user id (req.user.id is the user's id)
+    const totalRes = await pool.query(
+      'SELECT COUNT(*) FROM profile_views WHERE viewed_id = $1',
+      [req.user.id]
+    );
+
+    const monthlyRes = await pool.query(
+      `SELECT COUNT(*) FROM profile_views WHERE viewed_id = $1 AND created_at >= date_trunc('month', now())`,
+      [req.user.id]
+    );
+
+    const viewsRes = await pool.query(
+      `SELECT pv.id, pv.created_at, u.id as viewer_user_id, u.first_name, u.last_name, u.email, u.role
+       FROM profile_views pv
+       LEFT JOIN users u ON pv.viewer_id = u.id
+       WHERE pv.viewed_id = $1
+       ORDER BY pv.created_at DESC
+       LIMIT 200`,
+      [req.user.id]
+    );
+
+    const views = viewsRes.rows.map(v => ({
+      id: v.id,
+      viewerType: v.role || 'guest',
+      viewerName: v.first_name || v.email || 'Guest',
+      date: v.created_at
+    }));
+
+    res.json({
+      totalViews: parseInt(totalRes.rows[0].count, 10) || 0,
+      monthlyViews: parseInt(monthlyRes.rows[0].count, 10) || 0,
+      views
+    });
+  } catch (error) {
+    console.error('Get profile views error:', error);
+    res.status(500).json({ error: 'Failed to fetch profile views' });
+  }
+});
 // Get trainer profile
 router.get('/profile', authenticate, async (req, res) => {
   try {
