@@ -14,7 +14,7 @@ const LockedTrainerProfileModal = ({ trainer, onClose }) => {
     const stars = [];
     for (let i = 1; i <= 5; i++) {
       stars.push(
-        <span key={i} className={i <= rating ? 'text-yellow-400 text-2xl' : 'text-gray-300 text-2xl'}>
+        <span key={i} className={i <= rating ? 'text-yellow-400 text-xl' : 'text-gray-300 text-xl'}>
           ★
         </span>
       );
@@ -38,120 +38,130 @@ const LockedTrainerProfileModal = ({ trainer, onClose }) => {
           isClosing ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
         }`}
       >
-        <div className="pointer-events-auto bg-white rounded-2xl max-w-2xl w-full max-h-[95vh] overflow-hidden shadow-2xl flex flex-col">
+        <div className="pointer-events-auto bg-white rounded-3xl max-w-2xl w-full max-h-[95vh] overflow-hidden shadow-2xl flex flex-col">
           
-          {/* Hero Header Banner */}
-          <div className="relative h-56 bg-gradient-to-br from-purple-600 via-purple-500 to-pink-600 overflow-hidden">
-            {/* Background Image with Blur */}
-            {trainer.photo_url && (
-              <div
-                className="absolute inset-0 opacity-30 blur-lg"
-                style={{
-                  backgroundImage: `url(${trainer.photo_url})`,
-                  backgroundSize: 'cover',
-                  backgroundPosition: 'center'
-                }}
-              />
-            )}
-
-            {/* Dark Overlay */}
-            <div className="absolute inset-0 bg-black bg-opacity-35" />
-
-            {/* Decorative circles */}
-            <div className="absolute -top-20 -right-20 w-40 h-40 bg-white opacity-10 rounded-full"></div>
-            <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-white opacity-5 rounded-full"></div>
+          {/* Premium Header */}
+          <div className="relative bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 overflow-hidden pt-8 pb-24">
+            {/* Decorative background pattern */}
+            <div className="absolute inset-0 opacity-5">
+              <div className="absolute top-0 right-0 w-96 h-96 bg-purple-400 rounded-full blur-3xl"></div>
+              <div className="absolute bottom-0 left-0 w-96 h-96 bg-blue-400 rounded-full blur-3xl"></div>
+            </div>
 
             {/* Close Button */}
             <button
               onClick={handleClose}
-              className="absolute top-4 right-4 z-50 bg-white rounded-full p-2 shadow-lg hover:bg-gray-100 transition-colors duration-200 hover:scale-110"
+              className="absolute top-6 right-6 z-50 bg-white bg-opacity-10 hover:bg-opacity-20 text-white rounded-full p-2 transition-all duration-200 backdrop-blur-sm"
             >
-              <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
 
-            {/* Content Overlay */}
-            <div className="relative h-full flex items-center justify-center">
-              <div className="text-center text-white">
-              {/* Avatar */}
-                <div className="w-32 h-32 mx-auto mb-4 rounded-full overflow-hidden bg-white bg-opacity-20 flex items-center justify-center border-4 border-white shadow-lg">
-                  {trainer.photo_url ? (
-                    <img
-                      src={trainer.photo_url}
-                      alt={`${trainer.first_name} ${trainer.last_name}`}
-                      className="w-full h-full object-cover object-center"
-                    />
-                  ) : (
-                    <span className="text-5xl font-bold text-white">
-                      {trainer.first_name?.[0]}{trainer.last_name?.[0]}
-                    </span>
-                  )}
-                </div>
+            {/* Profile Image - Large and Centered */}
+            <div className="relative px-6">
+              <div className="flex justify-center">
+                <div className="relative group">
+                  {/* Image Container with Shadow */}
+                  <div className="w-52 h-52 rounded-2xl overflow-hidden shadow-2xl ring-4 ring-white ring-opacity-10 flex-shrink-0 mx-auto">
+                    {trainer.photo_url ? (
+                      <img
+                        src={trainer.photo_url}
+                        alt={`${trainer.first_name} ${trainer.last_name}`}
+                        className="w-full h-full object-cover object-center"
+                        onError={(e) => {
+                          e.target.style.display = 'none';
+                          e.target.nextSibling.style.display = 'flex';
+                        }}
+                      />
+                    ) : null}
+                    {!trainer.photo_url && (
+                      <div className="w-full h-full bg-gradient-to-br from-purple-500 to-blue-600 flex items-center justify-center">
+                        <span className="text-7xl font-bold text-white">
+                          {trainer.first_name?.[0]}{trainer.last_name?.[0]}
+                        </span>
+                      </div>
+                    )}
+                  </div>
 
-                <h1 className="text-3xl md:text-4xl font-bold mb-2">
+                  {/* Gradient Overlay on Hover */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-transparent opacity-0 group-hover:opacity-30 rounded-2xl transition-opacity duration-300"></div>
+                </div>
+              </div>
+
+              {/* Name and Rating - Centered Below Image */}
+              <div className="text-center mt-8">
+                <h1 className="text-3xl md:text-4xl font-bold text-white mb-3">
                   {trainer.first_name} {trainer.last_name}
                 </h1>
                 
+                {/* Rating */}
                 <div className="flex justify-center items-center gap-2 mb-4">
-                  <div className="flex">{renderStars(Math.round(trainer.rating || 0))}</div>
-                  <span className="text-lg font-semibold">
-                    {trainer.rating ? trainer.rating.toFixed(1) : '0.0'} ({trainer.total_reviews || 0})
+                  <div className="flex gap-1">{renderStars(Math.round(trainer.rating || 0))}</div>
+                  <span className="text-base font-semibold text-gray-300">
+                    {trainer.rating ? trainer.rating.toFixed(1) : '0.0'} 
+                    <span className="text-gray-400">({trainer.total_reviews || 0} avis)</span>
                   </span>
                 </div>
 
+                {/* Specialties Tags */}
                 {trainer.specialties && trainer.specialties.length > 0 && (
-                  <p className="text-sm text-blue-100">
-                    {trainer.specialties.slice(0, 3).join(' • ')}
-                  </p>
+                  <div className="flex flex-wrap justify-center gap-2 mt-4">
+                    {trainer.specialties.slice(0, 3).map((specialty, idx) => (
+                      <span key={idx} className="px-3 py-1 bg-white bg-opacity-10 text-gray-200 rounded-full text-xs font-medium backdrop-blur-sm">
+                        {specialty}
+                      </span>
+                    ))}
+                  </div>
                 )}
               </div>
             </div>
           </div>
 
           {/* Main Content Area */}
-          <div className="overflow-y-auto flex-1 p-8">
-            <div className="space-y-6">
+          <div className="overflow-y-auto flex-1 p-6 md:p-8 bg-gradient-to-b from-white to-gray-50">
+            <div className="space-y-5">
 
-              {/* Basic Info Card */}
-              <div className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl p-6 border border-slate-200">
-                <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
-                  <span className="w-1 h-6 bg-purple-600 rounded"></span>
-                  Informations
-                </h3>
-                <div className="space-y-3">
-                  {trainer.intervention_count && (
-                    <div className="flex items-center gap-3">
+              {/* Quick Info Grid */}
+              <div className="grid grid-cols-2 gap-4">
+                {trainer.intervention_count && (
+                  <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
+                    <div className="flex items-start gap-3">
                       <span className="text-2xl">💼</span>
-                      <div>
-                        <p className="text-sm text-gray-600">Expérience</p>
-                        <p className="text-gray-900 font-medium">{trainer.intervention_count} interventions</p>
+                      <div className="min-w-0">
+                        <p className="text-xs text-gray-600 font-medium">Expérience</p>
+                        <p className="text-lg font-bold text-gray-900">{trainer.intervention_count}</p>
+                        <p className="text-xs text-gray-500">interventions</p>
                       </div>
                     </div>
-                  )}
-                  {trainer.hourly_rate && (
-                    <div className="flex items-center gap-3">
+                  </div>
+                )}
+                {trainer.hourly_rate && (
+                  <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
+                    <div className="flex items-start gap-3">
                       <span className="text-2xl">💰</span>
-                      <div>
-                        <p className="text-sm text-gray-600">Tarif horaire</p>
-                        <p className="text-gray-900 font-medium">{trainer.hourly_rate} DT/heure</p>
+                      <div className="min-w-0">
+                        <p className="text-xs text-gray-600 font-medium">Tarif</p>
+                        <p className="text-lg font-bold text-gray-900">{trainer.hourly_rate}</p>
+                        <p className="text-xs text-gray-500">DT/heure</p>
                       </div>
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
 
               {/* Specialties */}
               {trainer.specialties && trainer.specialties.length > 0 && (
-                <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 border border-blue-200">
-                  <h3 className="text-xl font-bold text-blue-900 mb-4 flex items-center gap-2">
-                    🎯 Domaines d'expertise
+                <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
+                  <h3 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wide flex items-center gap-2">
+                    <span className="w-1 h-5 bg-gradient-to-b from-blue-500 to-purple-500 rounded-full"></span>
+                    Domaines d'expertise
                   </h3>
                   <div className="flex flex-wrap gap-2">
                     {trainer.specialties.map((specialty, index) => (
                       <span 
                         key={index} 
-                        className="px-4 py-2 bg-white text-blue-700 rounded-full text-sm font-medium border border-blue-200"
+                        className="px-3 py-1.5 bg-gradient-to-r from-blue-50 to-purple-50 text-gray-700 rounded-full text-xs font-semibold border border-blue-100 hover:border-blue-300 transition-colors"
                       >
                         {specialty}
                       </span>
@@ -160,24 +170,24 @@ const LockedTrainerProfileModal = ({ trainer, onClose }) => {
                 </div>
               )}
 
-              {/* Restricted Info Notice */}
-              <div className="bg-gradient-to-br from-amber-50 to-amber-100 rounded-xl p-6 border-2 border-amber-300">
+              {/* Restricted Access Warning */}
+              <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl p-5 border-2 border-amber-200 shadow-sm">
                 <div className="flex gap-4">
-                  <div className="flex-shrink-0">
+                  <div className="flex-shrink-0 pt-1">
                     <svg className="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4v2m0 0v2m0-6v-2m0 0V7a2 2 0 012-2h2.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2m0-6V9a2 2 0 00-2-2H9a2 2 0 00-2 2v2m0 0V7a2 2 0 012-2h2.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2h-2a2 2 0 01-2-2" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                     </svg>
                   </div>
                   <div className="flex-1">
-                    <h4 className="font-bold text-amber-900 mb-2">📧 Informations complètes limitées</h4>
-                    <p className="text-amber-800 mb-4">
-                      Vous voyez un aperçu du profil du formateur. Pour accéder aux détails complets (email, téléphone, documents, communications), veuillez vous connecter ou vous abonner.
+                    <h4 className="font-bold text-amber-900 mb-2">Profil Limité</h4>
+                    <p className="text-sm text-amber-800 mb-4 leading-relaxed">
+                      Pour accéder aux coordonnées complètes (email, téléphone), documents et conversations, veuillez vous connecter ou vous abonner.
                     </p>
                     <div className="flex gap-3 flex-wrap">
-                      <a href="/register" className="px-4 py-2 bg-gradient-to-r from-primary-600 to-primary-700 text-white font-bold rounded-lg hover:from-primary-700 hover:to-primary-800 transition-all">
-                        S'inscrire gratuitement
+                      <a href="/register" className="inline-flex px-4 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white text-sm font-bold rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all shadow-sm hover:shadow-md">
+                        S'inscrire
                       </a>
-                      <a href="/login" className="px-4 py-2 bg-white text-primary-600 font-bold rounded-lg border-2 border-primary-600 hover:bg-primary-50 transition-all">
+                      <a href="/login" className="inline-flex px-4 py-2 bg-white text-blue-600 text-sm font-bold rounded-xl border-2 border-blue-600 hover:bg-blue-50 transition-all">
                         Se connecter
                       </a>
                     </div>
@@ -185,37 +195,40 @@ const LockedTrainerProfileModal = ({ trainer, onClose }) => {
                 </div>
               </div>
 
-              {/* Premium Features */}
-              <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-xl p-6 border border-indigo-200">
-                <h3 className="text-xl font-bold text-indigo-900 mb-4">✨ Accès Premium</h3>
-                <ul className="space-y-3 text-indigo-900">
-                  <li className="flex items-start gap-3">
-                    <span className="text-indigo-600 font-bold">✓</span>
-                    <span>Email et téléphone du formateur</span>
+              {/* Premium Benefits */}
+              <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 rounded-2xl p-5 border border-indigo-100 shadow-sm">
+                <h3 className="text-sm font-bold text-indigo-900 mb-4 uppercase tracking-wide flex items-center gap-2">
+                  <span className="text-lg">✨</span>
+                  Débloquez l'accès premium
+                </h3>
+                <ul className="space-y-2.5">
+                  <li className="flex items-start gap-3 text-sm">
+                    <span className="text-indigo-600 font-bold text-lg leading-none mt-0.5">✓</span>
+                    <span className="text-gray-700">Email et téléphone du formateur</span>
                   </li>
-                  <li className="flex items-start gap-3">
-                    <span className="text-indigo-600 font-bold">✓</span>
-                    <span>Curriculum vitae (CV) et documents</span>
+                  <li className="flex items-start gap-3 text-sm">
+                    <span className="text-indigo-600 font-bold text-lg leading-none mt-0.5">✓</span>
+                    <span className="text-gray-700">Curriculum vitae (CV) et documents</span>
                   </li>
-                  <li className="flex items-start gap-3">
-                    <span className="text-indigo-600 font-bold">✓</span>
-                    <span>Réseaux sociaux et portfolios</span>
+                  <li className="flex items-start gap-3 text-sm">
+                    <span className="text-indigo-600 font-bold text-lg leading-none mt-0.5">✓</span>
+                    <span className="text-gray-700">Réseaux sociaux et portfolios</span>
                   </li>
-                  <li className="flex items-start gap-3">
-                    <span className="text-indigo-600 font-bold">✓</span>
-                    <span>Envoi de messages et invitations</span>
+                  <li className="flex items-start gap-3 text-sm">
+                    <span className="text-indigo-600 font-bold text-lg leading-none mt-0.5">✓</span>
+                    <span className="text-gray-700">Envoi de messages et invitations</span>
                   </li>
-                  <li className="flex items-start gap-3">
-                    <span className="text-indigo-600 font-bold">✓</span>
-                    <span>Accès à tous les avis et commentaires</span>
+                  <li className="flex items-start gap-3 text-sm">
+                    <span className="text-indigo-600 font-bold text-lg leading-none mt-0.5">✓</span>
+                    <span className="text-gray-700">Accès à tous les avis et commentaires</span>
                   </li>
                 </ul>
-                <div className="mt-4">
+                <div className="mt-5">
                   <a 
                     href="/pricing" 
-                    className="inline-block px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-lg hover:from-indigo-700 hover:to-purple-700 transition-all"
+                    className="inline-flex px-5 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-bold rounded-xl hover:from-indigo-700 hover:to-purple-700 transition-all shadow-md hover:shadow-lg"
                   >
-                    Découvrir les plans premium
+                    Voir les plans premium →
                   </a>
                 </div>
               </div>
