@@ -217,9 +217,88 @@ const runMigrations = async () => {
       console.log('Note: reviews sample data check:', err.message.substring(0, 100));
     }
 
+    // Migration 9: Create trainer_availabilities table for availability management
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS trainer_availabilities (
+          id SERIAL PRIMARY KEY,
+          trainer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          date DATE NOT NULL,
+          available BOOLEAN NOT NULL DEFAULT false,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(trainer_id, date)
+        )
+      `);
+      console.log('✓ Created trainer_availabilities table');
+    } catch (err) {
+      console.log('Note: trainer_availabilities table check:', err.message.substring(0, 100));
+    }
+
+    // Create indexes for trainer_availabilities
+    try {
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_trainer_availabilities_trainer_id ON trainer_availabilities(trainer_id);
+        CREATE INDEX IF NOT EXISTS idx_trainer_availabilities_date ON trainer_availabilities(date);
+        CREATE INDEX IF NOT EXISTS idx_trainer_availabilities_trainer_date ON trainer_availabilities(trainer_id, date)
+      `);
+      console.log('✓ Created trainer_availabilities indexes');
+    } catch (err) {
+      console.log('Note: trainer_availabilities indexes already exist');
+    }
+
+    // Create trigger for trainer_availabilities updated_at
+    try {
+      await pool.query(`
+        CREATE OR REPLACE FUNCTION update_trainer_availabilities_timestamp()
+        RETURNS TRIGGER AS $$
+        BEGIN
+          NEW.updated_at = CURRENT_TIMESTAMP;
+          RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql
+      `);
+      console.log('✓ Created trainer_availabilities timestamp function');
+    } catch (err) {
+      console.log('Note: trainer_availabilities function check:', err.message.substring(0, 100));
+    }
+
+    try {
+      await pool.query(`
+        DROP TRIGGER IF EXISTS trigger_trainer_availabilities_updated_at ON trainer_availabilities;
+        CREATE TRIGGER trigger_trainer_availabilities_updated_at
+        BEFORE UPDATE ON trainer_availabilities
+        FOR EACH ROW
+        EXECUTE FUNCTION update_trainer_availabilities_timestamp()
+      `);
+      console.log('✓ Created trainer_availabilities timestamp trigger');
+    } catch (err) {
+      console.log('Note: trainer_availabilities trigger check:', err.message.substring(0, 100));
+    }
+
     console.log('✓ Database migrations completed!');
   } catch (error) {
     console.error('❌ Migration error:', error.message);
+  }
+
+  // Migration 10: Add pricing columns to trainers table
+  try {
+    // Check if columns exist and add them if they don't
+    await pool.query(`
+      ALTER TABLE trainers
+      ADD COLUMN IF NOT EXISTS daily_rate DECIMAL(10, 2),
+      ADD COLUMN IF NOT EXISTS hourly_rate DECIMAL(10, 2),
+      ADD COLUMN IF NOT EXISTS custom_offers TEXT,
+      ADD COLUMN IF NOT EXISTS show_pricing_publicly BOOLEAN DEFAULT false,
+      ADD COLUMN IF NOT EXISTS cv_downloads INTEGER DEFAULT 0
+    `);
+    console.log('✓ Added pricing and metrics columns to trainers table');
+  } catch (err) {
+    if (err.message.includes('already exists')) {
+      console.log('✓ Pricing and metrics columns already exist');
+    } else {
+      console.log('Note: Pricing columns check:', err.message.substring(0, 100));
+    }
   }
 };
 

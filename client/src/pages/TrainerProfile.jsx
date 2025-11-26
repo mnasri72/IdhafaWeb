@@ -7,6 +7,9 @@ import TrainerProfileInfo from '../components/TrainerProfileInfo';
 import ProfilePrivacySettings from '../components/ProfilePrivacySettings';
 import Portfolio from '../components/Portfolio';
 import ReviewsCard from '../components/ReviewsCard';
+import PricingCard from '../components/PricingCard';
+import TrainerDashboard from '../components/TrainerDashboard';
+import AvailabilityManager from '../components/AvailabilityManager';
 import Interactions from './Interactions';
 
 const TrainerProfile = () => {
@@ -297,11 +300,14 @@ const TrainerProfile = () => {
           <aside className="w-full lg:w-64 bg-white rounded-lg shadow p-4">
             <nav className="space-y-2">
               {[
+                { id: 'dashboard', label: 'Tableau de Bord', icon: '📄' },
                 { id: 'personal', label: 'Informations', icon: '👤' },
                 { id: 'interactions', label: 'Invitations & Interactions', icon: '✉️' },
                 { id: 'reviews', label: 'Avis & Notes', icon: '⭐' },
                 { id: 'specialties', label: 'Spécialités', icon: '⭐' },
                 { id: 'portfolio', label: 'Portfolio', icon: '🎯' },
+                { id: 'tarification', label: 'Tarification', icon: '💰' },
+                { id: 'disponibilites', label: 'Disponibilités', icon: '📅' },
                 { id: 'documents', label: 'Documents', icon: '📄' },
                 { id: 'malek', label: 'MALEK', icon: '🏆' },
                 { id: 'domains', label: 'Domaines', icon: '🎯' }
@@ -322,6 +328,11 @@ const TrainerProfile = () => {
 
           {/* Content (right) */}
           <section className="flex-1 bg-white rounded-lg shadow-md p-8">
+            {/* Dashboard Tab */}
+            {activeTab === 'dashboard' && (
+              <TrainerDashboard />
+            )}
+
             {/* Personal Info Tab */}
             {activeTab === 'personal' && (
               <TrainerProfileInfo
@@ -380,6 +391,16 @@ const TrainerProfile = () => {
             {/* Portfolio Tab */}
             {activeTab === 'portfolio' && (
               <Portfolio editMode={editMode} />
+            )}
+
+            {/* Tarification Tab */}
+            {activeTab === 'tarification' && (
+              <PricingCard editMode={editMode} />
+            )}
+
+            {/* Disponibilités Tab */}
+            {activeTab === 'disponibilites' && (
+              <AvailabilityManager />
             )}
 
             {/* Documents Tab */}

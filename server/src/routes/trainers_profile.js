@@ -585,4 +585,403 @@ router.post('/reviews/add', authenticate, async (req, res) => {
   }
 });
 
+// ============================================
+// AVAILABILITY MANAGEMENT
+// ============================================
+
+// Get trainer's availabilities for current/specified month
+router.get('/availabilities', authenticate, async (req, res) => {
+  try {
+    console.log('📅 [Availability] GET request from trainer:', req.user.id);
+
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can access availabilities' });
+    }
+
+    const { month, year } = req.query;
+    let dateFilter = '';
+    const params = [req.user.id];
+
+    if (month !== undefined && year !== undefined) {
+      const startDate = new Date(parseInt(year), parseInt(month), 1);
+      const endDate = new Date(parseInt(year), parseInt(month) + 1, 0);
+      
+      dateFilter = ' AND date >= $2 AND date <= $3';
+      params.push(startDate.toISOString().split('T')[0]);
+      params.push(endDate.toISOString().split('T')[0]);
+    }
+
+    const result = await pool.query(
+      `SELECT id, date, available, created_at, updated_at
+       FROM trainer_availabilities
+       WHERE trainer_id = $1 ${dateFilter}
+       ORDER BY date ASC`,
+      params
+    );
+
+    console.log('✅ [Availability] Found', result.rows.length, 'availabilities');
+
+    res.json({
+      success: true,
+      availabilities: result.rows.map(row => ({
+        id: row.id,
+        date: row.date,
+        available: row.available
+      }))
+    });
+  } catch (error) {
+    console.error('❌ [Availability] Error fetching availabilities:', error.message);
+    res.status(500).json({ error: 'Failed to fetch availabilities' });
+  }
+});
+
+// Save/update trainer's availabilities (bulk update)
+router.post('/availabilities', authenticate, async (req, res) => {
+  try {
+    console.log('📅 [Availability] POST request from trainer:', req.user.id);
+
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can update availabilities' });
+    }
+
+    const { availabilities } = req.body;
+
+    if (!Array.isArray(availabilities)) {
+      return res.status(400).json({ error: 'Availabilities must be an array' });
+    }
+
+    console.log('💾 [Availability] Saving', availabilities.length, 'availability records');
+
+    // Use transaction for bulk update
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      let savedCount = 0;
+      for (const avail of availabilities) {
+        const { date, available } = avail;
+
+        if (!date) {
+          console.warn('⚠️ [Availability] Skipping entry with missing date');
+          continue;
+        }
+
+        // Upsert: insert or update
+        await client.query(
+          `INSERT INTO trainer_availabilities (trainer_id, date, available, created_at, updated_at)
+           VALUES ($1, $2, $3, NOW(), NOW())
+           ON CONFLICT (trainer_id, date) 
+           DO UPDATE SET available = $3, updated_at = NOW()`,
+          [req.user.id, date, available === true]
+        );
+
+        savedCount++;
+      }
+
+      await client.query('COMMIT');
+
+      console.log('✅ [Availability] Successfully saved', savedCount, 'records');
+
+      res.json({
+        success: true,
+        message: `${savedCount} availabilities saved successfully`,
+        savedCount
+      });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  } catch (error) {
+    console.error('❌ [Availability] Error saving availabilities:', error.message);
+    res.status(500).json({ error: 'Failed to save availabilities' });
+  }
+});
+
+// Delete availability for specific date
+router.delete('/availabilities/:date', authenticate, async (req, res) => {
+  try {
+    console.log('📅 [Availability] DELETE request from trainer:', req.user.id);
+
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can delete availabilities' });
+    }
+
+    const { date } = req.params;
+
+    if (!date) {
+      return res.status(400).json({ error: 'Date is required' });
+    }
+
+    const result = await pool.query(
+      `DELETE FROM trainer_availabilities
+       WHERE trainer_id = $1 AND date = $2
+       RETURNING *`,
+      [req.user.id, date]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Availability not found' });
+    }
+
+    console.log('✅ [Availability] Deleted availability for', date);
+
+    res.json({
+      success: true,
+      message: 'Availability deleted successfully',
+      deleted: result.rows[0]
+    });
+  } catch (error) {
+    console.error('❌ [Availability] Error deleting availability:', error.message);
+    res.status(500).json({ error: 'Failed to delete availability' });
+  }
+});
+
+// ============================================
+// PRICING MANAGEMENT
+// ============================================
+
+// Get trainer's pricing
+router.get('/pricing', authenticate, async (req, res) => {
+  try {
+    console.log('💰 [Pricing] GET request from trainer:', req.user.id);
+
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can access this' });
+    }
+
+    // Check if trainers table has pricing fields
+    const result = await pool.query(
+      `SELECT 
+        id,
+        daily_rate,
+        hourly_rate,
+        custom_offers,
+        show_pricing_publicly
+       FROM trainers
+       WHERE user_id = $1`,
+      [req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      // Create default entry if trainer doesn't exist
+      const createResult = await pool.query(
+        `INSERT INTO trainers (user_id, created_at, updated_at)
+         VALUES ($1, NOW(), NOW())
+         RETURNING id, daily_rate, hourly_rate, custom_offers, show_pricing_publicly`,
+        [req.user.id]
+      );
+
+      return res.json({
+        success: true,
+        pricing: {
+          daily_rate: null,
+          hourly_rate: null,
+          custom_offers: null,
+          show_publicly: false
+        }
+      });
+    }
+
+    const trainer = result.rows[0];
+    console.log('✅ [Pricing] Found pricing for trainer:', req.user.id);
+
+    res.json({
+      success: true,
+      pricing: {
+        daily_rate: trainer.daily_rate,
+        hourly_rate: trainer.hourly_rate,
+        custom_offers: trainer.custom_offers,
+        show_publicly: trainer.show_pricing_publicly || false
+      }
+    });
+  } catch (error) {
+    console.error('❌ [Pricing] Error fetching pricing:', error.message);
+    res.status(500).json({ error: 'Failed to fetch pricing' });
+  }
+});
+
+// Save trainer's pricing
+router.post('/pricing', authenticate, async (req, res) => {
+  try {
+    console.log('💾 [Pricing] POST request from trainer:', req.user.id);
+
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can update pricing' });
+    }
+
+    const { dailyRate, hourlyRate, customOffers, showPublicly } = req.body;
+
+    console.log('📝 [Pricing] Received data:', { dailyRate, hourlyRate, customOffers, showPublicly });
+
+    // Validate numeric values
+    if (dailyRate !== null && dailyRate !== undefined && isNaN(parseFloat(dailyRate))) {
+      return res.status(400).json({ error: 'Daily rate must be a valid number' });
+    }
+
+    if (hourlyRate !== null && hourlyRate !== undefined && isNaN(parseFloat(hourlyRate))) {
+      return res.status(400).json({ error: 'Hourly rate must be a valid number' });
+    }
+
+    // Update or insert trainer pricing
+    const result = await pool.query(
+      `UPDATE trainers 
+       SET daily_rate = $1,
+           hourly_rate = $2,
+           custom_offers = $3,
+           show_pricing_publicly = $4,
+           updated_at = NOW()
+       WHERE user_id = $5
+       RETURNING id, daily_rate, hourly_rate, custom_offers, show_pricing_publicly`,
+      [
+        dailyRate || null,
+        hourlyRate || null,
+        customOffers || null,
+        showPublicly || false,
+        req.user.id
+      ]
+    );
+
+    if (result.rows.length === 0) {
+      // Trainer doesn't exist, create new entry
+      const createResult = await pool.query(
+        `INSERT INTO trainers (user_id, daily_rate, hourly_rate, custom_offers, show_pricing_publicly, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+         RETURNING id, daily_rate, hourly_rate, custom_offers, show_pricing_publicly`,
+        [req.user.id, dailyRate || null, hourlyRate || null, customOffers || null, showPublicly || false]
+      );
+
+      const trainer = createResult.rows[0];
+      console.log('✅ [Pricing] Created new pricing entry');
+
+      return res.json({
+        success: true,
+        pricing: {
+          daily_rate: trainer.daily_rate,
+          hourly_rate: trainer.hourly_rate,
+          custom_offers: trainer.custom_offers,
+          show_publicly: trainer.show_pricing_publicly
+        }
+      });
+    }
+
+    const trainer = result.rows[0];
+    console.log('✅ [Pricing] Updated pricing successfully');
+
+    res.json({
+      success: true,
+      pricing: {
+        daily_rate: trainer.daily_rate,
+        hourly_rate: trainer.hourly_rate,
+        custom_offers: trainer.custom_offers,
+        show_publicly: trainer.show_pricing_publicly
+      }
+    });
+  } catch (error) {
+    console.error('❌ [Pricing] Error saving pricing:', error.message);
+    res.status(500).json({ error: 'Failed to save pricing' });
+  }
+});
+
+// Get trainer's pricing (public view)
+router.get('/pricing/public/:trainerId', async (req, res) => {
+  try {
+    const { trainerId } = req.params;
+
+    const result = await pool.query(
+      `SELECT 
+        daily_rate,
+        hourly_rate,
+        custom_offers,
+        show_pricing_publicly
+       FROM trainers
+       WHERE user_id = $1`,
+      [trainerId]
+    );
+
+    if (result.rows.length === 0 || !result.rows[0].show_pricing_publicly) {
+      return res.json({
+        success: true,
+        pricing: null,
+        message: 'Pricing is not publicly visible'
+      });
+    }
+
+    const trainer = result.rows[0];
+
+    res.json({
+      success: true,
+      pricing: {
+        daily_rate: trainer.daily_rate,
+        hourly_rate: trainer.hourly_rate,
+        custom_offers: trainer.custom_offers
+      }
+    });
+  } catch (error) {
+    console.error('❌ [Pricing] Error fetching public pricing:', error.message);
+    res.status(500).json({ error: 'Failed to fetch pricing' });
+  }
+});
+
+// ============================================
+// DASHBOARD METRICS
+// ============================================
+
+// Get trainer dashboard metrics
+router.get('/dashboard/metrics', authenticate, async (req, res) => {
+  try {
+    console.log('📊 [Dashboard] GET metrics request from trainer:', req.user.id);
+
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can access metrics' });
+    }
+
+    // Get profile views count
+    const viewsResult = await pool.query(
+      `SELECT COUNT(*) as count FROM profile_views WHERE viewed_id = $1`,
+      [req.user.id]
+    );
+    const profileViews = parseInt(viewsResult.rows[0].count) || 0;
+
+    // Get CV downloads count (from trainers table)
+    const trainerResult = await pool.query(
+      `SELECT cv_downloads FROM trainers WHERE user_id = $1`,
+      [req.user.id]
+    );
+    const cvDownloads = trainerResult.rows.length > 0 ? (parseInt(trainerResult.rows[0].cv_downloads) || 0) : 0;
+
+    // Get pending invitations count
+    const invitationsResult = await pool.query(
+      `SELECT COUNT(*) as count FROM invitations 
+       WHERE receiver_id = $1 AND status = 'pending'`,
+      [req.user.id]
+    );
+    const pendingInvitations = parseInt(invitationsResult.rows[0].count) || 0;
+
+    // Get companies visited count (unique companies from interactions)
+    const companiesResult = await pool.query(
+      `SELECT COUNT(DISTINCT company_id) as count FROM invitations 
+       WHERE receiver_id = $1 AND sender_id IS NOT NULL`,
+      [req.user.id]
+    );
+    const companiesVisited = parseInt(companiesResult.rows[0].count) || 0;
+
+    console.log('✅ [Dashboard] Metrics retrieved:', { profileViews, cvDownloads, pendingInvitations, companiesVisited });
+
+    res.json({
+      success: true,
+      metrics: {
+        profileViews,
+        cvDownloads,
+        pendingInvitations,
+        companiesVisited
+      }
+    });
+  } catch (error) {
+    console.error('❌ [Dashboard] Error fetching metrics:', error.message);
+    res.status(500).json({ error: 'Failed to fetch metrics' });
+  }
+});
+
 export default router;
