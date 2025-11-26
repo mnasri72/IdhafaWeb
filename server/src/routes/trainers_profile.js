@@ -4,34 +4,183 @@ import { authenticate } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Update trainer profile
+// ============================================
+// PRIVACY SETTINGS MANAGEMENT
+// ============================================
+
+// Get trainer privacy settings
+router.get('/settings/privacy', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can access this' });
+    }
+
+    const result = await pool.query(
+      `SELECT 
+        id,
+        show_phone,
+        show_email,
+        show_photo,
+        show_rating,
+        show_availability,
+        show_hourly_rate,
+        allow_direct_messages,
+        allow_profile_views,
+        show_profile_in_search,
+        show_reviews
+       FROM trainer_privacy_settings
+       WHERE trainer_id = $1`,
+      [req.user.id]
+    );
+
+    let privacySettings = {
+      showPhone: true,
+      showEmail: true,
+      showPhoto: true,
+      showRating: true,
+      showAvailability: true,
+      showHourlyRate: true,
+      allowDirectMessages: true,
+      allowProfileViews: true,
+      showProfileInSearch: true,
+      showReviews: true
+    };
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0];
+      privacySettings = {
+        showPhone: row.show_phone,
+        showEmail: row.show_email,
+        showPhoto: row.show_photo,
+        showRating: row.show_rating,
+        showAvailability: row.show_availability,
+        showHourlyRate: row.show_hourly_rate,
+        allowDirectMessages: row.allow_direct_messages,
+        allowProfileViews: row.allow_profile_views,
+        showProfileInSearch: row.show_profile_in_search,
+        showReviews: row.show_reviews
+      };
+    }
+
+    res.json({ privacy: privacySettings });
+  } catch (error) {
+    console.error('Error fetching privacy settings:', error);
+    res.status(500).json({ error: 'Failed to fetch privacy settings' });
+  }
+});
+
+// Update trainer privacy settings
+router.put('/settings/privacy', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can update privacy settings' });
+    }
+
+    const {
+      showPhone = true,
+      showEmail = true,
+      showPhoto = true,
+      showRating = true,
+      showAvailability = true,
+      showHourlyRate = true,
+      allowDirectMessages = true,
+      allowProfileViews = true,
+      showProfileInSearch = true,
+      showReviews = true
+    } = req.body;
+
+    // Check if settings exist
+    const existing = await pool.query(
+      'SELECT id FROM trainer_privacy_settings WHERE trainer_id = $1',
+      [req.user.id]
+    );
+
+    let result;
+    if (existing.rows.length > 0) {
+      result = await pool.query(
+        `UPDATE trainer_privacy_settings
+         SET show_phone = $1,
+             show_email = $2,
+             show_photo = $3,
+             show_rating = $4,
+             show_availability = $5,
+             show_hourly_rate = $6,
+             allow_direct_messages = $7,
+             allow_profile_views = $8,
+             show_profile_in_search = $9,
+             show_reviews = $10,
+             updated_at = NOW()
+         WHERE trainer_id = $11
+         RETURNING *`,
+        [showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews, req.user.id]
+      );
+    } else {
+      result = await pool.query(
+        `INSERT INTO trainer_privacy_settings
+         (trainer_id, show_phone, show_email, show_photo, show_rating, show_availability, show_hourly_rate, allow_direct_messages, allow_profile_views, show_profile_in_search, show_reviews, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW())
+         RETURNING *`,
+        [req.user.id, showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews]
+      );
+    }
+
+    res.json({
+      success: true,
+      privacy: {
+        showPhone,
+        showEmail,
+        showPhoto,
+        showRating,
+        showAvailability,
+        showHourlyRate,
+        allowDirectMessages,
+        allowProfileViews,
+        showProfileInSearch,
+        showReviews
+      }
+    });
+  } catch (error) {
+    console.error('Error updating privacy settings:', error);
+    res.status(500).json({ error: 'Failed to update privacy settings' });
+  }
+});
+
+// ============================================
+// PROFILE INFORMATION MANAGEMENT
+// ============================================
+
+// Update basic trainer profile (hourly rate, availability, specialties)
 router.put('/profile', authenticate, async (req, res) => {
   try {
     if (req.user.role !== 'trainer') {
       return res.status(403).json({ error: 'Only trainers can update trainer profile' });
     }
 
-    const { firstName, lastName, phone, mobilePhone, hourlyRate, availability } = req.body;
+    const {
+      phone,
+      hourlyRate,
+      availability,
+      specialties,
+      yearsExperience,
+      domainFocus,
+      certifications,
+      bio
+    } = req.body;
 
     console.log('Updating trainer profile for user:', req.user.id);
-    console.log('Data received:', { firstName, lastName, hourlyRate, availability });
 
-    // First, update user table
-    if (firstName || lastName || mobilePhone || phone) {
-      console.log('Updating user table...');
+    // Update user table if phone is provided
+    if (phone) {
       await pool.query(
         `UPDATE users 
-         SET first_name = COALESCE($1, first_name),
-             last_name = COALESCE($2, last_name),
-             phone = COALESCE($3, phone)
-         WHERE id = $4`,
-        [firstName || null, lastName || null, mobilePhone || phone || null, req.user.id]
+         SET phone = $1,
+             updated_at = NOW()
+         WHERE id = $2`,
+        [phone, req.user.id]
       );
-      console.log('User table updated');
     }
 
-    // Then, update or create trainer profile
-    console.log('Checking if trainer profile exists...');
+    // Check if trainer profile exists
     const existingTrainer = await pool.query(
       'SELECT id FROM trainers WHERE user_id = $1',
       [req.user.id]
@@ -40,49 +189,106 @@ router.put('/profile', authenticate, async (req, res) => {
     let result;
 
     if (existingTrainer.rows.length > 0) {
-      console.log('Trainer profile exists, updating...');
-      // Simple update without conditionals
+      // Update existing trainer profile
       result = await pool.query(
         `UPDATE trainers 
-         SET hourly_rate = $1,
-             availability_status = $2
-         WHERE user_id = $3
+         SET hourly_rate = COALESCE($1, hourly_rate),
+             availability_status = COALESCE($2, availability_status),
+             specialties = CASE WHEN $3::TEXT[] IS NOT NULL THEN $3::TEXT[] ELSE specialties END,
+             years_experience = COALESCE($4, years_experience),
+             domain_focus = COALESCE($5, domain_focus),
+             certifications = COALESCE($6, certifications),
+             bio = COALESCE($7, bio),
+             updated_at = NOW()
+         WHERE user_id = $8
          RETURNING *`,
-        [hourlyRate ? parseFloat(hourlyRate) : null, availability || 'available', req.user.id]
+        [
+          hourlyRate ? parseFloat(hourlyRate) : null,
+          availability || null,
+          specialties || null,
+          yearsExperience || null,
+          domainFocus || null,
+          certifications || null,
+          bio || null,
+          req.user.id
+        ]
       );
-      console.log('Trainer profile updated');
     } else {
-      console.log('Trainer profile does not exist, creating...');
+      // Create new trainer profile
       result = await pool.query(
-        `INSERT INTO trainers (user_id, hourly_rate, availability_status)
-         VALUES ($1, $2, $3)
+        `INSERT INTO trainers (user_id, hourly_rate, availability_status, specialties, years_experience, domain_focus, certifications, bio, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
          RETURNING *`,
-        [req.user.id, hourlyRate ? parseFloat(hourlyRate) : null, availability || 'available']
+        [
+          req.user.id,
+          hourlyRate ? parseFloat(hourlyRate) : null,
+          availability || 'available',
+          specialties || null,
+          yearsExperience || null,
+          domainFocus || null,
+          certifications || null,
+          bio || null
+        ]
       );
-      console.log('Trainer profile created');
     }
 
-    console.log('Profile update completed successfully');
-    return res.json({ 
+    return res.json({
       success: true,
-      trainer: result.rows[0], 
-      message: 'Profile updated successfully' 
+      trainer: result.rows[0],
+      message: 'Profile updated successfully'
     });
 
   } catch (error) {
     console.error('ERROR in PUT /profile:', error);
-    console.error('Error message:', error.message);
-    console.error('Error code:', error.code);
-    console.error('SQL:', error.sql);
-    
-    return res.status(500).json({ 
+    return res.status(500).json({
       error: 'Failed to update trainer profile',
       message: error.message
     });
   }
 });
 
-// Update trainer photo separately
+// Update extended profile information (bio, experience, etc.)
+router.put('/profile/info', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can update profile info' });
+    }
+
+    const {
+      bio,
+      yearsExperience,
+      domainFocus,
+      certifications
+    } = req.body;
+
+    const result = await pool.query(
+      `UPDATE trainers
+       SET bio = COALESCE($1, bio),
+           years_experience = COALESCE($2, years_experience),
+           domain_focus = COALESCE($3, domain_focus),
+           certifications = COALESCE($4, certifications),
+           updated_at = NOW()
+       WHERE user_id = $5
+       RETURNING *`,
+      [bio || null, yearsExperience || null, domainFocus || null, certifications || null, req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer profile not found' });
+    }
+
+    res.json({
+      success: true,
+      trainer: result.rows[0],
+      message: 'Profile information updated successfully'
+    });
+  } catch (error) {
+    console.error('Error updating profile info:', error);
+    res.status(500).json({ error: 'Failed to update profile information' });
+  }
+});
+
+// Update trainer photo
 router.put('/profile/photo', authenticate, async (req, res) => {
   try {
     if (req.user.role !== 'trainer') {
@@ -95,9 +301,9 @@ router.put('/profile/photo', authenticate, async (req, res) => {
       return res.status(400).json({ error: 'Photo is required' });
     }
 
-    // Validate photo size (max 1MB base64)
-    if (photo.length > 1000000) {
-      return res.status(400).json({ error: 'Photo is too large (max 1MB)' });
+    // Validate photo size (max 5MB base64)
+    if (photo.length > 5000000) {
+      return res.status(400).json({ error: 'Photo is too large (max 5MB)' });
     }
 
     console.log('Updating trainer photo for user:', req.user.id);
@@ -105,7 +311,8 @@ router.put('/profile/photo', authenticate, async (req, res) => {
     // Update photo in trainers table
     const result = await pool.query(
       `UPDATE trainers 
-       SET photo_url = $1
+       SET photo_url = $1,
+           updated_at = NOW()
        WHERE user_id = $2
        RETURNING *`,
       [photo, req.user.id]
@@ -114,27 +321,28 @@ router.put('/profile/photo', authenticate, async (req, res) => {
     if (result.rows.length === 0) {
       // Trainer profile doesn't exist, create it with photo
       const createResult = await pool.query(
-        `INSERT INTO trainers (user_id, photo_url)
-         VALUES ($1, $2)
+        `INSERT INTO trainers (user_id, photo_url, created_at, updated_at)
+         VALUES ($1, $2, NOW(), NOW())
          RETURNING *`,
         [req.user.id, photo]
       );
-      return res.json({ success: true, trainer: createResult.rows[0], message: 'Photo uploaded successfully' });
+      return res.json({
+        success: true,
+        trainer: createResult.rows[0],
+        message: 'Photo uploaded successfully'
+      });
     }
 
     console.log('Photo updated successfully');
-    return res.json({ 
-      success: true, 
-      trainer: result.rows[0], 
-      message: 'Photo updated successfully' 
+    return res.json({
+      success: true,
+      trainer: result.rows[0],
+      message: 'Photo updated successfully'
     });
 
   } catch (error) {
     console.error('ERROR in PUT /profile/photo:', error);
-    console.error('Error message:', error.message);
-    console.error('Error code:', error.code);
-    
-    return res.status(500).json({ 
+    return res.status(500).json({
       error: 'Failed to update photo',
       message: error.message
     });

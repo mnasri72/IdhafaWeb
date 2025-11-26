@@ -3,6 +3,9 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
 import api from '../services/api';
 import TrainingModal from '../components/TrainingModal';
+import TrainerProfileInfo from '../components/TrainerProfileInfo';
+import ProfilePrivacySettings from '../components/ProfilePrivacySettings';
+import Interactions from './Interactions';
 
 const TrainerProfile = () => {
   const { user } = useAuth();
@@ -10,6 +13,7 @@ const TrainerProfile = () => {
   const [activeTab, setActiveTab] = useState('personal');
   const [loading, setLoading] = useState(false);
   const [editMode, setEditMode] = useState(false);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
 
   // Profile Image
   const [profileImagePreview, setProfileImagePreview] = useState(null);
@@ -130,13 +134,17 @@ const TrainerProfile = () => {
     }
   };
 
-  const handleSavePersonalInfo = async () => {
+  const handleSavePersonalInfo = async (formData) => {
     setLoading(true);
     try {
       await api.put('/trainers/profile', {
-        phone: personalInfo.phone,
-        hourlyRate: personalInfo.hourlyRate ? parseInt(personalInfo.hourlyRate) : null,
-        availability: personalInfo.availability,
+        phone: formData.phone,
+        hourlyRate: formData.hourlyRate ? parseFloat(formData.hourlyRate) : null,
+        availability: formData.availability,
+        yearsExperience: formData.yearsExperience || null,
+        domainFocus: formData.domainFocus || null,
+        certifications: formData.certifications || null,
+        bio: formData.bio || null,
         specialties: specialties
       });
       toast.show('Profil mis à jour avec succès', 'success');
@@ -288,6 +296,7 @@ const TrainerProfile = () => {
             <nav className="space-y-2">
               {[
                 { id: 'personal', label: 'Informations', icon: '👤' },
+                { id: 'interactions', label: 'Invitations & Interactions', icon: '✉️' },
                 { id: 'specialties', label: 'Spécialités', icon: '⭐' },
                 { id: 'documents', label: 'Documents', icon: '📄' },
                 { id: 'malek', label: 'MALEK', icon: '🏆' },
@@ -311,100 +320,23 @@ const TrainerProfile = () => {
           <section className="flex-1 bg-white rounded-lg shadow-md p-8">
             {/* Personal Info Tab */}
             {activeTab === 'personal' && (
-              <div className="space-y-6">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">Informations Personnelles</h2>
-                {editMode ? (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Prénom</label>
-                        <input
-                          type="text"
-                          value={personalInfo.firstName}
-                          disabled
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 cursor-not-allowed"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Nom</label>
-                        <input
-                          type="text"
-                          value={personalInfo.lastName}
-                          disabled
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 cursor-not-allowed"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
-                      <input
-                        type="email"
-                        value={personalInfo.email}
-                        disabled
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 cursor-not-allowed"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone</label>
-                      <input
-                        type="tel"
-                        value={personalInfo.phone}
-                        onChange={(e) => handlePersonalInfoChange('phone', e.target.value)}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Tarif horaire (DT)</label>
-                      <input
-                        type="number"
-                        value={personalInfo.hourlyRate}
-                        onChange={(e) => handlePersonalInfoChange('hourlyRate', e.target.value)}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Disponibilité</label>
-                      <select
-                        value={personalInfo.availability}
-                        onChange={(e) => handlePersonalInfoChange('availability', e.target.value)}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      >
-                        <option value="available">Disponible</option>
-                        <option value="limited">Disponibilité limitée</option>
-                        <option value="unavailable">Non disponible</option>
-                      </select>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Prénom</p>
-                      <p className="text-lg font-semibold text-gray-900">{personalInfo.firstName}</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Nom</p>
-                      <p className="text-lg font-semibold text-gray-900">{personalInfo.lastName}</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Email</p>
-                      <p className="text-lg font-semibold text-gray-900">{personalInfo.email}</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Téléphone</p>
-                      <p className="text-lg font-semibold text-gray-900">{personalInfo.phone || 'Non fourni'}</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Tarif horaire</p>
-                      <p className="text-lg font-semibold text-gray-900">{personalInfo.hourlyRate || '—'} DT</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Disponibilité</p>
-                      <p className="text-lg font-semibold text-gray-900 capitalize">{personalInfo.availability === 'available' ? 'Disponible' : 'Limité'}</p>
-                    </div>
-                  </div>
-                )}
-              </div>
+              <TrainerProfileInfo
+                user={user}
+                editMode={editMode}
+                onSave={handleSavePersonalInfo}
+                loading={loading}
+              />
             )}
+
+            {/* Invitations & Interactions Tab */}
+            {activeTab === 'interactions' && (
+              <Interactions />
+            )}
+
+            <ProfilePrivacySettings
+              isOpen={privacyModalOpen}
+              onClose={() => setPrivacyModalOpen(false)}
+            />
 
             {/* Specialties Tab */}
             {activeTab === 'specialties' && (

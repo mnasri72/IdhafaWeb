@@ -27,8 +27,35 @@ const PORT = process.env.PORT || 5000;
 })();
 
 // Middleware
+// CORS: allow one or more origins configured via CLIENT_URL (comma-separated)
+const defaultClientUrls = 'http://localhost:5173,http://localhost:5174';
+const allowedOrigins = (process.env.CLIENT_URL || defaultClientUrls).split(',').map(u => u.trim());
+
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  origin: function (origin, callback) {
+    // allow non-browser requests like curl/postman (no origin)
+    if (!origin) return callback(null, true);
+
+    // explicit allowlist (supports '*' or exact origins)
+    if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    // In development allow any localhost or 127.0.0.1 origins (any port)
+    if (process.env.NODE_ENV !== 'production') {
+      try {
+        const url = new URL(origin);
+        const host = url.hostname;
+        if (host === 'localhost' || host === '127.0.0.1') {
+          return callback(null, true);
+        }
+      } catch (e) {
+        // If parsing fails, fall through to reject
+      }
+    }
+
+    return callback(new Error('CORS policy: Origin not allowed'));
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
