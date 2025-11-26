@@ -15,6 +15,7 @@ import StudentProfile from './pages/StudentProfile';
 import TrainerProfile from './pages/TrainerProfile';
 import CompanyProfile from './pages/CompanyProfile';
 import Interactions from './pages/Interactions';
+import ReviewsPage from './pages/ReviewsPage';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import LeaveReview from './pages/LeaveReview';
@@ -87,6 +88,14 @@ const routes = [
         element: (
           <PrivateRoute roles={['trainer']}>
             <Interactions />
+          </PrivateRoute>
+        ),
+      },
+      {
+        path: 'profile/reviews',
+        element: (
+          <PrivateRoute roles={['trainer']}>
+            <ReviewsPage />
           </PrivateRoute>
         ),
       },

@@ -443,4 +443,146 @@ router.get('/domain-suggestions', authenticate, async (req, res) => {
   }
 });
 
+// ============================================
+// REVIEWS & RATINGS MANAGEMENT
+// ============================================
+
+// Get all reviews for a trainer
+router.get('/reviews', authenticate, async (req, res) => {
+  try {
+    console.log('📝 [Reviews] Request from user:', req.user.id, 'Role:', req.user.role);
+    
+    if (req.user.role !== 'trainer') {
+      console.log('❌ [Reviews] User is not a trainer');
+      return res.status(403).json({ error: 'Only trainers can view their reviews' });
+    }
+
+    console.log('🔍 [Reviews] Fetching reviews for trainer:', req.user.id);
+    const result = await pool.query(
+      `SELECT 
+        id,
+        rating,
+        comment,
+        author_name,
+        company_name,
+        created_at
+       FROM reviews
+       WHERE trainer_id = $1
+       ORDER BY created_at DESC`,
+      [req.user.id]
+    );
+
+    console.log('✅ [Reviews] Found', result.rows.length, 'reviews');
+
+    // Calculate average rating
+    const avgResult = await pool.query(
+      `SELECT AVG(rating)::DECIMAL(3,2) as average_rating, COUNT(*) as total_reviews
+       FROM reviews
+       WHERE trainer_id = $1`,
+      [req.user.id]
+    );
+
+    const averageRating = avgResult.rows[0].average_rating || 0;
+    const totalReviews = avgResult.rows[0].total_reviews || 0;
+
+    console.log('📊 [Reviews] Average rating:', averageRating, 'Total reviews:', totalReviews);
+
+    res.json({
+      success: true,
+      reviews: result.rows || [],
+      averageRating: parseFloat(averageRating),
+      totalReviews: parseInt(totalReviews),
+      fiveStarCount: result.rows.filter(r => r.rating === 5).length,
+      fourPlusCount: result.rows.filter(r => r.rating >= 4).length
+    });
+  } catch (error) {
+    console.error('❌ [Reviews] Error fetching reviews:', error.message);
+    console.error('❌ [Reviews] Full error:', error);
+    res.status(500).json({ error: error.message || 'Failed to fetch reviews' });
+  }
+});
+
+// Get public reviews for a trainer (read-only, for trainers' public profile view)
+router.get('/reviews/public/:trainerId', async (req, res) => {
+  try {
+    const { trainerId } = req.params;
+
+    const result = await pool.query(
+      `SELECT 
+        id,
+        rating,
+        comment,
+        author_name,
+        company_name,
+        created_at
+       FROM reviews
+       WHERE trainer_id = $1
+       ORDER BY created_at DESC`,
+      [trainerId]
+    );
+
+    // Calculate average rating
+    const avgResult = await pool.query(
+      `SELECT AVG(rating)::DECIMAL(3,2) as average_rating, COUNT(*) as total_reviews
+       FROM reviews
+       WHERE trainer_id = $1`,
+      [trainerId]
+    );
+
+    const averageRating = avgResult.rows[0].average_rating || 0;
+    const totalReviews = avgResult.rows[0].total_reviews || 0;
+
+    res.json({
+      success: true,
+      reviews: result.rows || [],
+      averageRating: parseFloat(averageRating),
+      totalReviews: parseInt(totalReviews),
+      fiveStarCount: result.rows.filter(r => r.rating === 5).length,
+      fourPlusCount: result.rows.filter(r => r.rating >= 4).length
+    });
+  } catch (error) {
+    console.error('Error fetching public reviews:', error);
+    res.status(500).json({ error: 'Failed to fetch reviews' });
+  }
+});
+
+// Add a review for a trainer (companies/students leave reviews)
+router.post('/reviews/add', authenticate, async (req, res) => {
+  try {
+    const { trainerId, rating, comment, companyName, authorName } = req.body;
+
+    if (!trainerId || !rating || !comment) {
+      return res.status(400).json({ error: 'Missing required fields: trainerId, rating, comment' });
+    }
+
+    if (rating < 0 || rating > 5) {
+      return res.status(400).json({ error: 'Rating must be between 0 and 5' });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO reviews 
+       (trainer_id, company_id, user_id, rating, comment, author_name, company_name, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+       RETURNING *`,
+      [
+        trainerId,
+        req.user.role === 'company' ? null : null,
+        req.user.id,
+        rating,
+        comment,
+        authorName || req.user.firstName || 'Anonymous',
+        companyName || 'Unknown Company'
+      ]
+    );
+
+    res.status(201).json({
+      success: true,
+      review: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Error adding review:', error);
+    res.status(500).json({ error: 'Failed to add review' });
+  }
+});
+
 export default router;

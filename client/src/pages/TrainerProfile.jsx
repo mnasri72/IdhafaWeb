@@ -6,6 +6,7 @@ import TrainingModal from '../components/TrainingModal';
 import TrainerProfileInfo from '../components/TrainerProfileInfo';
 import ProfilePrivacySettings from '../components/ProfilePrivacySettings';
 import Portfolio from '../components/Portfolio';
+import ReviewsCard from '../components/ReviewsCard';
 import Interactions from './Interactions';
 
 const TrainerProfile = () => {
@@ -298,6 +299,7 @@ const TrainerProfile = () => {
               {[
                 { id: 'personal', label: 'Informations', icon: '👤' },
                 { id: 'interactions', label: 'Invitations & Interactions', icon: '✉️' },
+                { id: 'reviews', label: 'Avis & Notes', icon: '⭐' },
                 { id: 'specialties', label: 'Spécialités', icon: '⭐' },
                 { id: 'portfolio', label: 'Portfolio', icon: '🎯' },
                 { id: 'documents', label: 'Documents', icon: '📄' },
@@ -333,6 +335,11 @@ const TrainerProfile = () => {
             {/* Invitations & Interactions Tab */}
             {activeTab === 'interactions' && (
               <Interactions />
+            )}
+
+            {/* Avis & Notes Tab */}
+            {activeTab === 'reviews' && (
+              <ReviewsCard />
             )}
 
             <ProfilePrivacySettings
