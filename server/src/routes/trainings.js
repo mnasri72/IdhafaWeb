@@ -702,4 +702,60 @@ router.post('/:id/review', authenticate, async (req, res) => {
   }
 });
 
+// Log quotation request (PDF generation)
+router.post('/:id/quotation-request', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { numParticipants, subtotal, tva, total, userEmail, userFirstName, userLastName, userPhone, userRole } = req.body;
+
+    // Get training details
+    const trainingRes = await pool.query(
+      'SELECT id, title, price FROM trainings WHERE id = $1',
+      [id]
+    );
+
+    if (trainingRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Training not found' });
+    }
+
+    const training = trainingRes.rows[0];
+
+    // Insert quotation request
+    const result = await pool.query(
+      `INSERT INTO quotation_requests (
+        user_id, training_id, num_participants, subtotal, tva, total,
+        user_email, user_first_name, user_last_name, user_phone, user_role,
+        training_title, training_price, status
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'pending')
+       RETURNING *`,
+      [
+        null, // user_id (optional for non-logged users)
+        id,
+        numParticipants,
+        subtotal,
+        tva,
+        total,
+        userEmail,
+        userFirstName,
+        userLastName,
+        userPhone,
+        userRole,
+        training.title,
+        training.price
+      ]
+    );
+
+    console.log('✅ Quotation request logged:', result.rows[0]);
+
+    res.json({
+      success: true,
+      message: 'Quotation request recorded',
+      quotationId: result.rows[0].id
+    });
+  } catch (error) {
+    console.error('Log quotation request error:', error);
+    res.status(500).json({ error: 'Failed to log quotation request' });
+  }
+});
+
 export default router;

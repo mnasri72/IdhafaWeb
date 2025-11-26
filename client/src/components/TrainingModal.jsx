@@ -275,7 +275,7 @@ const TrainingModal = ({ training, trainers, onClose }) => {
                       onClick={handlePayNow}
                       className="w-full bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-white font-bold py-3 px-4 rounded-lg transition-all duration-200 transform hover:scale-105 shadow-md hover:shadow-lg"
                     >
-                      💳 Payer maintenant
+                      📅 Reserver maintenant
                     </button>
                     <button 
                       onClick={handleAddToCart}

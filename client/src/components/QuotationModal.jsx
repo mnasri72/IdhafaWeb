@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import jsPDF from 'jspdf';
+import api from '../services/api';
 
 const TVA_RATE = 0.19;
 
@@ -33,7 +34,7 @@ const QuotationModal = ({ training, onClose }) => {
     return true;
   };
 
-  const generatePDF = () => {
+  const generatePDF = async () => {
     if (!validateInput()) {
       return;
     }
@@ -190,6 +191,26 @@ const QuotationModal = ({ training, onClose }) => {
       // Save PDF
       const fileName = `devis-formation-${training.title.toLowerCase().replace(/\s+/g, '-')}.pdf`;
       doc.save(fileName);
+
+      // Log quotation request to admin dashboard
+      try {
+        const userInfo = JSON.parse(localStorage.getItem('user') || '{}');
+        await api.post(`/trainings/${training.id}/quotation-request`, {
+          numParticipants: numberOfPersonsValue,
+          subtotal: subtotal,
+          tva: tvaAmount,
+          total: total,
+          userEmail: userInfo.email || 'Non fourni',
+          userFirstName: userInfo.firstName || 'Non fourni',
+          userLastName: userInfo.lastName || 'Non fourni',
+          userPhone: userInfo.phone || 'Non fourni',
+          userRole: userInfo.role || 'Non spécifiée'
+        });
+        console.log('✅ Quotation request logged to admin');
+      } catch (err) {
+        console.error('Failed to log quotation request:', err);
+        // Continue anyway, don't block PDF download
+      }
 
       // Close modal after successful generation
       setIsGenerating(false);

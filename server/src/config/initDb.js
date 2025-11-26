@@ -213,6 +213,35 @@ const createTables = async () => {
       )
     `);
 
+    // Quotation Requests table - for tracking PDF generation
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS quotation_requests (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        training_id INTEGER REFERENCES trainings(id) ON DELETE CASCADE,
+        num_participants INTEGER NOT NULL,
+        subtotal DECIMAL(10, 2) NOT NULL,
+        tva DECIMAL(10, 2) NOT NULL,
+        total DECIMAL(10, 2) NOT NULL,
+        user_email VARCHAR(255),
+        user_first_name VARCHAR(100),
+        user_last_name VARCHAR(100),
+        user_phone VARCHAR(20),
+        user_role VARCHAR(50),
+        training_title VARCHAR(255),
+        training_price DECIMAL(10, 2),
+        status VARCHAR(50) DEFAULT 'pending',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    // Create index for faster queries
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_quotation_requests_created_at 
+      ON quotation_requests(created_at DESC)
+    `);
+
     // Email verification codes table
     // Used to store verification codes during registration
     // Codes expire after 15 minutes and are deleted after successful verification

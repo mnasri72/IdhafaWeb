@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react';
 import { trainersAPI } from '../services/api';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { isAdmin } from '../utils/roleHelpers';
 import TrainerProfileModal from '../components/TrainerProfileModal';
 import LockedTrainerProfileModal from '../components/LockedTrainerProfileModal';
+import SendCollaborationRequestModal from '../components/SendCollaborationRequestModal';
 import { useToast } from '../components/ToastContext';
 import AutocompleteInput from '../components/AutocompleteInput';
 
@@ -20,6 +20,7 @@ const TrainersList = () => {
   const [selectedTrainer, setSelectedTrainer] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [showLockedModal, setShowLockedModal] = useState(false);
+  const [showCollaborationModal, setShowCollaborationModal] = useState(false);
   const [searchSuggestions, setSearchSuggestions] = useState([]);
   const [specialtySuggestions, setSpecialtySuggestions] = useState([]);
   const [isGuest, setIsGuest] = useState(false);
@@ -98,15 +99,21 @@ const TrainersList = () => {
         limit: pagination.limit
       });
       
-      // If admin is logged in, remove blur from all trainers
-      const trainersWithBlur = response.data.trainers.map((trainer, index) => ({
-        ...trainer,
-        isBlurred: isAdmin(user) ? false : index >= clearVisibleCount
-      }));
-      
-      setTrainers(trainersWithBlur);
+      // Trainers already have isBlurred and canUnlock from backend
+      setTrainers(response.data.trainers);
       setIsGuest(response.data.isGuest);
       setClearVisibleCount(response.data.clearVisibleCount);
+      
+      // Store subscription info
+      if (response.data.hasActivePaidSubscription !== undefined) {
+        setCompanyLimits(prev => ({
+          ...prev,
+          hasActivePaidSubscription: response.data.hasActivePaidSubscription,
+          freeViewsRemaining: response.data.freeViewsRemaining || 0,
+          freeViewsUsed: response.data.freeViewsUsed || 0
+        }));
+      }
+      
       setPagination(prev => ({
         ...prev,
         totalPages: response.data.pagination.totalPages
@@ -130,28 +137,53 @@ const TrainersList = () => {
 
   const openTrainerProfile = async (trainerId) => {
     try {
-      // Check if user is free/guest or has no subscription
-      const isUserFreeOrGuest = !user || user.subscription_status !== 'active';
-      
       // Load trainer data
       const response = await trainersAPI.getById(trainerId);
+      
       if (!response.data.reviews) {
         response.data.reviews = [];
       }
+      
       setSelectedTrainer(response.data);
-
-      if (isUserFreeOrGuest) {
-        // Show locked modal for free/guest users
-        setShowLockedModal(true);
-      } else {
-        // Track consultation and show full modal for paid users
-        await api.post('/history/trainers/view', { trainerId });
-        await fetchCompanyLimits();
-        setShowModal(true);
+      
+      // Check access info from response
+      const accessInfo = response.data.accessInfo || {};
+      
+      if (accessInfo.unlockedWithFreeView) {
+        // Trainer was just unlocked with a free view
+        toast.show(`Profil débloqué! ${accessInfo.freeViewsRemaining} consultations gratuites restantes`, 'success');
+        // Refresh the trainers list to update the blur status
+        fetchTrainers();
+      }
+      
+      // Always show the full modal since backend handles access control
+      setShowModal(true);
+      
+      // Track view in history if company
+      if (user && user.role === 'company') {
+        try {
+          await api.post('/history/trainers/view', { trainerId });
+        } catch (err) {
+          console.warn('Failed to track view in history:', err);
+        }
       }
     } catch (error) {
       console.error('Failed to fetch trainer profile:', error);
-      toast.show('Erreur lors du chargement du profil', 'error');
+      
+      // Handle specific error cases
+      if (error.response?.status === 403) {
+        const errorData = error.response.data;
+        if (errorData.requiresAuth) {
+          toast.show('Veuillez vous connecter pour voir ce profil', 'error');
+          window.location.href = '/login';
+        } else if (errorData.requiresSubscription) {
+          toast.show(errorData.message || 'Abonnement requis pour voir ce profil', 'error');
+        } else {
+          toast.show(errorData.message || 'Accès refusé', 'error');
+        }
+      } else {
+        toast.show('Erreur lors du chargement du profil', 'error');
+      }
     }
   };
 
@@ -284,95 +316,142 @@ const TrainersList = () => {
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {trainers.map(trainer => (
-                  <div key={trainer.id} className={`card ${trainer.isBlurred ? 'blur-sm' : ''}`}>
-                    <div className="flex items-center gap-4 mb-4">
-                      <div className="w-16 h-16 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
-                        {trainer.photo_url ? (
-                          <img
-                            src={trainer.photo_url}
-                            alt={`${trainer.first_name} ${trainer.last_name}`}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <span>{trainer.first_name?.[0]}{trainer.last_name?.[0]}</span>
-                        )}
+                  <div key={trainer.id} className="bg-white rounded-lg shadow-md overflow-hidden relative">
+                    {/* Blur Overlay for locked trainers */}
+                    {trainer.isBlurred && (
+                      <div className="absolute inset-0 backdrop-blur-md bg-white/30 z-10 flex items-center justify-center">
+                        <div className="bg-white p-6 rounded-lg shadow-xl text-center max-w-xs">
+                          <div className="text-4xl mb-3">🔒</div>
+                          <h4 className="font-bold text-lg mb-2">Profil Verrouillé</h4>
+                          {!user ? (
+                            <>
+                              <p className="text-sm text-gray-600 mb-4">
+                                Créez un compte pour débloquer ce profil
+                              </p>
+                              <div className="flex gap-2">
+                                <a href="/register" className="btn-primary text-sm flex-1">
+                                  S'inscrire
+                                </a>
+                                <a href="/login" className="btn-secondary text-sm flex-1">
+                                  Connexion
+                                </a>
+                              </div>
+                            </>
+                          ) : trainer.canUnlock ? (
+                            <>
+                              <p className="text-sm text-gray-600 mb-2">
+                                Utilisez une consultation gratuite pour débloquer
+                              </p>
+                              <p className="text-xs text-blue-600 mb-4">
+                                {companyLimits.freeViewsRemaining} consultations restantes
+                              </p>
+                              <button
+                                onClick={() => openTrainerProfile(trainer.id)}
+                                className="btn-primary text-sm w-full"
+                              >
+                                Débloquer ({companyLimits.freeViewsRemaining}/10)
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <p className="text-sm text-gray-600 mb-4">
+                                Vous avez utilisé vos 10 consultations gratuites
+                              </p>
+                              <a href="/abonnement" className="btn-primary text-sm block">
+                                Souscrire un Pack
+                              </a>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    
+                    {/* Profile Image */}
+                    <div className="w-full h-48 bg-gray-200 flex items-center justify-center overflow-hidden">
+                      {trainer.photo_url ? (
+                        <img
+                          src={trainer.photo_url}
+                          alt={`${trainer.first_name} ${trainer.last_name}`}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-gray-300 text-gray-600 text-4xl font-semibold">
+                          {trainer.first_name?.[0]}{trainer.last_name?.[0]}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Card Content */}
+                    <div className="p-4">
+                      {/* Name */}
+                      <h3 className="text-lg font-semibold mb-2 text-gray-900">
+                        {trainer.first_name} {trainer.last_name}
+                      </h3>
+
+                      {/* Rating */}
+                      <div className="flex items-center gap-2 mb-3">
+                        <div className="flex">{renderStars(Math.round(trainer.rating || 0))}</div>
+                        <span className="text-sm text-gray-500">
+                          ({trainer.total_reviews || 0} avis)
+                        </span>
                       </div>
 
-                      <div className={viewMode === 'list' ? 'flex-1' : ''}>
-                        <h3 className="text-xl font-semibold mb-1">
-                          {trainer.first_name} {trainer.last_name}
-                        </h3>
-
-                        {trainer.specialties && trainer.specialties.length > 0 && (
-                          <p className="text-sm text-gray-600 mb-2">
-                            {trainer.specialties.slice(0, 2).join(', ')}
-                          </p>
-                        )}
-
-                        <div className="flex items-center gap-2 mb-3">
-                          <div className="flex">{renderStars(Math.round(trainer.rating || 0))}</div>
-                          <span className="text-sm text-gray-600">
-                            ({trainer.total_reviews || 0} avis)
+                      {/* Status Indicators */}
+                      <div className="space-y-2 mb-3">
+                        <div className="flex items-center gap-2 text-sm">
+                          <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                          </svg>
+                          <span className={trainer.email !== 'N/A' ? 'text-gray-700' : 'text-gray-400'}>
+                            Abonnement requis
                           </span>
                         </div>
-
-                        <div className="space-y-1 mb-4 text-sm">
-                          {trainer.email !== 'N/A' ? (
-                            <p className="text-gray-600">📧 {trainer.email}</p>
-                          ) : (
-                            <p className="text-gray-400">📧 Abonnement requis</p>
-                          )}
-                          {trainer.phone !== 'N/A' ? (
-                            <p className="text-gray-600">📞 {trainer.phone}</p>
-                          ) : (
-                            <p className="text-gray-400">📞 Abonnement requis</p>
-                          )}
-                          <p className="text-primary-600 font-medium">
-                            {trainer.intervention_count} interventions
-                          </p>
+                        <div className="flex items-center gap-2 text-sm">
+                          <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                          </svg>
+                          <span className={trainer.phone !== 'N/A' ? 'text-gray-700' : 'text-gray-400'}>
+                            Abonnement requis
+                          </span>
                         </div>
+                      </div>
 
-                        <div className="flex gap-2">
+                      {/* Interventions Count */}
+                      <p className="text-blue-600 font-medium text-sm mb-4">
+                        {trainer.intervention_count || 0} interventions
+                      </p>
+
+                      {/* View Profile Button */}
+                      {!trainer.isBlurred && (
+                        <>
                           <button
-                            onClick={() => !trainer.isBlurred && companyLimits.consultationsRestantesFormateurDetail > 0 && openTrainerProfile(trainer.id)}
-                            disabled={trainer.isBlurred || (user && user.role === 'company' && companyLimits.consultationsRestantesFormateurDetail <= 0)}
-                            className={`btn-primary flex-1 text-sm ${trainer.isBlurred || (user && user.role === 'company' && companyLimits.consultationsRestantesFormateurDetail <= 0) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            onClick={() => openTrainerProfile(trainer.id)}
+                            className="w-full bg-blue-600 text-white py-2 px-4 rounded-md font-medium hover:bg-blue-700 transition-colors mb-2"
                           >
                             Voir le profil
                           </button>
-                          {user && user.role === 'company' && !trainer.isBlurred && (
+
+                          {/* Collaboration Request Button (for companies only) */}
+                          {user && user.role === 'company' && (
                             <button
-                              className={`btn-secondary text-sm ${companyLimits.communicationsRestantesFormateur <= 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
-                              disabled={companyLimits.communicationsRestantesFormateur <= 0}
-                              onClick={async () => {
-                                try {
-                                  await api.post('/history/trainers/invite', { trainerId: trainer.id });
-                                  await fetchCompanyLimits();
-                                  toast.show('Invitation envoyée et enregistrée dans l’historique', 'success');
-                                } catch (err) {
-                                  toast.show('Erreur lors de l’envoi de l’invitation', 'error');
-                                }
+                              onClick={() => {
+                                setSelectedTrainer(trainer);
+                                setShowCollaborationModal(true);
                               }}
+                              className="w-full bg-green-600 text-white py-2 px-4 rounded-md font-medium hover:bg-green-700 transition-colors"
                             >
-                              Inviter
+                              📨 Demande de Collaboration
                             </button>
                           )}
-                        </div>
-
-                        {(trainer.isBlurred || (user && user.role === 'company' && companyLimits.consultationsRestantesFormateurDetail <= 0)) && (
-                          <div className="mt-2 text-xs text-center text-amber-600 bg-amber-50 p-2 rounded">
-                            {trainer.isBlurred
-                              ? 'Créer un compte pour accéder'
-                              : 'Limite atteinte : Abonnez-vous pour consulter plus de profils ou inviter des formateurs (100 Dt/an)'}
-                          </div>
-                        )}
-                      </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}
               </div>
 
-              {trainers.length > clearVisibleCount && (
+              {/* Info Banner */}
+              {(isGuest || (user && user.role === 'company' && !companyLimits.hasActivePaidSubscription)) && (
                 <div className="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
                   <div className="flex items-start gap-4">
                     <div className="flex-shrink-0">
@@ -381,32 +460,42 @@ const TrainersList = () => {
                       </svg>
                     </div>
                     <div className="flex-1">
-                      <h3 className="font-semibold text-blue-900 mb-1">
-                        {isGuest ? 'Accès gratuit : 5 formateurs visibles' : 'Accès gratuit : 10 formateurs visibles'}
-                      </h3>
-                      <p className="text-blue-700 mb-4">
-                        {isGuest
-                          ? `Vous voyez actuellement ${clearVisibleCount} formateurs parmi les ${pagination.totalCount} disponibles. Créez un compte pour voir ${clearVisibleCount + 5} formateurs gratuitement.`
-                          : `Vous voyez actuellement ${clearVisibleCount} formateurs parmi les ${pagination.totalCount} disponibles. Passez à un abonnement premium pour voir tous les formateurs.`
-                        }
-                      </p>
-                      <div className="flex gap-3">
-                        {isGuest && (
-                          <>
+                      {isGuest ? (
+                        <>
+                          <h3 className="font-semibold text-blue-900 mb-1">
+                            Accès Invité : 5 formateurs visibles
+                          </h3>
+                          <p className="text-blue-700 mb-4">
+                            Créez un compte gratuit pour débloquer 5 consultations supplémentaires (10 au total).
+                            Ou souscrivez à un pack pour un accès illimité à tous les formateurs.
+                          </p>
+                          <div className="flex gap-3">
                             <a href="/register" className="btn-primary text-sm">
-                              S'inscrire
+                              S'inscrire Gratuitement
                             </a>
                             <a href="/login" className="btn-secondary text-sm">
                               Se connecter
                             </a>
-                          </>
-                        )}
-                        {!isGuest && (
-                          <a href="/pricing" className="btn-primary text-sm">
-                            Voir les plans premium
-                          </a>
-                        )}
-                      </div>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <h3 className="font-semibold text-blue-900 mb-1">
+                            Pack Gratuit : {companyLimits.freeViewsRemaining || 0} consultations restantes
+                          </h3>
+                          <p className="text-blue-700 mb-4">
+                            Vous avez utilisé {companyLimits.freeViewsUsed || 0} sur 10 consultations gratuites.
+                            {companyLimits.freeViewsRemaining > 0 
+                              ? ' Cliquez sur un profil verrouillé pour le débloquer.'
+                              : ' Souscrivez à un pack pour un accès illimité.'}
+                          </p>
+                          <div className="flex gap-3">
+                            <a href="/abonnement" className="btn-primary text-sm">
+                              Voir les Packs Premium
+                            </a>
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -461,6 +550,19 @@ const TrainersList = () => {
           onClose={() => {
             setShowLockedModal(false);
             setSelectedTrainer(null);
+          }}
+        />
+      )}
+
+      {showCollaborationModal && selectedTrainer && (
+        <SendCollaborationRequestModal
+          trainer={selectedTrainer}
+          onClose={() => {
+            setShowCollaborationModal(false);
+            setSelectedTrainer(null);
+          }}
+          onSuccess={() => {
+            toast.show('Demande envoyée avec succès!', 'success');
           }}
         />
       )}

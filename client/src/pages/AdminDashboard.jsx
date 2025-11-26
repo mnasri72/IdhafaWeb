@@ -8,6 +8,7 @@ import SearchableSelect from '../components/SearchableSelect';
 import PaymentsTab from '../components/PaymentsTab';
 
 const AdminDashboard = () => {
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeTab, setActiveTab] = useState('users');
   const { setTrainings: setSyncedTrainings, refreshTrainings: triggerGlobalRefresh } = useTrainings();
   const [users, setUsers] = useState([]);
@@ -23,6 +24,13 @@ const AdminDashboard = () => {
   const [orders, setOrders] = useState([]);
   const [ordersPage, setOrdersPage] = useState(1);
   const [ordersLimit] = useState(50);
+  const [quotationRequests, setQuotationRequests] = useState([]);
+  const [quotationRequestsPage, setQuotationRequestsPage] = useState(1);
+  const [quotationRequestsLimit] = useState(20);
+  const [quotationRequestsTotalPages, setQuotationRequestsTotalPages] = useState(1);
+  const [quotationRequestsSearch, setQuotationRequestsSearch] = useState('');
+  const [quotationRequestsStatus, setQuotationRequestsStatus] = useState('');
+  const [quotationStats, setQuotationStats] = useState(null);
   const [trainerPage, setTrainerPage] = useState(1);
   const [trainerLimit] = useState(12);
   const [trainerTotalPages, setTrainerTotalPages] = useState(1);
@@ -49,6 +57,7 @@ const AdminDashboard = () => {
     else if (activeTab === 'tenders') fetchTenders();
     else if (activeTab === 'trainers') fetchTrainersPage(1, '');
     else if (activeTab === 'orders') fetchOrders();
+    else if (activeTab === 'quotation-requests') fetchQuotationRequests();
   }, [activeTab]);
 
   /* ---------------- Users ---------------- */
@@ -342,6 +351,46 @@ const AdminDashboard = () => {
     }
   };
 
+  /* Quotation Requests */
+  const fetchQuotationRequests = async (page = 1, search = '', status = '') => {
+    setLoading(true);
+    try {
+      const params = { page, limit: quotationRequestsLimit };
+      if (search) params.search = search;
+      if (status) params.status = status;
+      
+      const { data } = await adminAPI.listQuotationRequests(params);
+      setQuotationRequests(data.quotationRequests || []);
+      const pagination = data.pagination || { page: 1, totalPages: 1 };
+      setQuotationRequestsPage(pagination.page || 1);
+      setQuotationRequestsTotalPages(pagination.totalPages || 1);
+      
+      // Fetch stats
+      const statsData = await adminAPI.getQuotationStats();
+      setQuotationStats(statsData.data);
+    } catch (error) {
+      console.error('Failed to fetch quotation requests:', error);
+      toast.show('Échec du chargement des demandes de devis', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleQuotationStatusChange = async (id, newStatus) => {
+    if (!confirm(`Êtes-vous sûr de vouloir changer le statut à "${newStatus}"?`)) return;
+    try {
+      setRowLoadingId(id);
+      await adminAPI.updateQuotationStatus(id, newStatus);
+      toast.show('Statut mis à jour avec succès', 'success');
+      await fetchQuotationRequests(quotationRequestsPage, quotationRequestsSearch, quotationRequestsStatus);
+    } catch (error) {
+      console.error('Failed to update quotation status:', error);
+      toast.show('Échec de la mise à jour', 'error');
+    } finally {
+      setRowLoadingId(null);
+    }
+  };
+
   const tabs = [
     { id: 'users', label: 'Utilisateurs', icon: '👥', desc: 'Gérer les utilisateurs' },
     { id: 'trainings', label: 'Formations', icon: '📚', desc: 'Gérer les formations' },
@@ -349,6 +398,7 @@ const AdminDashboard = () => {
     { id: 'trainers', label: 'Formateurs', icon: '👨‍🏫', desc: 'Gérer les formateurs' },
     { id: 'payments', label: 'Paiements', icon: '💳', desc: 'Suivi des paiements' },
     { id: 'orders', label: 'Commandes', icon: '🧾', desc: 'Commandes virement' },
+    { id: 'quotation-requests', label: 'Demandes de Devis', icon: '📄', desc: 'Suivi des demandes de devis' },
     { id: 'stats', label: 'Statistiques', icon: '📊', desc: 'Vue d\'ensemble' },
     { id: 'settings', label: 'Paramètres', icon: '⚙️', desc: 'Configuration' }
   ];
@@ -386,32 +436,66 @@ const AdminDashboard = () => {
         </div>
       </div>
 
-      {/* Main Content */}
-      <div className="container mx-auto px-4 py-12">
-        {/* Tab Navigation */}
-        <div className="mb-12">
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">
+      {/* Main Content with Sidebar */}
+      <div className="flex relative">
+        {/* Mobile Toggle Button */}
+        <button
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+          className="lg:hidden fixed top-4 left-4 z-50 bg-slate-800 text-white p-3 rounded-lg shadow-lg"
+        >
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            {sidebarOpen ? (
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            ) : (
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+            )}
+          </svg>
+        </button>
+
+        {/* Left Sidebar Navigation */}
+        <aside className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 fixed lg:sticky top-0 left-0 w-64 bg-white shadow-lg min-h-screen z-40 transition-transform duration-300`}>
+          <nav className="py-6">
             {tabs.map(tab => (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`p-4 rounded-xl font-medium transition-all transform hover:scale-105 ${
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  // Close sidebar on mobile after selection
+                  if (window.innerWidth < 1024) setSidebarOpen(false);
+                }}
+                className={`w-full px-6 py-4 flex items-center gap-4 transition-all ${
                   activeTab === tab.id
-                    ? 'bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-lg scale-105'
-                    : 'bg-white text-slate-700 border-2 border-slate-200 hover:border-slate-300 shadow-sm'
+                    ? 'bg-gradient-to-r from-slate-800 to-slate-700 text-white border-l-4 border-blue-500'
+                    : 'text-slate-700 hover:bg-slate-50 border-l-4 border-transparent hover:border-slate-300'
                 }`}
               >
-                <div className="text-3xl mb-2">{tab.icon}</div>
-                <div className="text-sm font-semibold">{tab.label}</div>
-                <div className={`text-xs ${activeTab === tab.id ? 'text-slate-300' : 'text-slate-500'}`}>{tab.desc}</div>
+                <span className="text-2xl">{tab.icon}</span>
+                <div className="text-left flex-1">
+                  <div className={`text-sm font-semibold ${activeTab === tab.id ? 'text-white' : 'text-slate-900'}`}>
+                    {tab.label}
+                  </div>
+                  <div className={`text-xs ${activeTab === tab.id ? 'text-slate-300' : 'text-slate-500'}`}>
+                    {tab.desc}
+                  </div>
+                </div>
               </button>
             ))}
-          </div>
-        </div>
+          </nav>
+        </aside>
 
-        {/* Tab Content Container */}
-        <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-          <div className="p-8">
+        {/* Overlay for mobile */}
+        {sidebarOpen && (
+          <div
+            className="lg:hidden fixed inset-0 bg-black bg-opacity-50 z-30"
+            onClick={() => setSidebarOpen(false)}
+          ></div>
+        )}
+
+        {/* Main Content Area */}
+        <div className="flex-1 px-4 lg:px-8 py-12 w-full lg:w-auto">
+          {/* Tab Content Container */}
+          <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div className="p-8">
           {/* Users Tab */}
           {activeTab === 'users' && (
             <div>
@@ -920,6 +1004,169 @@ const AdminDashboard = () => {
             </div>
           )}
 
+          {/* Quotation Requests Tab */}
+          {activeTab === 'quotation-requests' && (
+            <div>
+              <div className="flex items-center justify-between mb-6">
+                <div>
+                  <h2 className="text-2xl font-semibold">Demandes de Devis</h2>
+                  {quotationStats && (
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+                      <div className="bg-blue-50 p-3 rounded">
+                        <p className="text-xs text-gray-600">Total</p>
+                        <p className="text-xl font-bold text-blue-600">{quotationStats.total_requests || 0}</p>
+                      </div>
+                      <div className="bg-yellow-50 p-3 rounded">
+                        <p className="text-xs text-gray-600">En attente</p>
+                        <p className="text-xl font-bold text-yellow-600">{quotationStats.pending_count || 0}</p>
+                      </div>
+                      <div className="bg-green-50 p-3 rounded">
+                        <p className="text-xs text-gray-600">Acceptées</p>
+                        <p className="text-xl font-bold text-green-600">{quotationStats.accepted_count || 0}</p>
+                      </div>
+                      <div className="bg-red-50 p-3 rounded">
+                        <p className="text-xs text-gray-600">Rejetées</p>
+                        <p className="text-xl font-bold text-red-600">{quotationStats.rejected_count || 0}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <button className="btn-secondary" onClick={() => fetchQuotationRequests(1, quotationRequestsSearch, quotationRequestsStatus)}>Actualiser</button>
+              </div>
+
+              <div className="mb-6 flex gap-4 flex-wrap">
+                <input
+                  type="text"
+                  placeholder="Rechercher par email ou nom..."
+                  className="flex-1 px-4 py-2 border rounded"
+                  value={quotationRequestsSearch}
+                  onChange={(e) => {
+                    setQuotationRequestsSearch(e.target.value);
+                    setQuotationRequestsPage(1);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') fetchQuotationRequests(1, e.target.value, quotationRequestsStatus);
+                  }}
+                />
+                <select
+                  className="px-4 py-2 border rounded"
+                  value={quotationRequestsStatus}
+                  onChange={(e) => {
+                    setQuotationRequestsStatus(e.target.value);
+                    setQuotationRequestsPage(1);
+                    fetchQuotationRequests(1, quotationRequestsSearch, e.target.value);
+                  }}
+                >
+                  <option value="">Tous les statuts</option>
+                  <option value="pending">En attente</option>
+                  <option value="accepted">Acceptée</option>
+                  <option value="rejected">Rejetée</option>
+                </select>
+              </div>
+
+              {loading ? (
+                <div className="text-center py-12">Chargement...</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
+                        <th className="px-4 py-3 text-left text-sm font-semibold">Nom</th>
+                        <th className="px-4 py-3 text-left text-sm font-semibold">Formation</th>
+                        <th className="px-4 py-3 text-left text-sm font-semibold">Participants</th>
+                        <th className="px-4 py-3 text-left text-sm font-semibold">Total (DT)</th>
+                        <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
+                        <th className="px-4 py-3 text-left text-sm font-semibold">Date</th>
+                        <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {quotationRequests.length === 0 ? (
+                        <tr><td className="px-4 py-6 text-center" colSpan={8}>Aucune demande de devis trouvée.</td></tr>
+                      ) : quotationRequests.map(req => (
+                        <tr key={req.id} className="hover:bg-gray-50">
+                          <td className="px-4 py-3 text-sm">{req.user_email}</td>
+                          <td className="px-4 py-3 text-sm">{req.user_first_name} {req.user_last_name}</td>
+                          <td className="px-4 py-3 text-sm">{req.training_title}</td>
+                          <td className="px-4 py-3 text-sm">{req.num_participants}</td>
+                          <td className="px-4 py-3 text-sm font-semibold">{req.total}</td>
+                          <td className="px-4 py-3 text-sm">
+                            <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                              req.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                              req.status === 'accepted' ? 'bg-green-100 text-green-800' :
+                              'bg-red-100 text-red-800'
+                            }`}>
+                              {req.status === 'pending' ? 'En attente' : req.status === 'accepted' ? 'Acceptée' : 'Rejetée'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-sm">{new Date(req.created_at).toLocaleString('fr-FR')}</td>
+                          <td className="px-4 py-3 text-sm">
+                            <div className="flex gap-2">
+                              {req.status === 'pending' && (
+                                <>
+                                  <button
+                                    className="btn-primary text-xs"
+                                    disabled={rowLoadingId === req.id}
+                                    onClick={() => handleQuotationStatusChange(req.id, 'accepted')}
+                                  >
+                                    {rowLoadingId === req.id ? '...' : 'Accepter'}
+                                  </button>
+                                  <button
+                                    className="btn-danger text-xs"
+                                    disabled={rowLoadingId === req.id}
+                                    onClick={() => handleQuotationStatusChange(req.id, 'rejected')}
+                                  >
+                                    Rejeter
+                                  </button>
+                                </>
+                              )}
+                              {req.status !== 'pending' && (
+                                <button
+                                  className="btn-secondary text-xs"
+                                  disabled={rowLoadingId === req.id}
+                                  onClick={() => handleQuotationStatusChange(req.id, 'pending')}
+                                >
+                                  Réinitialiser
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {quotationRequestsTotalPages > 1 && (
+                <div className="mt-6 flex justify-between items-center">
+                  <button
+                    className="btn-secondary"
+                    disabled={quotationRequestsPage === 1}
+                    onClick={() => {
+                      setQuotationRequestsPage(quotationRequestsPage - 1);
+                      fetchQuotationRequests(quotationRequestsPage - 1, quotationRequestsSearch, quotationRequestsStatus);
+                    }}
+                  >
+                    Précédent
+                  </button>
+                  <span className="text-sm">Page {quotationRequestsPage} sur {quotationRequestsTotalPages}</span>
+                  <button
+                    className="btn-secondary"
+                    disabled={quotationRequestsPage >= quotationRequestsTotalPages}
+                    onClick={() => {
+                      setQuotationRequestsPage(quotationRequestsPage + 1);
+                      fetchQuotationRequests(quotationRequestsPage + 1, quotationRequestsSearch, quotationRequestsStatus);
+                    }}
+                  >
+                    Suivant
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Stats Tab */}
           {activeTab === 'stats' && (
             <div>
@@ -949,6 +1196,7 @@ const AdminDashboard = () => {
 
           {/* Settings Tab (unchanged) */}
           </div>
+        </div>
         </div>
       </div>
     </div>

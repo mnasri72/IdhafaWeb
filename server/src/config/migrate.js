@@ -1,4 +1,6 @@
 import pool from './database.js';
+import runCollaborationMigrations from './collaboration-migrations.js';
+import runNotificationsMigrations from './notifications-migrations.js';
 
 const runMigrations = async () => {
   try {
@@ -68,7 +70,52 @@ const runMigrations = async () => {
       console.log('Note: training_reviews indexes already exist or skipped');
     }
 
+    // Migration 5: Create quotation_requests table if it doesn't exist
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS quotation_requests (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          training_id INTEGER REFERENCES trainings(id) ON DELETE CASCADE,
+          num_participants INTEGER NOT NULL,
+          subtotal DECIMAL(10, 2) NOT NULL,
+          tva DECIMAL(10, 2) NOT NULL,
+          total DECIMAL(10, 2) NOT NULL,
+          user_email VARCHAR(255),
+          user_first_name VARCHAR(100),
+          user_last_name VARCHAR(100),
+          user_phone VARCHAR(20),
+          user_role VARCHAR(50),
+          training_title VARCHAR(255),
+          training_price DECIMAL(10, 2),
+          status VARCHAR(50) DEFAULT 'pending',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created quotation_requests table');
+    } catch (err) {
+      console.log('Note: quotation_requests table check:', err.message.substring(0, 100));
+    }
+
+    // Migration 6: Add index to quotation_requests for performance
+    try {
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_quotation_requests_created_at 
+        ON quotation_requests(created_at DESC)
+      `);
+      console.log('✓ Added indexes to quotation_requests table');
+    } catch (err) {
+      console.log('Note: quotation_requests indexes already exist or skipped');
+    }
+
     console.log('✓ Database migrations completed!');
+
+    // Run collaboration system migrations
+    await runCollaborationMigrations();
+    
+    // Run notifications system migrations
+    await runNotificationsMigrations();
   } catch (error) {
     console.error('❌ Migration error:', error.message);
   }

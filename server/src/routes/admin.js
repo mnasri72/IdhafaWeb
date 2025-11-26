@@ -525,6 +525,109 @@ const ensurePaymentsTransactionsTable = async () => {
   }
 };
 
+// ✅ GET /api/admin/quotation-requests
+// Returns all quotation requests with pagination and filters
+router.get('/quotation-requests', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { search = '', status = '', page = 1, limit = 20 } = req.query;
+    const offset = (page - 1) * limit;
+
+    let query = `
+      SELECT *,
+             COUNT(*) OVER() AS total_count
+      FROM quotation_requests
+      WHERE 1=1
+    `;
+    const params = [];
+    let paramCount = 1;
+
+    if (search) {
+      query += ` AND (user_email ILIKE $${paramCount} 
+                     OR user_first_name ILIKE $${paramCount} 
+                     OR user_last_name ILIKE $${paramCount}
+                     OR training_title ILIKE $${paramCount})`;
+      params.push(`%${search}%`);
+      paramCount++;
+    }
+
+    if (status) {
+      query += ` AND status = $${paramCount}`;
+      params.push(status);
+      paramCount++;
+    }
+
+    query += ` ORDER BY created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+    params.push(limit, offset);
+
+    const result = await pool.query(query, params);
+
+    const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
+    const totalPages = Math.ceil(totalCount / limit);
+
+    res.json({
+      quotationRequests: result.rows,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        totalCount,
+        totalPages
+      }
+    });
+  } catch (error) {
+    console.error('Get quotation requests error:', error);
+    res.status(500).json({ error: 'Failed to fetch quotation requests' });
+  }
+});
+
+// ✅ GET /api/admin/quotation-requests/stats
+// Returns statistics about quotation requests
+router.get('/quotation-requests/stats', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        COUNT(*) as total_requests,
+        COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_count,
+        COUNT(CASE WHEN status = 'accepted' THEN 1 END) as accepted_count,
+        COUNT(CASE WHEN status = 'rejected' THEN 1 END) as rejected_count,
+        COALESCE(SUM(total), 0) as total_value,
+        COUNT(DISTINCT user_email) as unique_users
+      FROM quotation_requests
+    `);
+
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error('Get quotation requests stats error:', error);
+    res.status(500).json({ error: 'Failed to fetch statistics' });
+  }
+});
+
+// ✅ PUT /api/admin/quotation-requests/:id/status
+// Update quotation request status
+router.put('/quotation-requests/:id/status', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!['pending', 'accepted', 'rejected'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
+
+    const result = await pool.query(
+      `UPDATE quotation_requests SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
+      [status, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Quotation request not found' });
+    }
+
+    res.json({ success: true, quotationRequest: result.rows[0] });
+  } catch (error) {
+    console.error('Update quotation request status error:', error);
+    res.status(500).json({ error: 'Failed to update quotation request' });
+  }
+});
+
 export default router;
 
 /* -------------------- ORDERS (Admin) -------------------- */

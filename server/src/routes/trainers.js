@@ -8,42 +8,62 @@ const router = express.Router();
 router.get('/', optionalAuthenticate, async (req, res) => {
   try {
     const { specialty, region, search, page = 1, limit = 12 } = req.query;
-    // Determine if requester should be treated as subscribed
-    const isGuest = !req.user;
-    let isSubscribed = req.user && (req.user.subscription_status === 'active' || req.user.role === 'admin');
     
-    // Determine how many trainers can be viewed without blur
-    // Guest: 5 free
-    // Free plan: 10 total (5 guest + 5 free plan)
-    // Premium: unlimited
-    let clearVisibleCount = isGuest ? 5 : 10;
+    // Determine user type and access level
+    const isGuest = !req.user;
+    let hasActivePaidSubscription = false;
+    let clearVisibleCount = 5; // Default for guests
+    let freeViewsUsed = 0;
+    let freeViewsRemaining = 0;
+    let unlockedTrainerIds = [];
+    let companyId = null;
+    
+    // Check if user is a company and determine their subscription status
+    if (!isGuest && req.user.role === 'company') {
+      try {
+        const compRow = await pool.query(
+          `SELECT id, statut_abonnement, awaiting_activation, free_profile_views_used 
+           FROM companies WHERE user_id = $1`, 
+          [req.user.id]
+        );
+        
+        if (compRow.rows.length > 0) {
+          const company = compRow.rows[0];
+          companyId = company.id;
+          freeViewsUsed = company.free_profile_views_used || 0;
+          
+          // Check if company has active PAID subscription
+          // Pack Gratuit is NOT a paid subscription
+          const paidPacks = ['Pack Standard Annuel', 'Pack Premium', 'Pack Enterprise'];
+          hasActivePaidSubscription = paidPacks.includes(company.statut_abonnement) && 
+                                      company.awaiting_activation === false;
+          
+          if (hasActivePaidSubscription) {
+            // Paid subscription: unlimited access
+            clearVisibleCount = 9999;
+          } else {
+            // Free pack or no pack: 10 total views (5 guest + 5 free pack)
+            clearVisibleCount = 10;
+            freeViewsRemaining = Math.max(0, 10 - freeViewsUsed);
+            
+            // Get list of trainers this company has already unlocked
+            const unlockedResult = await pool.query(
+              'SELECT trainer_id FROM company_trainer_views WHERE company_id = $1',
+              [companyId]
+            );
+            unlockedTrainerIds = unlockedResult.rows.map(row => row.trainer_id);
+          }
+          
+          console.log(`[trainers] company=${companyId} pack=${company.statut_abonnement} paid=${hasActivePaidSubscription} freeUsed=${freeViewsUsed} remaining=${freeViewsRemaining} unlocked=${unlockedTrainerIds.length}`);
+        }
+      } catch (err) {
+        console.warn('[trainers] failed to fetch company info:', err?.message || err);
+      }
+    }
     
     const pageNum = parseInt(page) || 1;
     const limitNum = parseInt(limit) || 12;
     const offset = (pageNum - 1) * limitNum;
-
-    // Debug: log current requester and company counters (if any) and compute subscription based on company status
-    try {
-      const uid = req.user?.id || 'anonymous';
-      console.log(`[trainers] request by user=${uid} role=${req.user?.role || 'guest'} subscription_status=${req.user?.subscription_status || 'none'}`);
-      if (req.user && req.user.role === 'company') {
-        const compRow = await pool.query('SELECT id, consultations_restantes_formateur_detail, communications_restantes_formateur, statut_abonnement, awaiting_activation FROM companies WHERE user_id = $1', [req.user.id]);
-        if (compRow.rows.length > 0) {
-          const c = compRow.rows[0];
-          console.log(`[trainers] company id=${c.id} statut_abonnement=${c.statut_abonnement} awaiting_activation=${c.awaiting_activation} consultations_restantes_formateur_detail=${c.consultations_restantes_formateur_detail} communications_restantes_formateur=${c.communications_restantes_formateur}`);
-          // If company has Pack Standard Annuel and not awaiting, present effectively unlimited counters
-          if (c.statut_abonnement === 'Pack Standard Annuel' && c.awaiting_activation === false) {
-            // Company has been activated by admin: treat as subscribed and give unlimited visibility
-            isSubscribed = true;
-            clearVisibleCount = 9999;
-          }
-        } else {
-          console.log('[trainers] no company row found for this user');
-        }
-      }
-    } catch (err) {
-      console.warn('[trainers] failed to fetch company debug info:', err?.message || err);
-    }
 
     let query = `
       SELECT 
@@ -79,18 +99,50 @@ router.get('/', optionalAuthenticate, async (req, res) => {
     const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
     const totalPages = Math.ceil(totalCount / limitNum);
 
-    // Add blur indicator and mask sensitive info
+    // Determine blur status for each trainer
     const trainers = result.rows.map((trainer, index) => {
       const rowNum = trainer.row_num;
-      const isBlurred = rowNum > clearVisibleCount;
+      let isBlurred = false;
+      let canUnlock = false;
+      
+      if (hasActivePaidSubscription) {
+        // Paid subscription: no blur, full access
+        isBlurred = false;
+      } else if (isGuest) {
+        // Guest: first 5 clear, rest blurred
+        isBlurred = rowNum > 5;
+      } else if (req.user.role === 'company') {
+        // Company with free pack
+        const isUnlocked = unlockedTrainerIds.includes(trainer.id);
+        
+        if (isUnlocked) {
+          // Already unlocked by this company
+          isBlurred = false;
+        } else if (rowNum <= 5) {
+          // First 5 are always visible (guest level)
+          isBlurred = false;
+        } else if (freeViewsRemaining > 0) {
+          // Can be unlocked with remaining free views
+          isBlurred = true;
+          canUnlock = true;
+        } else {
+          // No free views remaining
+          isBlurred = true;
+          canUnlock = false;
+        }
+      } else {
+        // Other user types (students, trainers, etc.)
+        isBlurred = rowNum > 10;
+      }
       
       const trainerData = {
         ...trainer,
-        isBlurred  // True if this trainer should be displayed blurred
+        isBlurred,
+        canUnlock
       };
 
-      // Mask sensitive info if not subscribed
-      if (!isSubscribed) {
+      // Mask sensitive info if blurred or not paid subscriber
+      if (isBlurred || !hasActivePaidSubscription) {
         trainerData.email = 'N/A';
         trainerData.phone = 'N/A';
         trainerData.cv_url = null;
@@ -99,21 +151,14 @@ router.get('/', optionalAuthenticate, async (req, res) => {
       return trainerData;
     });
 
-    // Debug: log a summary of why trainers are blurred for this request
-    try {
-      const uid = req.user?.id || 'anonymous';
-      console.log(`[trainers] summary user=${uid} isSubscribed=${isSubscribed} isGuest=${isGuest} clearVisibleCount=${clearVisibleCount} totalCount=${totalCount} returned=${trainers.length}`);
-      // Log first up to 10 trainer blur decisions
-      trainers.slice(0, Math.min(10, trainers.length)).forEach(t => {
-        console.log(`[trainers] trainer id=${t.id} row=${t.row_num} isBlurred=${t.isBlurred} email=${t.email === 'N/A' ? 'masked' : 'visible'} phone=${t.phone === 'N/A' ? 'masked' : 'visible'}`);
-      });
-    } catch (err) {
-      console.warn('[trainers] debug logging failed:', err?.message || err);
-    }
+    console.log(`[trainers] user=${req.user?.id || 'guest'} paid=${hasActivePaidSubscription} freeRemaining=${freeViewsRemaining} totalTrainers=${totalCount}`);
 
     res.json({
       trainers,
       isGuest,
+      hasActivePaidSubscription,
+      freeViewsUsed,
+      freeViewsRemaining,
       clearVisibleCount,
       pagination: {
         page: pageNum,
@@ -383,7 +428,111 @@ router.put('/profile/photo', authenticate, async (req, res) => {
 router.get('/:id', optionalAuthenticate, async (req, res) => {
   try {
     const { id } = req.params;
+    const trainerId = parseInt(id);
 
+    // Check access permissions first
+    const isGuest = !req.user;
+    let hasAccess = false;
+    let hasActivePaidSubscription = false;
+    let canUnlockWithFreeView = false;
+    let freeViewsRemaining = 0;
+    let accessDeniedReason = '';
+
+    if (isGuest) {
+      // Guests cannot access individual trainer profiles
+      return res.status(403).json({ 
+        error: 'Access denied',
+        message: 'Please create an account to view trainer profiles',
+        requiresAuth: true
+      });
+    }
+
+    // Admin always has access
+    if (req.user.role === 'admin') {
+      hasAccess = true;
+      hasActivePaidSubscription = true;
+    }
+    // Check company access
+    else if (req.user.role === 'company') {
+      try {
+        const compRow = await pool.query(
+          `SELECT id, statut_abonnement, awaiting_activation, free_profile_views_used 
+           FROM companies WHERE user_id = $1`, 
+          [req.user.id]
+        );
+        
+        if (compRow.rows.length > 0) {
+          const company = compRow.rows[0];
+          const companyId = company.id;
+          const freeViewsUsed = company.free_profile_views_used || 0;
+          
+          // Check if company has active PAID subscription
+          const paidPacks = ['Pack Standard Annuel', 'Pack Premium', 'Pack Enterprise'];
+          hasActivePaidSubscription = paidPacks.includes(company.statut_abonnement) && 
+                                      company.awaiting_activation === false;
+          
+          if (hasActivePaidSubscription) {
+            // Paid subscription: full access
+            hasAccess = true;
+          } else {
+            // Free pack: check if trainer is already unlocked or can be unlocked
+            const viewCheck = await pool.query(
+              'SELECT id FROM company_trainer_views WHERE company_id = $1 AND trainer_id = $2',
+              [companyId, trainerId]
+            );
+            
+            if (viewCheck.rows.length > 0) {
+              // Already unlocked
+              hasAccess = true;
+            } else {
+              // Check if free views remaining
+              freeViewsRemaining = Math.max(0, 10 - freeViewsUsed);
+              
+              if (freeViewsRemaining > 0) {
+                // Can unlock with free view
+                hasAccess = true;
+                canUnlockWithFreeView = true;
+                
+                // Record the view and increment counter
+                await pool.query(
+                  'INSERT INTO company_trainer_views (company_id, trainer_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+                  [companyId, trainerId]
+                );
+                await pool.query(
+                  'UPDATE companies SET free_profile_views_used = free_profile_views_used + 1 WHERE id = $1',
+                  [companyId]
+                );
+                
+                console.log(`[trainer-profile] company=${companyId} unlocked trainer=${trainerId} with free view (${freeViewsUsed + 1}/10)`);
+              } else {
+                // No free views remaining
+                hasAccess = false;
+                accessDeniedReason = 'You have used all 10 free trainer views. Please upgrade to a paid subscription to view more profiles.';
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.error('[trainer-profile] error checking company access:', err);
+        return res.status(500).json({ error: 'Failed to check access permissions' });
+      }
+    }
+    // Other user types (students, trainers) have limited access
+    else {
+      hasAccess = true; // Allow other users to view profiles
+    }
+
+    // If access denied, return error
+    if (!hasAccess) {
+      return res.status(403).json({ 
+        error: 'Access denied',
+        message: accessDeniedReason || 'You do not have permission to view this profile',
+        requiresSubscription: true,
+        freeViewsRemaining
+      });
+    }
+
+    // Fetch trainer data
     const result = await pool.query(`
       SELECT 
         t.*,
@@ -392,7 +541,7 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
       FROM trainers t
       JOIN users u ON t.user_id = u.id
       WHERE t.id = $1 AND u.is_approved = TRUE
-    `, [id]);
+    `, [trainerId]);
 
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Trainer not found' });
@@ -400,56 +549,12 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
 
     const trainer = result.rows[0];
 
-    // Only track a view if there is a logged-in viewer
-      if (req.user?.id && req.user.id !== trainer.user_id) {
+    // Track profile view
+    if (req.user?.id && req.user.id !== trainer.user_id) {
       await pool.query(
         'INSERT INTO profile_views (viewer_id, viewed_id) VALUES ($1, $2)',
         [req.user.id, trainer.user_id]
       );
-
-      // If viewer is a company, enforce company-specific consultation counters unless company has Pack Standard Annuel
-      if (req.user.role === 'company') {
-        try {
-          // Fetch company row for this user
-          const companyRes = await pool.query('SELECT id, consultations_restantes_formateur_detail, statut_abonnement, awaiting_activation FROM companies WHERE user_id = $1 FOR UPDATE', [req.user.id]);
-          if (companyRes.rows.length > 0) {
-            const comp = companyRes.rows[0];
-            // If company has full pack and is not awaiting activation, skip counters
-            if (comp.statut_abonnement === 'Pack Standard Annuel' && comp.awaiting_activation === false) {
-              // unlimited access - do nothing
-            } else {
-              const remaining = comp.consultations_restantes_formateur_detail;
-              if (remaining <= 0) {
-                return res.status(403).json({ error: 'Consultation limit reached. Please upgrade your subscription to view trainer details.' });
-              }
-
-              // Decrement counter
-              await pool.query(
-                'UPDATE companies SET consultations_restantes_formateur_detail = consultations_restantes_formateur_detail - 1 WHERE user_id = $1',
-                [req.user.id]
-              );
-            }
-          }
-        } catch (err) {
-          console.warn('Failed to decrement company consultation counter:', err.message);
-        }
-      }
-    }
-
-    let isSubscribed = req.user && (req.user.subscription_status === 'active' || req.user.role === 'admin');
-    // If requester is a company, treat company pack as subscription
-    if (!isSubscribed && req.user && req.user.role === 'company') {
-      try {
-        const compRow = await pool.query('SELECT statut_abonnement, awaiting_activation FROM companies WHERE user_id = $1', [req.user.id]);
-        if (compRow.rows.length > 0) {
-          const c = compRow.rows[0];
-          if (c.statut_abonnement === 'Pack Standard Annuel' && c.awaiting_activation === false) {
-            isSubscribed = true;
-          }
-        }
-      } catch (err) {
-        console.warn('[trainers] failed to check company subscription for profile view:', err?.message || err);
-      }
     }
 
     // Get reviews
@@ -462,13 +567,19 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
       LIMIT 10
     `, [trainer.user_id]);
 
-    const safeTrainer = isSubscribed
+    // Mask sensitive info if not paid subscriber
+    const safeTrainer = hasActivePaidSubscription
       ? trainer
       : { ...trainer, email: 'N/A', phone: 'N/A', cv_url: null };
 
     res.json({
       trainer: safeTrainer,
-      reviews: reviewsResult.rows
+      reviews: reviewsResult.rows,
+      accessInfo: {
+        hasActivePaidSubscription,
+        unlockedWithFreeView: canUnlockWithFreeView,
+        freeViewsRemaining: canUnlockWithFreeView ? freeViewsRemaining - 1 : freeViewsRemaining
+      }
     });
   } catch (error) {
     console.error('Get trainer error:', error);

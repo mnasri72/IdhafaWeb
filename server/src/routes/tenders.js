@@ -61,9 +61,9 @@ router.get('/public/list', async (req, res) => {
 // Get all tenders with filters (requires authentication - Company or Admin only)
 router.get('/', authenticate, async (req, res) => {
   try {
-    // Check if user is company or admin
-    if (req.user.role !== 'company' && req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Only companies can view tenders' });
+    // Check if user is company, trainer, or admin
+    if (req.user.role !== 'company' && req.user.role !== 'trainer' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied' });
     }
 
     const { category, search, status, page = 1, limit = 12 } = req.query;
