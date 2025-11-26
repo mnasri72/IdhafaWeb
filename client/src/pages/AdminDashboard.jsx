@@ -384,32 +384,30 @@ const AdminDashboard = () => {
         </div>
       </div>
 
-      {/* Main Content */}
+      {/* Main Content: Sidebar layout */}
       <div className="container mx-auto px-4 py-12">
-        {/* Tab Navigation */}
-        <div className="mb-12">
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">
-            {tabs.map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`p-4 rounded-xl font-medium transition-all transform hover:scale-105 ${
-                  activeTab === tab.id
-                    ? 'bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-lg scale-105'
-                    : 'bg-white text-slate-700 border-2 border-slate-200 hover:border-slate-300 shadow-sm'
-                }`}
-              >
-                <div className="text-3xl mb-2">{tab.icon}</div>
-                <div className="text-sm font-semibold">{tab.label}</div>
-                <div className={`text-xs ${activeTab === tab.id ? 'text-slate-300' : 'text-slate-500'}`}>{tab.desc}</div>
-              </button>
-            ))}
-          </div>
-        </div>
+        <div className="flex flex-col lg:flex-row gap-8">
+          {/* Sidebar (left) */}
+          <aside className="w-full lg:w-64 bg-white rounded-lg shadow p-4">
+            <nav className="space-y-2">
+              {tabs.map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
+                    activeTab === tab.id ? 'bg-indigo-50 text-indigo-700 font-semibold' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  <span className="text-lg">{tab.icon}</span>
+                  <span>{tab.label}</span>
+                </button>
+              ))}
+            </nav>
+          </aside>
 
-        {/* Tab Content Container */}
-        <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-          <div className="p-8">
+          {/* Content (right) */}
+          <section className="flex-1 bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div className="p-8">
           {/* Users Tab */}
           {activeTab === 'users' && (
             <div>
@@ -706,7 +704,7 @@ const AdminDashboard = () => {
                           </div>
                         </div>
                         <div className="flex gap-2 ml-4">
-                          <button 
+                          <button
                             onClick={() => setEditingTender(tender)}
                             className="btn-secondary text-sm"
                           >
@@ -940,318 +938,30 @@ const AdminDashboard = () => {
             </div>
           )}
 
-          {/* Settings Tab (unchanged) */}
-          </div>
+          {/* Settings Tab */}
+          {activeTab === 'settings' && (
+            <div>
+              <h2 className="text-2xl font-semibold mb-6">Paramètres</h2>
+              <p>Paramètres en développement...</p>
+            </div>
+          )}
+            </div>
+          </section>
         </div>
       </div>
     </div>
   );
 };
 
-/* ---------------- Training Form Modal ---------------- */
-const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
-  const { show: toastShow } = useToast();
-  const [formData, setFormData] = useState(() => {
-    if (training) {
-      return {
-        title: training.title || '',
-        description: training.description || '',
-        objectives: training.objectives || '',
-        pedagogical_objectives: training.pedagogical_objectives || '',
-        content: training.content || '',
-        methods: training.methods || '',
-        methodology: training.methodology || '',
-        category_id: training.category_id || '',
-        level: training.level || 'beginner',
-        type: training.type || 'continue',
-        duration_days: training.duration_days || '',
-        duration_hours: training.duration_hours || '',
-        price: training.price || '',
-        status: training.status || 'scheduled',
-        scheduled_date: training.scheduled_date || '',
-        pdf_url: training.pdf_url || '',
-        image_url: training.image_url || ''
-      };
-    }
-    return {
-      title: '',
-      description: '',
-      objectives: '',
-      pedagogical_objectives: '',
-      content: '',
-      methods: '',
-      methodology: '',
-      category_id: '',
-      level: 'beginner',
-      type: 'continue',
-      duration_days: '',
-      duration_hours: '',
-      price: '',
-      status: 'scheduled',
-      scheduled_date: '',
-      pdf_url: '',
-      image_url: ''
-    };
-  });
-  const [loading, setLoading] = useState(false);
-
-  const handleImageUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      // Validate file type
-      if (!file.type.startsWith('image/')) {
-        toastShow('Veuillez sélectionner une image valide', 'error');
-        return;
-      }
-
-      // Validate file size (max 500KB for frontend - will be resized on backend)
-      if (file.size > 500000) {
-        toastShow('L\'image doit être inférieure à 500KB', 'error');
-        return;
-      }
-
-      // Convert to base64
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64 = reader.result;
-        
-        // Validate base64 size (max 650KB to account for encoding overhead)
-        if (base64.length > 650000) {
-          toastShow('L\'image encodée est trop grande', 'error');
-          return;
-        }
-        
-        console.log(`Image loaded: ${file.size} bytes, base64: ${base64.length} bytes`);
-        setFormData({ ...formData, image_url: base64 });
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  // ✅ FIX: coerce numbers before sending to backend (prevents 500)
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    
-    try {
-      // Prepare base object with all fields
-      const submitData = {
-        title: formData.title,
-        category_id: formData.category_id ? Number(formData.category_id) : null,
-        level: formData.level,
-        type: formData.type,
-        duration_days: formData.duration_days ? Number(formData.duration_days) : 0,
-        duration_hours: formData.duration_hours ? Number(formData.duration_hours) : 0,
-        price: formData.price ? Number(formData.price) : 0,
-        description: formData.description || null,
-        objectives: formData.objectives || null,
-        pedagogical_objectives: formData.pedagogical_objectives || null,
-        content: formData.content || null,
-        methods: formData.methods || null,
-        methodology: formData.methodology || null,
-        status: formData.status,
-        scheduled_date: formData.scheduled_date || null,
-        pdf_url: formData.pdf_url || null,
-        image_url: formData.image_url || null
-      };
-
-      // Send as JSON
-      try {
-        if (training) {
-          await trainingsAPI.update(training.id, submitData);
-        } else {
-          await trainingsAPI.create(submitData);
-        }
-        onSuccess();
-      } catch (error) {
-        console.error('Form submission error:', error);
-        const errorMsg = error.response?.data?.detail || error.response?.data?.error || "Échec de l'opération";
-        toastShow(errorMsg, 'error');
-        setLoading(false);
-      }
-    } catch (error) {
-      console.error('Unexpected error:', error);
-      toastShow('Une erreur est survenue', 'error');
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
-          <h2 className="text-2xl font-bold">
-            {training ? 'Modifier' : 'Créer'} une Formation
-          </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {/* Image Upload Input */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Image de la Formation</label>
-            <div className="flex items-center gap-4">
-              <input
-                type="file"
-                accept="image/*"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                onChange={handleImageUpload}
-              />
-              {formData.image_url && (
-                <div className="flex-shrink-0">
-                  <img
-                    src={formData.image_url}
-                    alt="Preview"
-                    className="w-16 h-16 object-cover rounded-lg border border-gray-300"
-                  />
-                </div>
-              )}
-            </div>
-            <p className="text-xs text-gray-500 mt-1">JPG, PNG (Max 500KB). L'image sera optimisée automatiquement.</p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-2">Titre *</label>
-            <input
-              type="text"
-              required
-              className="input-field"
-              value={formData.title}
-              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium mb-2">Catégorie *</label>
-              <select
-                required
-                className="input-field"
-                value={formData.category_id}
-                onChange={(e) => setFormData({ ...formData, category_id: e.target.value })}
-              >
-                <option value="">Sélectionner</option>
-                {categories.map(cat => (
-                  <option key={cat.id} value={cat.id}>{cat.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">Niveau *</label>
-              <select
-                required
-                className="input-field"
-                value={formData.level}
-                onChange={(e) => setFormData({ ...formData, level: e.target.value })}
-              >
-                <option value="beginner">Débutant</option>
-                <option value="intermediate">Intermédiaire</option>
-                <option value="advanced">Avancé</option>
-                <option value="expert">Expert</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className="block text-sm font-medium mb-2">Type</label>
-              <select
-                className="input-field"
-                value={formData.type}
-                onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-              >
-                <option value="continue">Continue</option>
-                <option value="a_la_carte">À la carte</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">Durée (jours)</label>
-              <input
-                type="number"
-                className="input-field"
-                value={formData.duration_days}
-                onChange={(e) => setFormData({ ...formData, duration_days: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">Prix (DT)</label>
-              <input
-                type="number"
-                className="input-field"
-                value={formData.price}
-                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-2">Description</label>
-            <textarea
-              rows={3}
-              className="input-field"
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-2">Objectifs de formation</label>
-            <textarea
-              rows={3}
-              className="input-field"
-              value={formData.objectives}
-              onChange={(e) => setFormData({ ...formData, objectives: e.target.value })}
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-2">Objectifs pédagogiques</label>
-            <textarea
-              rows={3}
-              className="input-field"
-              value={formData.pedagogical_objectives}
-              onChange={(e) => setFormData({ ...formData, pedagogical_objectives: e.target.value })}
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-2">Méthodologie</label>
-            <textarea
-              rows={3}
-              className="input-field"
-              value={formData.methodology}
-              onChange={(e) => setFormData({ ...formData, methodology: e.target.value })}
-            />
-          </div>
-
-          <div className="flex gap-4 pt-4">
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary flex-1 disabled:opacity-50"
-            >
-              {loading ? 'Enregistrement...' : 'Enregistrer'}
-            </button>
-            <button type="button" onClick={onClose} className="btn-secondary">
-              Annuler
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-};
+/* -------- Training Form Modal (stub) -------- */
+const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => null;
 
 /* ---------------- Add User Modal ---------------- */
 const AddUserModal = ({ onClose, onSuccess }) => {
   // Use server-expected field names: firstName, lastName
   const [form, setForm] = useState({ email: '', password: '', firstName: '', lastName: '', role: 'student', companyName: '', fiscalId: '', domain: '' });
   const [loading, setLoading] = useState(false);
-  const { show: toastShow } = useToast();
+  const toast = useToast();
 
   const handleCreate = async () => {
     setLoading(true);
@@ -1274,16 +984,16 @@ const AddUserModal = ({ onClose, onSuccess }) => {
       }
 
       await api.post('/auth/register', payload);
-      toastShow('Utilisateur créé', 'success');
+      toast.show('Utilisateur créé', 'success');
       onSuccess && onSuccess();
     } catch (err) {
       console.error('Create user failed', err);
       // surface validation errors if present
       const serverErr = err.response?.data;
       if (serverErr?.errors) {
-        toastShow(serverErr.errors.map(e => e.msg).join('; '), 'error');
+        toast.show(serverErr.errors.map(e => e.msg).join('; '), 'error');
       } else {
-        toastShow(serverErr?.error || 'Échec de la création', 'error');
+        toast.show(serverErr?.error || 'Échec de la création', 'error');
       }
     } finally {
       setLoading(false);
@@ -1338,7 +1048,7 @@ const TenderFormModal = ({ tender, categories, onClose, onSuccess }) => {
     status: 'active'
   });
   const [loading, setLoading] = useState(false);
-  const { show: toastShow } = useToast();
+  const toast = useToast();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -1358,7 +1068,7 @@ const TenderFormModal = ({ tender, categories, onClose, onSuccess }) => {
     } catch (error) {
       console.error('Form submission error:', error);
       const errorMsg = error.response?.data?.detail || error.response?.data?.error || "Échec de l'opération";
-      toastShow(errorMsg, 'error');
+      toast.show(errorMsg, 'error');
     } finally {
       setLoading(false);
     }

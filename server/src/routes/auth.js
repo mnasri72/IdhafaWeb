@@ -75,12 +75,14 @@ router.post('/register',
       const hashedPassword = await bcrypt.hash(password, 10);
 
       // Insert user with is_verified = TRUE since email is already verified
+      // Auto-approve trainers and companies on registration (since email is verified)
+      const isAutoApproved = role !== 'student';
       console.log('Inserting user into database...');
       const result = await pool.query(
-        `INSERT INTO users (email, password, role, first_name, last_name, phone, cin, is_verified)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE)
+        `INSERT INTO users (email, password, role, first_name, last_name, phone, cin, is_verified, is_approved)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, $8)
          RETURNING id, email, role, first_name, last_name`,
-        [email, hashedPassword, role, firstName, lastName, phone, cin]
+        [email, hashedPassword, role, firstName, lastName, phone, cin, isAutoApproved]
       );
 
       const user = result.rows[0];
@@ -234,8 +236,9 @@ router.post('/login',
       const user = result.rows[0];
 
       // Check if approved (except for students)
+      // Students don't need approval, trainers/companies must be approved
       if (user.role !== 'student' && !user.is_approved) {
-        return res.status(403).json({ error: 'Account pending approval' });
+        return res.status(403).json({ error: 'Account pending approval. Please contact the administrator.' });
       }
 
       // Verify password
