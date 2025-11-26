@@ -5,6 +5,7 @@ import api from '../services/api';
 import TrainingModal from '../components/TrainingModal';
 import TrainerProfileInfo from '../components/TrainerProfileInfo';
 import ProfilePrivacySettings from '../components/ProfilePrivacySettings';
+import Portfolio from '../components/Portfolio';
 import Interactions from './Interactions';
 
 const TrainerProfile = () => {
@@ -298,6 +299,7 @@ const TrainerProfile = () => {
                 { id: 'personal', label: 'Informations', icon: '👤' },
                 { id: 'interactions', label: 'Invitations & Interactions', icon: '✉️' },
                 { id: 'specialties', label: 'Spécialités', icon: '⭐' },
+                { id: 'portfolio', label: 'Portfolio', icon: '🎯' },
                 { id: 'documents', label: 'Documents', icon: '📄' },
                 { id: 'malek', label: 'MALEK', icon: '🏆' },
                 { id: 'domains', label: 'Domaines', icon: '🎯' }
@@ -366,6 +368,11 @@ const TrainerProfile = () => {
                   </button>
                 )}
               </div>
+            )}
+
+            {/* Portfolio Tab */}
+            {activeTab === 'portfolio' && (
+              <Portfolio editMode={editMode} />
             )}
 
             {/* Documents Tab */}
