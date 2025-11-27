@@ -273,7 +273,7 @@ router.post('/login',
 router.get('/me', authenticate, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT u.id, u.email, u.role, u.first_name, u.last_name, u.phone, 
+      `SELECT u.id, u.email, u.role, u.first_name, u.last_name, u.phone, u.photo_url,
               u.subscription_status, u.subscription_expires_at, u.free_consultations_used
        FROM users u WHERE u.id = $1`,
       [req.user.id]
@@ -290,7 +290,7 @@ router.get('/me', authenticate, async (req, res) => {
 router.get('/profile', authenticate, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, email, role, first_name, last_name, phone, subscription_status, subscription_expires_at 
+      `SELECT id, email, role, first_name, last_name, phone, photo_url, subscription_status, subscription_expires_at 
        FROM users WHERE id = $1`,
       [req.user.id]
     );
@@ -319,7 +319,7 @@ router.put('/profile', authenticate, async (req, res) => {
     // Update database
     const result = await pool.query(
       `UPDATE users SET first_name = $1, last_name = $2, phone = $3 WHERE id = $4 
-       RETURNING id, email, role, first_name, last_name, phone, subscription_status`,
+       RETURNING id, email, role, first_name, last_name, phone, photo_url, subscription_status`,
       [firstName, lastName, phone || null, req.user.id]
     );
 
@@ -505,52 +505,6 @@ router.post('/test-email', async (req, res) => {
       error: `Email test failed: ${error.message}`,
       hint: 'Check EMAIL_USER, EMAIL_PASSWORD, EMAIL_HOST, and EMAIL_PORT in .env file'
     });
-  }
-});
-
-// Upload user profile photo (supports students, trainers, and companies)
-router.post('/users/upload-photo', authenticate, async (req, res) => {
-  try {
-    const { photo } = req.body;
-    
-    if (!photo) {
-      return res.status(400).json({ error: 'Photo is required' });
-    }
-
-    // Validate photo size (max 1MB base64)
-    if (photo.length > 1000000) {
-      return res.status(400).json({ error: 'Photo is too large (max 1MB)' });
-    }
-
-    // Resize photo
-    let photoUrl = photo;
-    try {
-      photoUrl = await resizeBase64Image(photo, 400, 400);
-      console.log('Photo resized successfully');
-    } catch (error) {
-      console.error('Photo resize error:', error);
-      // If resize fails, use original photo
-      photoUrl = photo;
-    }
-
-    // Update user photo in users table
-    const result = await pool.query(
-      'UPDATE users SET photo_url = $1 WHERE id = $2 RETURNING id, photo_url',
-      [photoUrl, req.user.id]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    res.json({ 
-      success: true, 
-      photo_url: result.rows[0].photo_url,
-      message: 'Photo uploaded successfully' 
-    });
-  } catch (error) {
-    console.error('ERROR in POST /users/upload-photo:', error);
-    res.status(500).json({ error: 'Failed to upload photo' });
   }
 });
 

@@ -2,7 +2,6 @@ import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isAdmin, getProfilePath } from '../utils/roleHelpers';
 import { useState, useEffect } from 'react';
-import GlobalTopNav from './GlobalTopNav';
 
 const Layout = () => {
   const { user, logout } = useAuth();
@@ -28,7 +27,6 @@ const Layout = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <GlobalTopNav />
       <nav className="bg-white shadow-md">
         <div className="container mx-auto px-4">
           <div className="flex justify-between items-center h-16">
@@ -45,6 +43,12 @@ const Layout = () => {
                 <Link to="/admin" className="text-gray-700 hover:text-primary-600 transition-colors font-medium">
                   Tableau de Bord Admin
                 </Link>
+                <Link to="/" className="text-gray-700 hover:text-primary-600 transition-colors flex items-center">
+                  <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                  </svg>
+                  Accueil
+                </Link>
                 <Link to="/formations" className="text-gray-700 hover:text-primary-600 transition-colors">
                   Formations
                 </Link>
@@ -53,11 +57,20 @@ const Layout = () => {
                 </Link>
                 <Link to="/formateurs" className="text-gray-700 hover:text-primary-600 transition-colors">
                   Formateurs
+                </Link>
+                <Link to="/missions" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  Missions
                 </Link>
               </div>
             ) : (
               /* Regular User Navigation */
               <div className="hidden md:flex space-x-6">
+                <Link to="/" className="text-gray-700 hover:text-primary-600 transition-colors flex items-center">
+                  <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                  </svg>
+                  Accueil
+                </Link>
                 <Link to="/formations" className="text-gray-700 hover:text-primary-600 transition-colors">
                   Formations
                 </Link>
@@ -66,6 +79,10 @@ const Layout = () => {
                 </Link>
                 <Link to="/formateurs" className="text-gray-700 hover:text-primary-600 transition-colors">
                   Formateurs
+                </Link>
+                {/* Show Missions link for everyone */}
+                <Link to="/missions" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  Missions
                 </Link>
               </div>
             )}
@@ -135,7 +152,7 @@ const Layout = () => {
             <div>
               <h3 className="text-lg font-bold mb-4">Contact</h3>
               <p className="text-gray-400">Avenue Habib Bourguiba, Kasserine 1200</p>
-              <p className="text-gray-400">idhafa.com@gmail.com</p>
+              <p className="text-gray-400">idhafa@idhafa.com</p>
               <p className="text-gray-400">+216 40 40 99 66</p>
             </div>
             <div>

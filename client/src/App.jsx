@@ -21,6 +21,7 @@ import DeposerAppelOffre from './pages/DeposerAppelOffre';
 import Abonnement from './pages/Abonnement';
 import PaiementPackAnnuel from './pages/PaiementPackAnnuel';
 import ConfirmationAbonnement from './pages/ConfirmationAbonnement';
+import Missions from './pages/Missions';
 
 const routes = [
   {
@@ -104,6 +105,10 @@ const routes = [
             <DeposerAppelOffre />
           </PrivateRoute>
         ),
+      },
+      {
+        path: 'missions',
+        element: <Missions />,
       },
         {
           path: 'abonnement',

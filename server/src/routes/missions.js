@@ -1,0 +1,392 @@
+import express from 'express';
+import { body, validationResult } from 'express-validator';
+import pool from '../config/database.js';
+import { authenticate, authorize } from '../middleware/auth.js';
+
+const router = express.Router();
+
+// Get all missions (with access control for trainers)
+router.get('/', authenticate, authorize('trainer'), async (req, res) => {
+  try {
+    const { page = 1, limit = 20 } = req.query;
+    const offset = (page - 1) * limit;
+
+    // Get trainer's subscription status
+    const trainerResult = await pool.query(
+      'SELECT subscription_status FROM users WHERE id = $1',
+      [req.user.id]
+    );
+
+    const isPremium = trainerResult.rows[0]?.subscription_status === 'premium' || 
+                      trainerResult.rows[0]?.subscription_status === 'active';
+
+    // Get all missions with company info
+    const missionsQuery = `
+      SELECT 
+        m.id,
+        m.title,
+        m.description,
+        m.location,
+        m.tags,
+        m.requirements,
+        m.compensation,
+        m.is_remote,
+        m.created_at,
+        c.company_name,
+        c.logo_url,
+        c.domain,
+        u.email as company_email
+      FROM missions m
+      JOIN companies c ON m.company_id = c.id
+      JOIN users u ON c.user_id = u.id
+      WHERE m.status = 'active'
+      ORDER BY m.created_at DESC
+      LIMIT $1 OFFSET $2
+    `;
+
+    const missionsResult = await pool.query(missionsQuery, [limit, offset]);
+
+    // Get total count
+    const countResult = await pool.query(
+      'SELECT COUNT(*) FROM missions WHERE status = $1',
+      ['active']
+    );
+
+    const totalMissions = parseInt(countResult.rows[0].count);
+
+    // Apply blur logic for free trainers
+    const missions = missionsResult.rows.map((mission, index) => {
+      if (!isPremium && index >= 5) {
+        return {
+          ...mission,
+          isBlurred: true,
+          description: mission.description?.substring(0, 100) + '...',
+          requirements: null,
+          compensation: null
+        };
+      }
+      return {
+        ...mission,
+        isBlurred: false
+      };
+    });
+
+    res.json({
+      missions,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total: totalMissions,
+        totalPages: Math.ceil(totalMissions / limit)
+      },
+      userPlan: isPremium ? 'premium' : 'free'
+    });
+  } catch (error) {
+    console.error('Get missions error:', error);
+    res.status(500).json({ error: 'Failed to fetch missions' });
+  }
+});
+
+// Get single mission details
+router.get('/:id', authenticate, authorize('trainer'), async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Get trainer's subscription status
+    const trainerResult = await pool.query(
+      'SELECT subscription_status FROM users WHERE id = $1',
+      [req.user.id]
+    );
+
+    const isPremium = trainerResult.rows[0]?.subscription_status === 'premium' || 
+                      trainerResult.rows[0]?.subscription_status === 'active';
+
+    // Get mission details
+    const missionQuery = `
+      SELECT 
+        m.*,
+        c.company_name,
+        c.logo_url,
+        c.domain,
+        c.address_1,
+        c.phone_1,
+        c.email_1,
+        u.email as company_email
+      FROM missions m
+      JOIN companies c ON m.company_id = c.id
+      JOIN users u ON c.user_id = u.id
+      WHERE m.id = $1 AND m.status = 'active'
+    `;
+
+    const missionResult = await pool.query(missionQuery, [id]);
+
+    if (missionResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Mission not found' });
+    }
+
+    const mission = missionResult.rows[0];
+
+    // Check if this is beyond the 5-mission limit for free users
+    const positionQuery = `
+      SELECT COUNT(*) as position
+      FROM missions
+      WHERE status = 'active' AND created_at >= $1
+    `;
+    const positionResult = await pool.query(positionQuery, [mission.created_at]);
+    const position = parseInt(positionResult.rows[0].position);
+
+    if (!isPremium && position > 5) {
+      return res.status(403).json({
+        error: 'Premium required',
+        message: 'Upgrade to Premium to view all mission details',
+        isBlurred: true
+      });
+    }
+
+    res.json({ mission, userPlan: isPremium ? 'premium' : 'free' });
+  } catch (error) {
+    console.error('Get mission details error:', error);
+    res.status(500).json({ error: 'Failed to fetch mission details' });
+  }
+});
+
+// Create a new mission (company only)
+router.post('/',
+  authenticate,
+  authorize('company'),
+  [
+    body('title').trim().notEmpty().isLength({ max: 500 }),
+    body('description').trim().notEmpty(),
+    body('location').optional().isLength({ max: 255 }),
+    body('tags').optional().isArray(),
+    body('requirements').optional(),
+    body('compensation').optional(),
+    body('is_remote').optional().isBoolean()
+  ],
+  async (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
+
+      // Get company info
+      const companyResult = await pool.query(
+        'SELECT id FROM companies WHERE user_id = $1',
+        [req.user.id]
+      );
+
+      if (companyResult.rows.length === 0) {
+        return res.status(404).json({ error: 'Company profile not found' });
+      }
+
+      const companyId = companyResult.rows[0].id;
+
+      // Check user's subscription status
+      const userResult = await pool.query(
+        'SELECT subscription_status FROM users WHERE id = $1',
+        [req.user.id]
+      );
+
+      const isPremium = userResult.rows[0]?.subscription_status === 'premium' || 
+                        userResult.rows[0]?.subscription_status === 'active';
+
+      // Check existing missions count for free users
+      if (!isPremium) {
+        const countResult = await pool.query(
+          'SELECT COUNT(*) FROM missions WHERE company_id = $1 AND status = $2',
+          [companyId, 'active']
+        );
+
+        const existingMissions = parseInt(countResult.rows[0].count);
+
+        if (existingMissions >= 1) {
+          return res.status(403).json({
+            error: 'Mission limit reached',
+            message: 'Free plan allows only 1 active mission. Upgrade to Premium for unlimited missions.',
+            requiresUpgrade: true
+          });
+        }
+      }
+
+      // Create mission
+      const { title, description, location, tags, requirements, compensation, is_remote } = req.body;
+
+      const insertQuery = `
+        INSERT INTO missions (
+          company_id, title, description, location, tags, 
+          requirements, compensation, is_remote, status
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        RETURNING *
+      `;
+
+      const result = await pool.query(insertQuery, [
+        companyId,
+        title,
+        description,
+        location || null,
+        tags || null,
+        requirements || null,
+        compensation || null,
+        is_remote || false,
+        'active'
+      ]);
+
+      res.status(201).json({
+        message: 'Mission created successfully',
+        mission: result.rows[0]
+      });
+    } catch (error) {
+      console.error('Create mission error:', error);
+      res.status(500).json({ error: 'Failed to create mission' });
+    }
+  }
+);
+
+// Update mission
+router.put('/:id',
+  authenticate,
+  authorize('company'),
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { title, description, location, tags, requirements, compensation, is_remote, status } = req.body;
+
+      // Get company info
+      const companyResult = await pool.query(
+        'SELECT id FROM companies WHERE user_id = $1',
+        [req.user.id]
+      );
+
+      if (companyResult.rows.length === 0) {
+        return res.status(404).json({ error: 'Company profile not found' });
+      }
+
+      const companyId = companyResult.rows[0].id;
+
+      // Check if mission belongs to this company
+      const missionCheck = await pool.query(
+        'SELECT id FROM missions WHERE id = $1 AND company_id = $2',
+        [id, companyId]
+      );
+
+      if (missionCheck.rows.length === 0) {
+        return res.status(404).json({ error: 'Mission not found or access denied' });
+      }
+
+      // Update mission
+      const updateQuery = `
+        UPDATE missions
+        SET 
+          title = COALESCE($1, title),
+          description = COALESCE($2, description),
+          location = COALESCE($3, location),
+          tags = COALESCE($4, tags),
+          requirements = COALESCE($5, requirements),
+          compensation = COALESCE($6, compensation),
+          is_remote = COALESCE($7, is_remote),
+          status = COALESCE($8, status),
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = $9
+        RETURNING *
+      `;
+
+      const result = await pool.query(updateQuery, [
+        title, description, location, tags, requirements, 
+        compensation, is_remote, status, id
+      ]);
+
+      res.json({
+        message: 'Mission updated successfully',
+        mission: result.rows[0]
+      });
+    } catch (error) {
+      console.error('Update mission error:', error);
+      res.status(500).json({ error: 'Failed to update mission' });
+    }
+  }
+);
+
+// Delete mission
+router.delete('/:id', authenticate, authorize('company'), async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Get company info
+    const companyResult = await pool.query(
+      'SELECT id FROM companies WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (companyResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Company profile not found' });
+    }
+
+    const companyId = companyResult.rows[0].id;
+
+    // Delete mission (only if it belongs to this company)
+    const result = await pool.query(
+      'DELETE FROM missions WHERE id = $1 AND company_id = $2 RETURNING id',
+      [id, companyId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Mission not found or access denied' });
+    }
+
+    res.json({ message: 'Mission deleted successfully' });
+  } catch (error) {
+    console.error('Delete mission error:', error);
+    res.status(500).json({ error: 'Failed to delete mission' });
+  }
+});
+
+// Get company's own missions
+router.get('/company/my-missions', authenticate, authorize('company'), async (req, res) => {
+  try {
+    // Get company info
+    const companyResult = await pool.query(
+      'SELECT id FROM companies WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (companyResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Company profile not found' });
+    }
+
+    const companyId = companyResult.rows[0].id;
+
+    // Get user's subscription status
+    const userResult = await pool.query(
+      'SELECT subscription_status FROM users WHERE id = $1',
+      [req.user.id]
+    );
+
+    const isPremium = userResult.rows[0]?.subscription_status === 'premium' || 
+                      userResult.rows[0]?.subscription_status === 'active';
+
+    // Get missions
+    const missionsResult = await pool.query(
+      `SELECT * FROM missions 
+       WHERE company_id = $1 
+       ORDER BY created_at DESC`,
+      [companyId]
+    );
+
+    const activeMissionsCount = missionsResult.rows.filter(m => m.status === 'active').length;
+
+    res.json({
+      missions: missionsResult.rows,
+      userPlan: isPremium ? 'premium' : 'free',
+      canCreateMore: isPremium || activeMissionsCount < 1,
+      activeMissionsCount,
+      limit: isPremium ? 'unlimited' : 1
+    });
+  } catch (error) {
+    console.error('Get company missions error:', error);
+    res.status(500).json({ error: 'Failed to fetch missions' });
+  }
+});
+
+export default router;

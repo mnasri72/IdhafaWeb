@@ -5,7 +5,7 @@ import api from '../services/api';
 import TrainingModal from '../components/TrainingModal';
 
 const TrainerProfile = () => {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const toast = useToast();
   const [activeTab, setActiveTab] = useState('personal');
   const [loading, setLoading] = useState(false);
@@ -16,8 +16,8 @@ const TrainerProfile = () => {
 
   // Personal Info
   const [personalInfo, setPersonalInfo] = useState({
-    firstName: user?.firstName || '',
-    lastName: user?.lastName || '',
+    firstName: user?.first_name || '',
+    lastName: user?.last_name || '',
     email: user?.email || '',
     phone: user?.phone || '',
     hourlyRate: user?.hourlyRate || '',
@@ -50,12 +50,21 @@ const TrainerProfile = () => {
   const [submittedDomains, setSubmittedDomains] = useState([]);
 
   useEffect(() => {
-    // Initialize profile image from user data
-    if (user?.photo_url) {
-      setProfileImagePreview(user.photo_url);
+    // Initialize profile image and personal info from user data
+    if (user) {
+      if (user.photo_url) {
+        setProfileImagePreview(user.photo_url);
+      }
+      setPersonalInfo(prev => ({
+        ...prev,
+        firstName: user.first_name || '',
+        lastName: user.last_name || '',
+        email: user.email || '',
+        phone: user.phone || ''
+      }));
     }
     loadTrainerData();
-  }, []);
+  }, [user]);
 
   const loadTrainerData = async () => {
     try {
@@ -99,6 +108,8 @@ const TrainerProfile = () => {
           try {
             const res = await api.post('/users/upload-photo', { photo: reader.result });
             setProfileImagePreview(res.data.photo_url);
+            // Refresh user data to update the photo in context
+            await refreshUser();
             toast.show('Photo de profil mise à jour', 'success');
           } catch (error) {
             console.error('Failed to upload photo:', error);
@@ -161,6 +172,8 @@ const TrainerProfile = () => {
         availability: personalInfo.availability,
         specialties: specialties
       });
+      // Refresh user data from server
+      await refreshUser();
       toast.show('Profil mis à jour avec succès', 'success');
       setEditMode(false);
     } catch (error) {

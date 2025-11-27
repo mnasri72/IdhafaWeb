@@ -11,6 +11,8 @@ import favoritesRoutes from './routes/favorites.js';
 import historyRoutes from './routes/history.js';
 import collaborationRoutes from './routes/collaboration.js';
 import notificationsRoutes from './routes/notifications.js';
+import missionsRoutes from './routes/missions.js';
+import usersRoutes from './routes/users.js';
 import runMigrations from './config/migrate.js';
 
 dotenv.config();
@@ -54,6 +56,8 @@ app.use('/api/favorites', favoritesRoutes);
 app.use('/api/history', historyRoutes);
 app.use('/api/collaboration', collaborationRoutes);
 app.use('/api/notifications', notificationsRoutes);
+app.use('/api/missions', missionsRoutes);
+app.use('/api/users', usersRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
