@@ -205,11 +205,11 @@ const TrainerProfile = () => {
     return `${personalInfo.firstName?.charAt(0) || 'F'}${personalInfo.lastName?.charAt(0) || 'T'}`.toUpperCase();
   };
 
-              {!editMode ? (
-                <button
-                  onClick={() => setEditMode(true)}
-                  className="bg-white text-purple-600 px-8 py-3 rounded-full font-semibold hover:bg-purple-50 shadow-lg transition-all flex items-center gap-2"
-                >
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
+      {/* Hero Header */}
+      <div className="relative bg-gradient-to-r from-purple-600 via-purple-500 to-indigo-400 text-white overflow-hidden">
+        <div className="absolute inset-0 opacity-20">
           <div className="absolute top-0 right-0 w-96 h-96 bg-white rounded-full -mr-40 -mt-40"></div>
           <div className="absolute bottom-0 left-0 w-72 h-72 bg-white rounded-full -ml-32 -mb-32"></div>
         </div>
@@ -217,13 +217,13 @@ const TrainerProfile = () => {
         <div className="relative container mx-auto px-4 py-16">
           <div className="flex flex-col md:flex-row items-center gap-8 md:gap-12">
             {/* Profile Image */}
-                  <button
-                    onClick={() => document.dispatchEvent(new CustomEvent('trainer:save'))}
-                    disabled={loading}
-                    className="bg-white text-purple-600 px-6 py-3 rounded-full font-semibold hover:bg-purple-50 shadow-lg transition-all disabled:opacity-50"
-                  >
-                    {loading ? 'Enregistrement...' : 'Enregistrer'}
-                  </button>
+            <div className="flex flex-col items-center gap-4">
+              <div className="relative">
+                <div className="w-40 h-40 rounded-full bg-white/20 backdrop-blur-sm border-4 border-white shadow-2xl flex items-center justify-center overflow-hidden">
+                  {profileImagePreview ? (
+                    <img src={profileImagePreview} alt="Profile" className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-6xl font-bold text-white/80">{getInitials()}</span>
                   )}
                 </div>
                 {editMode && (

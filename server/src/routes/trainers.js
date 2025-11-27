@@ -8,26 +8,124 @@ const router = express.Router();
 router.get('/', optionalAuthenticate, async (req, res) => {
   try {
     const { specialty, region, search, page = 1, limit = 12 } = req.query;
-    
+    const offset = (parseInt(page) - 1) * parseInt(limit);
 
-    const result = await pool.query(
-      'SELECT * FROM trainer_visibility WHERE user_id = $1',
-      [req.user.id]
-    );
+    // Build WHERE clause based on filters
+    let whereConditions = ['u.is_approved = TRUE'];
+    let params = [];
+    let paramIndex = 1;
 
-    if (result.rows.length === 0) {
-      // Insert defaults
-      const insert = await pool.query(
-        `INSERT INTO trainer_visibility (user_id) VALUES ($1) RETURNING *`,
-        [req.user.id]
-      );
-      return res.json({ visibility: insert.rows[0] });
+    // Filter by specialty if provided
+    if (specialty && specialty.trim()) {
+      whereConditions.push(`t.specialties @> $${paramIndex}::text[]`);
+      params.push([specialty]);
+      paramIndex++;
     }
 
-    res.json({ visibility: result.rows[0] });
+    // Filter by search (name or domain)
+    if (search && search.trim()) {
+      whereConditions.push(`(
+        u.first_name ILIKE $${paramIndex} OR 
+        u.last_name ILIKE $${paramIndex} OR 
+        t.domaine ILIKE $${paramIndex}
+      )`);
+      const searchTerm = `%${search}%`;
+      params.push(searchTerm);
+      paramIndex++;
+    }
+
+    // Filter by region/city
+    if (region && region.trim()) {
+      whereConditions.push(`t.city ILIKE $${paramIndex}`);
+      params.push(`%${region}%`);
+      paramIndex++;
+    }
+
+    const whereClause = whereConditions.join(' AND ');
+
+    // Get total count
+    const countResult = await pool.query(
+      `SELECT COUNT(*) as total FROM trainers t
+       JOIN users u ON t.user_id = u.id
+       WHERE ${whereClause}`,
+      params
+    );
+    const totalCount = parseInt(countResult.rows[0].total);
+    const totalPages = Math.ceil(totalCount / parseInt(limit));
+
+    // Fetch trainers with pagination
+    const result = await pool.query(
+      `SELECT 
+        t.id,
+        t.user_id,
+        t.specialties,
+        t.domaine,
+        t.mots_cles,
+        t.hourly_rate,
+        t.availability_status,
+        t.rating,
+        t.total_reviews,
+        t.photo_url,
+        t.bio,
+        t.city,
+        u.first_name,
+        u.last_name,
+        u.email,
+        u.phone,
+        u.created_at as member_since
+       FROM trainers t
+       JOIN users u ON t.user_id = u.id
+       WHERE ${whereClause}
+       ORDER BY t.created_at DESC
+       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`,
+      [...params, parseInt(limit), offset]
+    );
+
+    // Check if user is subscribed for blur/unblur logic
+    let isSubscribed = req.user && (req.user.subscription_status === 'active' || req.user.role === 'admin');
+    
+    // If requester is a company, treat company pack as subscription
+    if (!isSubscribed && req.user && req.user.role === 'company') {
+      try {
+        const compRow = await pool.query(
+          'SELECT statut_abonnement, awaiting_activation FROM companies WHERE user_id = $1',
+          [req.user.id]
+        );
+        if (compRow.rows.length > 0) {
+          const c = compRow.rows[0];
+          if (c.statut_abonnement === 'Pack Standard Annuel' && c.awaiting_activation === false) {
+            isSubscribed = true;
+          }
+        }
+      } catch (err) {
+        console.warn('[trainers list] failed to check company subscription:', err?.message || err);
+      }
+    }
+
+    // Blur sensitive info if not subscribed
+    const trainers = result.rows.map(trainer => {
+      if (isSubscribed) {
+        return trainer;
+      }
+      return {
+        ...trainer,
+        email: 'N/A',
+        phone: 'N/A'
+      };
+    });
+
+    res.json({
+      trainers,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total: totalCount,
+        totalPages
+      }
+    });
   } catch (error) {
-    console.error('Get visibility settings error:', error);
-    res.status(500).json({ error: 'Failed to fetch visibility settings' });
+    console.error('Get trainers list error:', error);
+    res.status(500).json({ error: 'Failed to fetch trainers' });
   }
 });
 
@@ -271,6 +369,7 @@ router.put('/profile', authenticate, async (req, res) => {
       lastName,
       phone,
       phone2,
+      cin,
       civilite,
       dateOfBirth,
       address,
@@ -348,15 +447,16 @@ router.put('/profile', authenticate, async (req, res) => {
       // Create trainer profile if doesn't exist
       await pool.query(
         `INSERT INTO trainers (
-          user_id, phone2, civilite, date_of_birth, address, city, mobile_phone,
+          user_id, phone2, cin, civilite, date_of_birth, address, city, mobile_phone,
           website, vehicled, professional_address, social_status, hourly_rate,
           availability_status, availability_date, competencies, keywords, show_competencies,
           show_keywords, social_media, mobility, bio, years_experience, domain_focus,
           certifications, instagram, facebook, linkedin, whatsapp
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28)`,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)`,
         [
           req.user.id,
           normalizeEmptyToNull(phone2),
+          normalizeEmptyToNull(cin),
           normalizeEmptyToNull(civilite),
           normalizedDateOfBirth,
           normalizeEmptyToNull(address),
@@ -406,6 +506,7 @@ router.put('/profile', authenticate, async (req, res) => {
 
       // Add only the fields that are commonly used
       addField('phone2', normalizeEmptyToNull(phone2));
+      addField('cin', normalizeEmptyToNull(cin));
       addField('address', normalizeEmptyToNull(address));
       addField('hourly_rate', normalizedHourlyRate);
       addField('availability_status', normalizeEmptyToNull(availability));
@@ -967,6 +1068,7 @@ const ensureTrainerProfileColumns = async () => {
       ALTER TABLE trainers
       ADD COLUMN IF NOT EXISTS phone2 VARCHAR(20),
       ADD COLUMN IF NOT EXISTS phone VARCHAR(20),
+      ADD COLUMN IF NOT EXISTS cin VARCHAR(8),
       ADD COLUMN IF NOT EXISTS civilite VARCHAR(10),
       ADD COLUMN IF NOT EXISTS date_of_birth DATE,
       ADD COLUMN IF NOT EXISTS address VARCHAR(500),

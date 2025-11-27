@@ -42,6 +42,35 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
     showWhatsapp: true
   });
 
+  // CIN validation state
+  const [cinError, setCinError] = useState('');
+  const [modalCinError, setModalCinError] = useState('');
+
+  // CIN validation helper
+  const validateCIN = (value) => {
+    if (!value) return '';
+    // Only validate if user is actively editing (i.e., if we're checking during onChange)
+    // Don't show error for incomplete CINs when just loading data
+    if (value.length > 0 && value.length < 8) return 'Le CIN doit contenir exactement 8 chiffres';
+    if (value.length > 8) return 'Le CIN doit contenir exactement 8 chiffres';
+    if (!/^\d{1,8}$/.test(value)) return 'Le CIN doit contenir uniquement des chiffres';
+    return '';
+  };
+
+  // CIN input handler (numbers only, max 8 digits)
+  const handleCINChange = (value) => {
+    const numericOnly = value.replace(/[^0-9]/g, '').slice(0, 8);
+    setFormData(prev => ({ ...prev, cin: numericOnly }));
+    setCinError(validateCIN(numericOnly));
+  };
+
+  // Modal CIN input handler
+  const handleModalCINChange = (value) => {
+    const numericOnly = value.replace(/[^0-9]/g, '').slice(0, 8);
+    setModalForm(prev => ({ ...prev, cin: numericOnly }));
+    setModalCinError(validateCIN(numericOnly));
+  };
+
   // Modal form (for "Editer mes informations")
   const [modalForm, setModalForm] = useState(formData);
 
@@ -54,25 +83,28 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
   // Re-initialize form when trainerData changes (after save)
   useEffect(() => {
     if (trainerData) {
-      setFormData(prev => ({
-        ...prev,
-        phone1: trainerData.phone || prev.phone1,
-        phone2: trainerData.phone2 || prev.phone2,
-        address: trainerData.address || prev.address,
-        cin: trainerData.cin || prev.cin,
-        username: trainerData.username || prev.username,
-        hourlyRate: trainerData.hourly_rate || prev.hourlyRate,
-        availability: trainerData.availability || prev.availability,
-        availabilityDate: trainerData.availability_date || prev.availabilityDate,
-        bio: trainerData.bio || prev.bio,
-        yearsExperience: trainerData.years_experience || prev.yearsExperience,
-        domainFocus: trainerData.domain_focus || prev.domainFocus,
-        certifications: trainerData.certifications || prev.certifications,
-        instagram: trainerData.instagram || prev.instagram,
-        facebook: trainerData.facebook || prev.facebook,
-        linkedin: trainerData.linkedin || prev.linkedin,
-        whatsapp: trainerData.whatsapp || prev.whatsapp
-      }));
+      const newFormData = {
+        phone1: trainerData.phone || formData.phone1,
+        phone2: trainerData.phone2 || formData.phone2,
+        address: trainerData.address || formData.address,
+        cin: trainerData.cin || formData.cin,
+        username: trainerData.username || formData.username,
+        email: formData.email,
+        hourlyRate: trainerData.hourly_rate || formData.hourlyRate,
+        availability: trainerData.availability || formData.availability,
+        availabilityDate: trainerData.availability_date || formData.availabilityDate,
+        bio: trainerData.bio || formData.bio,
+        yearsExperience: trainerData.years_experience || formData.yearsExperience,
+        domainFocus: trainerData.domain_focus || formData.domainFocus,
+        certifications: trainerData.certifications || formData.certifications,
+        instagram: trainerData.instagram || formData.instagram,
+        facebook: trainerData.facebook || formData.facebook,
+        linkedin: trainerData.linkedin || formData.linkedin,
+        whatsapp: trainerData.whatsapp || formData.whatsapp
+      };
+      setFormData(newFormData);
+      // Clear CIN error when loading fresh data (not in edit mode)
+      setCinError('');
     }
   }, [trainerData]);
 
@@ -84,6 +116,14 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
     window.addEventListener('trainer:save', handler);
     return () => window.removeEventListener('trainer:save', handler);
   }, [formData]);
+
+  // Clear validation errors when exiting edit mode
+  useEffect(() => {
+    if (!editMode) {
+      setCinError('');
+      setModalCinError('');
+    }
+  }, [editMode]);
 
   const handleModalChange = (field, value) => {
     setModalForm(prev => ({ ...prev, [field]: value }));
@@ -352,14 +392,22 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
 
             {/* CIN */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">🆔 CIN</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">🆔 CIN (8 chiffres)</label>
               <input
                 type="text"
                 value={formData.cin}
-                onChange={(e) => handleInputChange('cin', e.target.value)}
-                placeholder="CIN"
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                onChange={(e) => handleCINChange(e.target.value)}
+                placeholder="Entrez 8 chiffres"
+                maxLength="8"
+                inputMode="numeric"
+                className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:border-transparent ${
+                  cinError ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-purple-500'
+                }`}
               />
+              {cinError && <p className="text-xs text-red-600 mt-1 font-medium">⚠️ {cinError}</p>}
+              {formData.cin && !cinError && (
+                <p className="text-xs text-green-600 mt-1 font-medium">✓ CIN valide</p>
+              )}
             </div>
 
             {/* Hourly Rate */}
@@ -685,8 +733,22 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
               </label>
 
               <label className="block">
-                <span className="text-sm font-medium text-gray-700">CIN</span>
-                <input type="text" value={modalForm.cin} onChange={(e) => handleModalChange('cin', e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
+                <span className="text-sm font-medium text-gray-700">CIN (8 chiffres)</span>
+                <input
+                  type="text"
+                  value={modalForm.cin}
+                  onChange={(e) => handleModalCINChange(e.target.value)}
+                  maxLength="8"
+                  inputMode="numeric"
+                  placeholder="Entrez 8 chiffres"
+                  className={`mt-1 block w-full px-3 py-2 border rounded-md ${
+                    modalCinError ? 'border-red-300 bg-red-50' : 'border-gray-300'
+                  }`}
+                />
+                {modalCinError && <p className="text-xs text-red-600 mt-1 font-medium">⚠️ {modalCinError}</p>}
+                {modalForm.cin && !modalCinError && (
+                  <p className="text-xs text-green-600 mt-1 font-medium">✓ CIN valide</p>
+                )}
               </label>
 
               <label className="block">
