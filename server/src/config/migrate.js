@@ -300,6 +300,101 @@ const runMigrations = async () => {
       console.log('Note: Pricing columns check:', err.message.substring(0, 100));
     }
   }
+
+  // Migration 11: Create trainer_privacy_settings table for privacy toggles
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS trainer_privacy_settings (
+        id SERIAL PRIMARY KEY,
+        trainer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        show_phone BOOLEAN DEFAULT TRUE,
+        show_email BOOLEAN DEFAULT TRUE,
+        show_photo BOOLEAN DEFAULT TRUE,
+        show_rating BOOLEAN DEFAULT TRUE,
+        show_availability BOOLEAN DEFAULT TRUE,
+        show_hourly_rate BOOLEAN DEFAULT TRUE,
+        allow_direct_messages BOOLEAN DEFAULT TRUE,
+        allow_profile_views BOOLEAN DEFAULT TRUE,
+        show_profile_in_search BOOLEAN DEFAULT TRUE,
+        show_reviews BOOLEAN DEFAULT TRUE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(trainer_id)
+      )
+    `);
+    console.log('✓ Created trainer_privacy_settings table');
+  } catch (err) {
+    if (err.message.includes('already exists')) {
+      console.log('✓ trainer_privacy_settings table already exists');
+    } else {
+      console.log('Note: trainer_privacy_settings table check:', err.message.substring(0, 100));
+    }
+  }
+
+  // Create index for trainer_privacy_settings
+  try {
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS idx_trainer_privacy_settings_trainer_id 
+      ON trainer_privacy_settings(trainer_id)
+    `);
+    console.log('✓ Created trainer_privacy_settings indexes');
+  } catch (err) {
+    console.log('Note: trainer_privacy_settings indexes check:', err.message.substring(0, 100));
+  }
+
+  // Add extended profile fields to trainers table if they don't exist
+  try {
+    await pool.query(`
+      ALTER TABLE trainers
+      ADD COLUMN IF NOT EXISTS years_experience INTEGER DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS domain_focus VARCHAR(255) DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS certifications TEXT DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS bio TEXT DEFAULT NULL
+    `);
+    console.log('✓ Added extended profile fields to trainers table');
+  } catch (err) {
+    if (err.message.includes('already exists')) {
+      console.log('✓ Extended profile fields already exist');
+    } else {
+      console.log('Note: Extended profile fields check:', err.message.substring(0, 100));
+    }
+  }
+
+  // Migration 12: Add social media fields to trainers table
+  try {
+    await pool.query(`
+      ALTER TABLE trainers
+      ADD COLUMN IF NOT EXISTS instagram VARCHAR(255) DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS facebook VARCHAR(255) DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS linkedin VARCHAR(255) DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(20) DEFAULT NULL
+    `);
+    console.log('✓ Added social media fields to trainers table');
+  } catch (err) {
+    if (err.message.includes('already exists')) {
+      console.log('✓ Social media fields already exist');
+    } else {
+      console.log('Note: Social media fields check:', err.message.substring(0, 100));
+    }
+  }
+
+  // Migration 13: Add social media privacy fields to trainer_privacy_settings table
+  try {
+    await pool.query(`
+      ALTER TABLE trainer_privacy_settings
+      ADD COLUMN IF NOT EXISTS show_instagram BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_facebook BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_linkedin BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_whatsapp BOOLEAN DEFAULT TRUE
+    `);
+    console.log('✓ Added social media privacy fields to trainer_privacy_settings table');
+  } catch (err) {
+    if (err.message.includes('already exists')) {
+      console.log('✓ Social media privacy fields already exist');
+    } else {
+      console.log('Note: Social media privacy fields check:', err.message.substring(0, 100));
+    }
+  }
 };
 
 export default runMigrations;

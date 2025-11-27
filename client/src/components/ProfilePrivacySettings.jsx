@@ -15,7 +15,11 @@ const ProfilePrivacySettings = ({ isOpen, onClose }) => {
     allowDirectMessages: true,
     allowProfileViews: true,
     showProfileInSearch: true,
-    showReviews: true
+    showReviews: true,
+    showInstagram: true,
+    showFacebook: true,
+    showLinkedin: true,
+    showWhatsapp: true
   });
 
   useEffect(() => {
@@ -26,7 +30,7 @@ const ProfilePrivacySettings = ({ isOpen, onClose }) => {
 
   const loadPrivacySettings = async () => {
     try {
-      const response = await api.get('/trainers/settings/privacy');
+      const response = await api.get('/trainers-profile/settings/privacy');
       if (response.data.privacy) {
         setPrivacySettings(response.data.privacy);
       }
@@ -43,7 +47,7 @@ const ProfilePrivacySettings = ({ isOpen, onClose }) => {
   const handleSave = async () => {
     setLoading(true);
     try {
-      await api.put('/trainers/settings/privacy', privacySettings);
+      await api.put('/trainers-profile/settings/privacy', privacySettings);
       toast.show('Paramètres de confidentialité sauvegardés avec succès', 'success');
       onClose();
     } catch (error) {
@@ -93,6 +97,17 @@ const ProfilePrivacySettings = ({ isOpen, onClose }) => {
       settings: [
         { key: 'allowDirectMessages', label: 'Autoriser les messages directs', description: 'Les autres peuvent vous envoyer des messages' },
         { key: 'showReviews', label: 'Afficher les avis clients', description: 'Vos avis et commentaires sont visibles publiquement' }
+      ]
+    },
+    {
+      title: 'Réseaux Sociaux',
+      icon: '📱',
+      description: 'Contrôlez la visibilité de vos comptes de réseaux sociaux',
+      settings: [
+        { key: 'showInstagram', label: 'Afficher Instagram', description: 'Votre profil Instagram est visible aux autres' },
+        { key: 'showFacebook', label: 'Afficher Facebook', description: 'Votre profil Facebook est visible aux autres' },
+        { key: 'showLinkedin', label: 'Afficher LinkedIn', description: 'Votre profil LinkedIn est visible aux autres' },
+        { key: 'showWhatsapp', label: 'Afficher WhatsApp', description: 'Votre numéro WhatsApp est visible aux autres' }
       ]
     }
   ];

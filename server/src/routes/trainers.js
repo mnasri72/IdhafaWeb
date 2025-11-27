@@ -407,6 +407,7 @@ router.put('/profile', authenticate, async (req, res) => {
       firstName,
       lastName,
       phone,
+      phone2,
       civilite,
       dateOfBirth,
       address,
@@ -418,12 +419,21 @@ router.put('/profile', authenticate, async (req, res) => {
       socialStatus,
       hourlyRate,
       availability,
+      availability_date,
       competencies,
       keywords,
       showCompetencies,
       showKeywords,
       socialMedia,
-      mobility
+      mobility,
+      bio,
+      yearsExperience,
+      domainFocus,
+      certifications,
+      instagram,
+      facebook,
+      linkedin,
+      whatsapp
     } = req.body;
 
     // Check if trainer exists
@@ -455,13 +465,15 @@ router.put('/profile', authenticate, async (req, res) => {
       // Create trainer profile if doesn't exist
       await pool.query(
         `INSERT INTO trainers (
-          user_id, civilite, date_of_birth, address, city, mobile_phone,
+          user_id, phone2, civilite, date_of_birth, address, city, mobile_phone,
           website, vehicled, professional_address, social_status, hourly_rate,
-          availability_status, competencies, keywords, show_competencies,
-          show_keywords, social_media, mobility
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+          availability_status, availability_date, competencies, keywords, show_competencies,
+          show_keywords, social_media, mobility, bio, years_experience, domain_focus,
+          certifications, instagram, facebook, linkedin, whatsapp
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28)`,
         [
           req.user.id,
+          phone2,
           civilite,
           dateOfBirth,
           address,
@@ -473,26 +485,38 @@ router.put('/profile', authenticate, async (req, res) => {
           socialStatus,
           hourlyRate,
           availability,
+          availability_date,
           JSON.stringify(competenciesData),
           keywordsData || [],
           showCompetencies !== false,
           showKeywords !== false,
           JSON.stringify(socialMediaData),
-          JSON.stringify(mobilityData)
+          JSON.stringify(mobilityData),
+          bio,
+          yearsExperience,
+          domainFocus,
+          certifications,
+          instagram,
+          facebook,
+          linkedin,
+          whatsapp
         ]
       );
     } else {
       // Update existing trainer profile
       await pool.query(
         `UPDATE trainers 
-         SET civilite = $2, date_of_birth = $3, address = $4, city = $5,
-             mobile_phone = $6, website = $7, vehicled = $8, professional_address = $9,
-             social_status = $10, hourly_rate = $11, availability_status = $12,
-             competencies = $13, keywords = $14, show_competencies = $15,
-             show_keywords = $16, social_media = $17, mobility = $18
+         SET phone2 = $2, civilite = $3, date_of_birth = $4, address = $5, city = $6,
+             mobile_phone = $7, website = $8, vehicled = $9, professional_address = $10,
+             social_status = $11, hourly_rate = $12, availability_status = $13,
+             availability_date = $14, competencies = $15, keywords = $16, show_competencies = $17,
+             show_keywords = $18, social_media = $19, mobility = $20, bio = $21, 
+             years_experience = $22, domain_focus = $23, certifications = $24,
+             instagram = $25, facebook = $26, linkedin = $27, whatsapp = $28
          WHERE user_id = $1`,
         [
           req.user.id,
+          phone2,
           civilite,
           dateOfBirth,
           address,
@@ -504,12 +528,21 @@ router.put('/profile', authenticate, async (req, res) => {
           socialStatus,
           hourlyRate,
           availability,
+          availability_date,
           JSON.stringify(competenciesData),
           keywordsData || [],
           showCompetencies !== false,
           showKeywords !== false,
           JSON.stringify(socialMediaData),
-          JSON.stringify(mobilityData)
+          JSON.stringify(mobilityData),
+          bio,
+          yearsExperience,
+          domainFocus,
+          certifications,
+          instagram,
+          facebook,
+          linkedin,
+          whatsapp
         ]
       );
     }

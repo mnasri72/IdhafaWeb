@@ -27,7 +27,11 @@ router.get('/settings/privacy', authenticate, async (req, res) => {
         allow_direct_messages,
         allow_profile_views,
         show_profile_in_search,
-        show_reviews
+        show_reviews,
+        show_instagram,
+        show_facebook,
+        show_linkedin,
+        show_whatsapp
        FROM trainer_privacy_settings
        WHERE trainer_id = $1`,
       [req.user.id]
@@ -43,7 +47,11 @@ router.get('/settings/privacy', authenticate, async (req, res) => {
       allowDirectMessages: true,
       allowProfileViews: true,
       showProfileInSearch: true,
-      showReviews: true
+      showReviews: true,
+      showInstagram: true,
+      showFacebook: true,
+      showLinkedin: true,
+      showWhatsapp: true
     };
 
     if (result.rows.length > 0) {
@@ -58,7 +66,11 @@ router.get('/settings/privacy', authenticate, async (req, res) => {
         allowDirectMessages: row.allow_direct_messages,
         allowProfileViews: row.allow_profile_views,
         showProfileInSearch: row.show_profile_in_search,
-        showReviews: row.show_reviews
+        showReviews: row.show_reviews,
+        showInstagram: row.show_instagram,
+        showFacebook: row.show_facebook,
+        showLinkedin: row.show_linkedin,
+        showWhatsapp: row.show_whatsapp
       };
     }
 
@@ -86,7 +98,11 @@ router.put('/settings/privacy', authenticate, async (req, res) => {
       allowDirectMessages = true,
       allowProfileViews = true,
       showProfileInSearch = true,
-      showReviews = true
+      showReviews = true,
+      showInstagram = true,
+      showFacebook = true,
+      showLinkedin = true,
+      showWhatsapp = true
     } = req.body;
 
     // Check if settings exist
@@ -109,18 +125,22 @@ router.put('/settings/privacy', authenticate, async (req, res) => {
              allow_profile_views = $8,
              show_profile_in_search = $9,
              show_reviews = $10,
+             show_instagram = $11,
+             show_facebook = $12,
+             show_linkedin = $13,
+             show_whatsapp = $14,
              updated_at = NOW()
-         WHERE trainer_id = $11
+         WHERE trainer_id = $15
          RETURNING *`,
-        [showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews, req.user.id]
+        [showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews, showInstagram, showFacebook, showLinkedin, showWhatsapp, req.user.id]
       );
     } else {
       result = await pool.query(
         `INSERT INTO trainer_privacy_settings
-         (trainer_id, show_phone, show_email, show_photo, show_rating, show_availability, show_hourly_rate, allow_direct_messages, allow_profile_views, show_profile_in_search, show_reviews, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW())
+         (trainer_id, show_phone, show_email, show_photo, show_rating, show_availability, show_hourly_rate, allow_direct_messages, allow_profile_views, show_profile_in_search, show_reviews, show_instagram, show_facebook, show_linkedin, show_whatsapp, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW())
          RETURNING *`,
-        [req.user.id, showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews]
+        [req.user.id, showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews, showInstagram, showFacebook, showLinkedin, showWhatsapp]
       );
     }
 

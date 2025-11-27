@@ -22,7 +22,11 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
     bio: user?.bio || '',
     yearsExperience: user?.yearsExperience || '',
     domainFocus: user?.domainFocus || '',
-    certifications: user?.certifications || ''
+    certifications: user?.certifications || '',
+    instagram: user?.instagram || '',
+    facebook: user?.facebook || '',
+    linkedin: user?.linkedin || '',
+    whatsapp: user?.whatsapp || ''
   });
 
   // Privacy state
@@ -31,7 +35,11 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
     showEmail: true,
     showPhoto: true,
     showRating: true,
-    showAvailability: true
+    showAvailability: true,
+    showInstagram: true,
+    showFacebook: true,
+    showLinkedin: true,
+    showWhatsapp: true
   });
 
   // Modal form (for "Editer mes informations")
@@ -64,7 +72,11 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
         bio: modalForm.bio || null,
         yearsExperience: modalForm.yearsExperience || null,
         domainFocus: modalForm.domainFocus || null,
-        certifications: modalForm.certifications || null
+        certifications: modalForm.certifications || null,
+        instagram: modalForm.instagram || null,
+        facebook: modalForm.facebook || null,
+        linkedin: modalForm.linkedin || null,
+        whatsapp: modalForm.whatsapp || null
       });
 
       // Optionally save privacy toggles if changed in modal
@@ -74,7 +86,7 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
           showEmail: modalForm.showEmail ?? privacySettings.showEmail,
           showPhoto: modalForm.showPhoto ?? privacySettings.showPhoto
         };
-        await api.put('/trainers/settings/privacy', payload);
+        await api.put('/trainers-profile/settings/privacy', payload);
         setPrivacySettings(prev => ({ ...prev, ...payload }));
       }
 
@@ -96,7 +108,7 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
 
   const loadPrivacySettings = async () => {
     try {
-      const response = await api.get('/trainers/settings/privacy');
+      const response = await api.get('/trainers-profile/settings/privacy');
       if (response.data.privacy) {
         setPrivacySettings(response.data.privacy);
       }
@@ -117,7 +129,7 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
   const handleSavePrivacySettings = async () => {
     setLoading(true);
     try {
-      await api.put('/trainers/settings/privacy', privacySettings);
+      await api.put('/trainers-profile/settings/privacy', privacySettings);
       toast.show('Paramètres de confidentialité sauvegardés', 'success');
       setShowPrivacySettings(false);
     } catch (error) {
@@ -169,14 +181,7 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
           </button>
         )}
         {/* Modal trigger - available even when not in full page edit mode */}
-        {!editMode && (
-          <button
-            onClick={() => setShowEditModal(true)}
-            className="ml-3 flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 transition-colors"
-          >
-            ✏️ Editer mes informations
-          </button>
-        )}
+        {/* Hidden - "Editer mes informations" button removed */}
       </div>
 
       {/* Privacy Settings Panel */}
@@ -191,7 +196,11 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
               { key: 'showEmail', label: 'Afficher l\'email', icon: '📧' },
               { key: 'showPhoto', label: 'Afficher la photo', icon: '📷' },
               { key: 'showAvailability', label: 'Afficher la disponibilité', icon: '📅' },
-              { key: 'showRating', label: 'Afficher la note/évaluation', icon: '⭐' }
+              { key: 'showRating', label: 'Afficher la note/évaluation', icon: '⭐' },
+              { key: 'showInstagram', label: 'Afficher le profil Instagram', icon: '📸' },
+              { key: 'showFacebook', label: 'Afficher le profil Facebook', icon: '👥' },
+              { key: 'showLinkedin', label: 'Afficher le profil LinkedIn', icon: '💼' },
+              { key: 'showWhatsapp', label: 'Afficher le numéro WhatsApp', icon: '💬' }
             ].map(setting => (
               <label key={setting.key} className="flex items-center gap-3 p-3 rounded-lg hover:bg-white/50 cursor-pointer transition-colors">
                 <input
@@ -389,6 +398,54 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
                 className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
               />
             </div>
+
+            {/* Social Media - Instagram */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">📸 Instagram</label>
+              <input
+                type="text"
+                value={formData.instagram}
+                onChange={(e) => handleInputChange('instagram', e.target.value)}
+                placeholder="@username ou lien profil"
+                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              />
+            </div>
+
+            {/* Social Media - Facebook */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">👥 Facebook</label>
+              <input
+                type="text"
+                value={formData.facebook}
+                onChange={(e) => handleInputChange('facebook', e.target.value)}
+                placeholder="Lien profil Facebook"
+                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              />
+            </div>
+
+            {/* Social Media - LinkedIn */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">💼 LinkedIn</label>
+              <input
+                type="text"
+                value={formData.linkedin}
+                onChange={(e) => handleInputChange('linkedin', e.target.value)}
+                placeholder="Lien profil LinkedIn"
+                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              />
+            </div>
+
+            {/* Social Media - WhatsApp */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">💬 WhatsApp</label>
+              <input
+                type="tel"
+                value={formData.whatsapp}
+                onChange={(e) => handleInputChange('whatsapp', e.target.value)}
+                placeholder="+216 XX XXX XXX"
+                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              />
+            </div>
           </div>
 
           {/* Bio */}
@@ -482,6 +539,46 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
                   </span>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* Social Media - Instagram */}
+          {privacySettings.showInstagram && formData.instagram && (
+            <div className="bg-gradient-to-br from-pink-50 to-pink-100 p-5 rounded-lg border border-pink-200">
+              <p className="text-xs text-gray-600 font-medium mb-1">📸 INSTAGRAM</p>
+              <a href={formData.instagram.startsWith('http') ? formData.instagram : `https://instagram.com/${formData.instagram}`} target="_blank" rel="noopener noreferrer" className="text-lg font-semibold text-pink-600 hover:text-pink-700 break-all">
+                {formData.instagram}
+              </a>
+            </div>
+          )}
+
+          {/* Social Media - Facebook */}
+          {privacySettings.showFacebook && formData.facebook && (
+            <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-5 rounded-lg border border-blue-200">
+              <p className="text-xs text-gray-600 font-medium mb-1">👥 FACEBOOK</p>
+              <a href={formData.facebook} target="_blank" rel="noopener noreferrer" className="text-lg font-semibold text-blue-600 hover:text-blue-700 break-all">
+                {formData.facebook}
+              </a>
+            </div>
+          )}
+
+          {/* Social Media - LinkedIn */}
+          {privacySettings.showLinkedin && formData.linkedin && (
+            <div className="bg-gradient-to-br from-cyan-50 to-cyan-100 p-5 rounded-lg border border-cyan-200">
+              <p className="text-xs text-gray-600 font-medium mb-1">💼 LINKEDIN</p>
+              <a href={formData.linkedin} target="_blank" rel="noopener noreferrer" className="text-lg font-semibold text-cyan-600 hover:text-cyan-700 break-all">
+                {formData.linkedin}
+              </a>
+            </div>
+          )}
+
+          {/* Social Media - WhatsApp */}
+          {privacySettings.showWhatsapp && formData.whatsapp && (
+            <div className="bg-gradient-to-br from-green-50 to-green-100 p-5 rounded-lg border border-green-200">
+              <p className="text-xs text-gray-600 font-medium mb-1">💬 WHATSAPP</p>
+              <a href={`https://wa.me/${formData.whatsapp.replace(/[^\d+]/g, '')}`} target="_blank" rel="noopener noreferrer" className="text-lg font-semibold text-green-600 hover:text-green-700 break-all">
+                {formData.whatsapp}
+              </a>
             </div>
           )}
 
