@@ -8,144 +8,7 @@ const router = express.Router();
 router.get('/', optionalAuthenticate, async (req, res) => {
   try {
     const { specialty, region, search, page = 1, limit = 12 } = req.query;
-    // Determine if requester should be treated as subscribed
-    const isGuest = !req.user;
-    let isSubscribed = req.user && (req.user.subscription_status === 'active' || req.user.role === 'admin');
     
-    // Determine how many trainers can be viewed without blur
-    // Guest: 5 free
-    // Free plan: 10 total (5 guest + 5 free plan)
-    // Premium: unlimited
-    let clearVisibleCount = isGuest ? 5 : 10;
-    
-    const pageNum = parseInt(page) || 1;
-    const limitNum = parseInt(limit) || 12;
-    const offset = (pageNum - 1) * limitNum;
-
-    // Debug: log current requester and company counters (if any) and compute subscription based on company status
-    try {
-      const uid = req.user?.id || 'anonymous';
-      console.log(`[trainers] request by user=${uid} role=${req.user?.role || 'guest'} subscription_status=${req.user?.subscription_status || 'none'}`);
-      if (req.user && req.user.role === 'company') {
-        const compRow = await pool.query('SELECT id, consultations_restantes_formateur_detail, communications_restantes_formateur, statut_abonnement, awaiting_activation FROM companies WHERE user_id = $1', [req.user.id]);
-        if (compRow.rows.length > 0) {
-          const c = compRow.rows[0];
-          console.log(`[trainers] company id=${c.id} statut_abonnement=${c.statut_abonnement} awaiting_activation=${c.awaiting_activation} consultations_restantes_formateur_detail=${c.consultations_restantes_formateur_detail} communications_restantes_formateur=${c.communications_restantes_formateur}`);
-          // If company has Pack Standard Annuel and not awaiting, present effectively unlimited counters
-          if (c.statut_abonnement === 'Pack Standard Annuel' && c.awaiting_activation === false) {
-            // Company has been activated by admin: treat as subscribed and give unlimited visibility
-            isSubscribed = true;
-            clearVisibleCount = 9999;
-          }
-        } else {
-          console.log('[trainers] no company row found for this user');
-        }
-      }
-    } catch (err) {
-      console.warn('[trainers] failed to fetch company debug info:', err?.message || err);
-    }
-
-    let query = `
-      SELECT 
-        t.*,
-        COALESCE(t.rating, 0)::float AS rating,
-        u.first_name, u.last_name, u.email, u.phone,
-        ROW_NUMBER() OVER (ORDER BY t.rating DESC, t.intervention_count DESC) as row_num,
-        COUNT(*) OVER() as total_count
-      FROM trainers t
-      JOIN users u ON t.user_id = u.id
-      WHERE u.is_approved = TRUE
-    `;
-    const params = [];
-    let paramCount = 1;
-
-    if (specialty) {
-      query += ` AND $${paramCount} = ANY(t.specialties)`;
-      params.push(specialty);
-      paramCount++;
-    }
-
-    if (search) {
-      query += ` AND (u.first_name ILIKE $${paramCount} OR u.last_name ILIKE $${paramCount} OR array_to_string(t.specialties, ' ') ILIKE $${paramCount})`;
-      params.push(`%${search}%`);
-      paramCount++;
-    }
-
-    query += ` ORDER BY t.rating DESC, t.intervention_count DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
-    params.push(limitNum, offset);
-
-    const result = await pool.query(query, params);
-
-    const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
-    const totalPages = Math.ceil(totalCount / limitNum);
-
-    // Add blur indicator and mask sensitive info
-    const trainers = result.rows.map((trainer, index) => {
-      const rowNum = trainer.row_num;
-      const isBlurred = rowNum > clearVisibleCount;
-      
-      const trainerData = {
-        ...trainer,
-        isBlurred  // True if this trainer should be displayed blurred
-      };
-
-      // Mask sensitive info if not subscribed
-      if (!isSubscribed) {
-        trainerData.email = 'N/A';
-        trainerData.phone = 'N/A';
-        trainerData.cv_url = null;
-      }
-
-      return trainerData;
-    });
-
-    // Debug: log a summary of why trainers are blurred for this request
-    try {
-      const uid = req.user?.id || 'anonymous';
-      console.log(`[trainers] summary user=${uid} isSubscribed=${isSubscribed} isGuest=${isGuest} clearVisibleCount=${clearVisibleCount} totalCount=${totalCount} returned=${trainers.length}`);
-      // Log first up to 10 trainer blur decisions
-      trainers.slice(0, Math.min(10, trainers.length)).forEach(t => {
-        console.log(`[trainers] trainer id=${t.id} row=${t.row_num} isBlurred=${t.isBlurred} email=${t.email === 'N/A' ? 'masked' : 'visible'} phone=${t.phone === 'N/A' ? 'masked' : 'visible'}`);
-      });
-    } catch (err) {
-      console.warn('[trainers] debug logging failed:', err?.message || err);
-    }
-
-    res.json({
-      trainers,
-      isGuest,
-      clearVisibleCount,
-      pagination: {
-        page: pageNum,
-        limit: limitNum,
-        totalCount,
-        totalPages
-      }
-    });
-  } catch (error) {
-    console.error('Get trainers error:', error);
-    res.status(500).json({ error: 'Failed to fetch trainers' });
-  }
-});
-
-// ===== Visibility settings =====
-// Get visibility settings for authenticated trainer
-router.get('/settings/visibility', authenticate, async (req, res) => {
-  try {
-    // Ensure trainer_visibility table exists
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS trainer_visibility (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-        show_email BOOLEAN DEFAULT TRUE,
-        show_phone BOOLEAN DEFAULT TRUE,
-        show_photo BOOLEAN DEFAULT TRUE,
-        show_hourly_rate BOOLEAN DEFAULT TRUE,
-        show_documents BOOLEAN DEFAULT TRUE,
-        show_availability BOOLEAN DEFAULT TRUE,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
 
     const result = await pool.query(
       'SELECT * FROM trainer_visibility WHERE user_id = $1',
@@ -461,6 +324,26 @@ router.put('/profile', authenticate, async (req, res) => {
       mobilityData = JSON.parse(mobility);
     }
 
+    // Normalize empty strings to null for fields that map to DATE or numeric columns
+    const normalizeEmptyToNull = (v) => {
+      if (v === undefined) return undefined;
+      if (v === null) return null;
+      if (typeof v === 'string' && v.trim() === '') return null;
+      return v;
+    };
+
+    const normalizedDateOfBirth = normalizeEmptyToNull(dateOfBirth);
+    const normalizedAvailabilityDate = normalizeEmptyToNull(availability_date);
+
+    const normalizedHourlyRate = (hourlyRate === undefined || hourlyRate === null || hourlyRate === '') ? null : Number(hourlyRate);
+    const normalizedYearsExperience = (yearsExperience === undefined || yearsExperience === null || yearsExperience === '') ? null : parseInt(yearsExperience, 10);
+
+    // Ensure arrays/defaults
+    if (!competenciesData || (Array.isArray(competenciesData) && competenciesData.length === 0)) competenciesData = [];
+    if (!Array.isArray(keywordsData)) keywordsData = keywordsData ? [keywordsData] : [];
+    if (!socialMediaData || typeof socialMediaData !== 'object') socialMediaData = {};
+    if (!mobilityData || typeof mobilityData !== 'object') mobilityData = {};
+
     if (trainerExists.rows.length === 0) {
       // Create trainer profile if doesn't exist
       await pool.query(
@@ -473,78 +356,79 @@ router.put('/profile', authenticate, async (req, res) => {
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28)`,
         [
           req.user.id,
-          phone2,
-          civilite,
-          dateOfBirth,
-          address,
-          city,
-          mobilePhone,
-          website,
-          vehicled,
-          professionalAddress,
-          socialStatus,
-          hourlyRate,
-          availability,
-          availability_date,
+          normalizeEmptyToNull(phone2),
+          normalizeEmptyToNull(civilite),
+          normalizedDateOfBirth,
+          normalizeEmptyToNull(address),
+          normalizeEmptyToNull(city),
+          normalizeEmptyToNull(mobilePhone),
+          normalizeEmptyToNull(website),
+          normalizeEmptyToNull(vehicled),
+          normalizeEmptyToNull(professionalAddress),
+          normalizeEmptyToNull(socialStatus),
+          normalizedHourlyRate,
+          normalizeEmptyToNull(availability),
+          normalizedAvailabilityDate,
           JSON.stringify(competenciesData),
           keywordsData || [],
           showCompetencies !== false,
           showKeywords !== false,
           JSON.stringify(socialMediaData),
           JSON.stringify(mobilityData),
-          bio,
-          yearsExperience,
-          domainFocus,
-          certifications,
-          instagram,
-          facebook,
-          linkedin,
-          whatsapp
+          normalizeEmptyToNull(bio),
+          normalizedYearsExperience,
+          normalizeEmptyToNull(domainFocus),
+          normalizeEmptyToNull(certifications),
+          normalizeEmptyToNull(instagram),
+          normalizeEmptyToNull(facebook),
+          normalizeEmptyToNull(linkedin),
+          normalizeEmptyToNull(whatsapp)
         ]
       );
     } else {
       // Update existing trainer profile
-      await pool.query(
-        `UPDATE trainers 
-         SET phone2 = $2, civilite = $3, date_of_birth = $4, address = $5, city = $6,
-             mobile_phone = $7, website = $8, vehicled = $9, professional_address = $10,
-             social_status = $11, hourly_rate = $12, availability_status = $13,
-             availability_date = $14, competencies = $15, keywords = $16, show_competencies = $17,
-             show_keywords = $18, social_media = $19, mobility = $20, bio = $21, 
-             years_experience = $22, domain_focus = $23, certifications = $24,
-             instagram = $25, facebook = $26, linkedin = $27, whatsapp = $28
-         WHERE user_id = $1`,
-        [
-          req.user.id,
-          phone2,
-          civilite,
-          dateOfBirth,
-          address,
-          city,
-          mobilePhone,
-          website,
-          vehicled,
-          professionalAddress,
-          socialStatus,
-          hourlyRate,
-          availability,
-          availability_date,
-          JSON.stringify(competenciesData),
-          keywordsData || [],
-          showCompetencies !== false,
-          showKeywords !== false,
-          JSON.stringify(socialMediaData),
-          JSON.stringify(mobilityData),
-          bio,
-          yearsExperience,
-          domainFocus,
-          certifications,
-          instagram,
-          facebook,
-          linkedin,
-          whatsapp
-        ]
-      );
+      // Only update the columns that are actually being sent and exist in the table
+      const updateFields = [];
+      const updateValues = [];
+      let paramIndex = 1;
+
+      // Helper to add update field
+      const addField = (fieldName, value) => {
+        // Allow explicit null to clear a column; skip only when undefined
+        if (value !== undefined) {
+          let v = value;
+          if (typeof v === 'string' && v.trim() === '') v = null;
+          updateFields.push(`${fieldName} = $${paramIndex}`);
+          updateValues.push(v);
+          paramIndex++;
+        }
+      };
+
+      // Add only the fields that are commonly used
+      addField('phone2', normalizeEmptyToNull(phone2));
+      addField('address', normalizeEmptyToNull(address));
+      addField('hourly_rate', normalizedHourlyRate);
+      addField('availability_status', normalizeEmptyToNull(availability));
+      addField('availability_date', normalizedAvailabilityDate);
+      addField('bio', normalizeEmptyToNull(bio));
+      addField('years_experience', normalizedYearsExperience);
+      addField('domain_focus', normalizeEmptyToNull(domainFocus));
+      addField('certifications', normalizeEmptyToNull(certifications));
+      addField('instagram', normalizeEmptyToNull(instagram));
+      addField('facebook', normalizeEmptyToNull(facebook));
+      addField('linkedin', normalizeEmptyToNull(linkedin));
+      addField('whatsapp', normalizeEmptyToNull(whatsapp));
+      
+      // Always update updated_at timestamp
+      updateFields.push(`updated_at = NOW()`);
+      
+      // Add user_id at the end for WHERE clause
+      updateValues.push(req.user.id);
+
+      if (updateFields.length > 1) { // More than just updated_at
+        const updateQuery = `UPDATE trainers SET ${updateFields.join(', ')} WHERE user_id = $${paramIndex}`;
+        await pool.query(updateQuery, updateValues);
+      }
     }
 
     // Fetch updated profile
@@ -1078,9 +962,11 @@ router.post('/:id/review', authenticate, async (req, res) => {
 // Ensure trainer profile table has required columns
 const ensureTrainerProfileColumns = async () => {
   try {
-    // Add all the new columns for enhanced trainer profile
+    // Add all the new columns for enhanced trainer profile (include phone2 and other fields used by update)
     await pool.query(`
-      ALTER TABLE trainers 
+      ALTER TABLE trainers
+      ADD COLUMN IF NOT EXISTS phone2 VARCHAR(20),
+      ADD COLUMN IF NOT EXISTS phone VARCHAR(20),
       ADD COLUMN IF NOT EXISTS civilite VARCHAR(10),
       ADD COLUMN IF NOT EXISTS date_of_birth DATE,
       ADD COLUMN IF NOT EXISTS address VARCHAR(500),
@@ -1096,7 +982,19 @@ const ensureTrainerProfileColumns = async () => {
       ADD COLUMN IF NOT EXISTS show_competencies BOOLEAN DEFAULT TRUE,
       ADD COLUMN IF NOT EXISTS show_keywords BOOLEAN DEFAULT TRUE,
       ADD COLUMN IF NOT EXISTS social_media JSONB DEFAULT '{}',
-      ADD COLUMN IF NOT EXISTS mobility JSONB DEFAULT '{}'
+      ADD COLUMN IF NOT EXISTS mobility JSONB DEFAULT '{}',
+      ADD COLUMN IF NOT EXISTS hourly_rate NUMERIC(10,2),
+      ADD COLUMN IF NOT EXISTS availability_status VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS availability_date DATE,
+      ADD COLUMN IF NOT EXISTS bio TEXT,
+      ADD COLUMN IF NOT EXISTS years_experience INTEGER,
+      ADD COLUMN IF NOT EXISTS domain_focus VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS certifications TEXT,
+      ADD COLUMN IF NOT EXISTS instagram VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS facebook VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS linkedin VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(50),
+      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     `);
   } catch (error) {
     console.warn('Trainer profile columns check failed:', error.message);

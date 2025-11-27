@@ -18,6 +18,7 @@ const TrainerProfile = () => {
   const [activeTab, setActiveTab] = useState('personal');
   const [loading, setLoading] = useState(false);
   const [editMode, setEditMode] = useState(false);
+  const [trainerData, setTrainerData] = useState(null);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
 
   // Profile Image
@@ -67,6 +68,7 @@ const TrainerProfile = () => {
       const response = await api.get('/trainers/profile');
       if (response.data.trainer) {
         const trainer = response.data.trainer;
+        setTrainerData(trainer);
         setPersonalInfo(prev => ({
           ...prev,
           hourlyRate: trainer.hourly_rate || '',
@@ -79,6 +81,11 @@ const TrainerProfile = () => {
     } catch (error) {
       console.error('Failed to load trainer data:', error);
     }
+  };
+
+  const toggleEditMode = (next) => {
+    if (typeof next === 'boolean') setEditMode(next);
+    else setEditMode(prev => !prev);
   };
 
   const handlePersonalInfoChange = (field, value) => {
@@ -144,15 +151,26 @@ const TrainerProfile = () => {
     try {
       await api.put('/trainers/profile', {
         phone: formData.phone,
+        phone2: formData.phone2,
+        address: formData.address,
+        cin: formData.cin,
+        username: formData.username,
         hourlyRate: formData.hourlyRate ? parseFloat(formData.hourlyRate) : null,
         availability: formData.availability,
+        availability_date: formData.availability_date,
         yearsExperience: formData.yearsExperience || null,
         domainFocus: formData.domainFocus || null,
         certifications: formData.certifications || null,
         bio: formData.bio || null,
+        instagram: formData.instagram || null,
+        facebook: formData.facebook || null,
+        linkedin: formData.linkedin || null,
+        whatsapp: formData.whatsapp || null,
         specialties: specialties
       });
       toast.show('Profil mis à jour avec succès', 'success');
+      // Refresh trainer data and switch to card display mode
+      await loadTrainerData();
       setEditMode(false);
     } catch (error) {
       console.error('Failed to update profile:', error);
@@ -187,11 +205,11 @@ const TrainerProfile = () => {
     return `${personalInfo.firstName?.charAt(0) || 'F'}${personalInfo.lastName?.charAt(0) || 'T'}`.toUpperCase();
   };
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
-      {/* Hero Header */}
-      <div className="relative bg-gradient-to-r from-purple-600 via-purple-500 to-indigo-400 text-white overflow-hidden">
-        <div className="absolute inset-0 opacity-20">
+              {!editMode ? (
+                <button
+                  onClick={() => setEditMode(true)}
+                  className="bg-white text-purple-600 px-8 py-3 rounded-full font-semibold hover:bg-purple-50 shadow-lg transition-all flex items-center gap-2"
+                >
           <div className="absolute top-0 right-0 w-96 h-96 bg-white rounded-full -mr-40 -mt-40"></div>
           <div className="absolute bottom-0 left-0 w-72 h-72 bg-white rounded-full -ml-32 -mb-32"></div>
         </div>
@@ -199,13 +217,13 @@ const TrainerProfile = () => {
         <div className="relative container mx-auto px-4 py-16">
           <div className="flex flex-col md:flex-row items-center gap-8 md:gap-12">
             {/* Profile Image */}
-            <div className="flex flex-col items-center gap-4">
-              <div className="relative">
-                <div className="w-40 h-40 rounded-full bg-white/20 backdrop-blur-sm border-4 border-white shadow-2xl flex items-center justify-center overflow-hidden">
-                  {profileImagePreview ? (
-                    <img src={profileImagePreview} alt="Profile" className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-6xl font-bold text-white/80">{getInitials()}</span>
+                  <button
+                    onClick={() => document.dispatchEvent(new CustomEvent('trainer:save'))}
+                    disabled={loading}
+                    className="bg-white text-purple-600 px-6 py-3 rounded-full font-semibold hover:bg-purple-50 shadow-lg transition-all disabled:opacity-50"
+                  >
+                    {loading ? 'Enregistrement...' : 'Enregistrer'}
+                  </button>
                   )}
                 </div>
                 {editMode && (
@@ -337,7 +355,9 @@ const TrainerProfile = () => {
             {activeTab === 'personal' && (
               <TrainerProfileInfo
                 user={user}
+                trainerData={trainerData}
                 editMode={editMode}
+                toggleEditMode={toggleEditMode}
                 onSave={handleSavePersonalInfo}
                 loading={loading}
               />

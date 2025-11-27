@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useToast } from './ToastContext';
 import api from '../services/api';
 
-const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) => {
+const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSave, loading: parentLoading }) => {
   const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [showPrivacySettings, setShowPrivacySettings] = useState(false);
@@ -10,23 +10,23 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
 
   // Form state
   const [formData, setFormData] = useState({
-    phone1: user?.phone || '',
-    phone2: user?.phone2 || '',
-    email: user?.email || '',
-    address: user?.address || '',
-    cin: user?.cin || '',
-    username: user?.username || '',
-    hourlyRate: user?.hourlyRate || '',
-    availability: user?.availability || 'available',
-    availabilityDate: user?.availability_date || '',
-    bio: user?.bio || '',
-    yearsExperience: user?.yearsExperience || '',
-    domainFocus: user?.domainFocus || '',
-    certifications: user?.certifications || '',
-    instagram: user?.instagram || '',
-    facebook: user?.facebook || '',
-    linkedin: user?.linkedin || '',
-    whatsapp: user?.whatsapp || ''
+    phone1: user?.phone || trainerData?.phone || '',
+    phone2: user?.phone2 || trainerData?.phone2 || '',
+    email: user?.email || trainerData?.email || '',
+    address: user?.address || trainerData?.address || '',
+    cin: user?.cin || trainerData?.cin || '',
+    username: user?.username || trainerData?.username || '',
+    hourlyRate: user?.hourlyRate || trainerData?.hourly_rate || '',
+    availability: user?.availability || trainerData?.availability || 'available',
+    availabilityDate: user?.availability_date || trainerData?.availability_date || '',
+    bio: user?.bio || trainerData?.bio || '',
+    yearsExperience: user?.yearsExperience || trainerData?.years_experience || '',
+    domainFocus: user?.domainFocus || trainerData?.domain_focus || '',
+    certifications: user?.certifications || trainerData?.certifications || '',
+    instagram: user?.instagram || trainerData?.instagram || '',
+    facebook: user?.facebook || trainerData?.facebook || '',
+    linkedin: user?.linkedin || trainerData?.linkedin || '',
+    whatsapp: user?.whatsapp || trainerData?.whatsapp || ''
   });
 
   // Privacy state
@@ -50,6 +50,40 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
       setModalForm(formData);
     }
   }, [showEditModal]);
+
+  // Re-initialize form when trainerData changes (after save)
+  useEffect(() => {
+    if (trainerData) {
+      setFormData(prev => ({
+        ...prev,
+        phone1: trainerData.phone || prev.phone1,
+        phone2: trainerData.phone2 || prev.phone2,
+        address: trainerData.address || prev.address,
+        cin: trainerData.cin || prev.cin,
+        username: trainerData.username || prev.username,
+        hourlyRate: trainerData.hourly_rate || prev.hourlyRate,
+        availability: trainerData.availability || prev.availability,
+        availabilityDate: trainerData.availability_date || prev.availabilityDate,
+        bio: trainerData.bio || prev.bio,
+        yearsExperience: trainerData.years_experience || prev.yearsExperience,
+        domainFocus: trainerData.domain_focus || prev.domainFocus,
+        certifications: trainerData.certifications || prev.certifications,
+        instagram: trainerData.instagram || prev.instagram,
+        facebook: trainerData.facebook || prev.facebook,
+        linkedin: trainerData.linkedin || prev.linkedin,
+        whatsapp: trainerData.whatsapp || prev.whatsapp
+      }));
+    }
+  }, [trainerData]);
+
+  // Listen for header save trigger (dispatch by parent)
+  useEffect(() => {
+    const handler = async () => {
+      await handleSave();
+    };
+    window.addEventListener('trainer:save', handler);
+    return () => window.removeEventListener('trainer:save', handler);
+  }, [formData]);
 
   const handleModalChange = (field, value) => {
     setModalForm(prev => ({ ...prev, [field]: value }));
@@ -156,8 +190,14 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
         bio: formData.bio,
         yearsExperience: formData.yearsExperience,
         domainFocus: formData.domainFocus,
-        certifications: formData.certifications
+        certifications: formData.certifications,
+        instagram: formData.instagram,
+        facebook: formData.facebook,
+        linkedin: formData.linkedin,
+        whatsapp: formData.whatsapp
       });
+      // After parent saved and refreshed trainerData, ensure we switch to view mode
+      if (typeof toggleEditMode === 'function') toggleEditMode(false);
     }
   };
 
@@ -493,6 +533,25 @@ const TrainerProfileInfo = ({ user, editMode, onSave, loading: parentLoading }) 
             <div className="bg-gradient-to-br from-green-50 to-green-100 p-5 rounded-lg border border-green-200">
               <p className="text-xs text-gray-600 font-medium mb-1">💰 TARIF HORAIRE</p>
               <p className="text-lg font-semibold text-gray-900">{formData.hourlyRate} DT/h</p>
+            </div>
+          )}
+
+          {/* Address Card */}
+          {formData.address && (
+            <div className="bg-gradient-to-br from-gray-50 to-gray-100 p-5 rounded-lg border border-gray-200">
+              <p className="text-xs text-gray-600 font-medium mb-1">🏠 ADRESSE</p>
+              <p className="text-lg font-semibold text-gray-900 break-words">{formData.address}</p>
+            </div>
+          )}
+
+          {/* Username / CIN Card */}
+          {(formData.username || formData.cin) && (
+            <div className="bg-gradient-to-br from-stone-50 to-stone-100 p-5 rounded-lg border border-stone-200">
+              <p className="text-xs text-gray-600 font-medium mb-1">👤 IDENTIFIANTS</p>
+              <div className="text-lg font-semibold text-gray-900 space-y-1">
+                {formData.username && <div>Username: <span className="font-medium">{formData.username}</span></div>}
+                {formData.cin && <div>CIN: <span className="font-medium">{formData.cin}</span></div>}
+              </div>
             </div>
           )}
 
