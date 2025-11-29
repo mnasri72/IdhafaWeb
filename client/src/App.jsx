@@ -110,30 +110,30 @@ const routes = [
         path: 'missions',
         element: <Missions />,
       },
-        {
-          path: 'abonnement',
-          element: (
-            <PrivateRoute roles={['company']}>
-              <Abonnement />
-            </PrivateRoute>
-          ),
-        },
-          {
-            path: 'paiement',
-            element: (
-              <PrivateRoute roles={['company']}>
-                <PaiementPackAnnuel />
-              </PrivateRoute>
-            ),
-          },
-          {
-            path: 'confirmation-abonnement',
-            element: (
-              <PrivateRoute roles={['company']}>
-                <ConfirmationAbonnement />
-              </PrivateRoute>
-            ),
-          },
+      {
+        path: 'abonnement',
+        element: (
+          <PrivateRoute roles={['company']}>
+            <Abonnement />
+          </PrivateRoute>
+        ),
+      },
+      {
+        path: 'paiement',
+        element: (
+          <PrivateRoute roles={['company']}>
+            <PaiementPackAnnuel />
+          </PrivateRoute>
+        ),
+      },
+      {
+        path: 'confirmation-abonnement',
+        element: (
+          <PrivateRoute roles={['company']}>
+            <ConfirmationAbonnement />
+          </PrivateRoute>
+        ),
+      },
     ],
   },
 ];

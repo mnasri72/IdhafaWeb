@@ -107,9 +107,9 @@ const Layout = () => {
                       )}
                     </Link>
                   )}
-                  
+
                   {/* Profile Link */}
-                  <Link 
+                  <Link
                     to={getProfilePath(user)}
                     className="text-gray-700 hover:text-primary-600 transition-colors"
                   >

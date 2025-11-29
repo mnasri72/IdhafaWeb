@@ -66,21 +66,21 @@ const Missions = () => {
 
   const handlePublishMission = async (e) => {
     e.preventDefault();
-    
+
     // Check if company can publish (1 free mission limit)
     if (userPlan === 'free' && missionCount >= 1) {
       alert('Vous avez atteint la limite de missions gratuites (1 mission). Passez à Premium pour publier des missions illimitées.');
       return;
     }
-    
+
     try {
       const tagsArray = formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag);
-      
+
       await axios.post('http://localhost:5000/api/missions', {
         ...formData,
         tags: tagsArray
       });
-      
+
       alert('Mission publiée avec succès!');
       setShowPublishModal(false);
       setFormData({
@@ -172,10 +172,10 @@ const Missions = () => {
                 Missions Disponibles
               </h1>
               <p className="text-xl text-gray-600">
-                {isGuest 
-                  ? 'Inscrivez-vous pour accéder aux missions'
-                  : isCompany 
-                    ? 'Publiez une mission pour trouver le formateur idéal' 
+                {isGuest || user?.role === 'student'
+                  ? 'Connectez-vous en tant que Formateur ou Entreprise pour accéder aux missions'
+                  : isCompany
+                    ? 'Publiez une mission pour trouver le formateur idéal'
                     : 'Découvrez les opportunités publiées par les entreprises'}
               </p>
             </div>
@@ -197,7 +197,7 @@ const Missions = () => {
                       ➕ Publier une Mission
                     </button>
                   )}
-                  {userPlan === 'free' && !isCompany && (
+                  {userPlan === 'free' && !isCompany && user?.role !== 'student' && (
                     <button
                       onClick={() => navigate('/abonnement')}
                       className="px-8 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-lg shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
@@ -210,34 +210,38 @@ const Missions = () => {
             </div>
           </div>
 
-          {/* Guest Info Banner */}
-          {isGuest && (
-            <div className="bg-gradient-to-r from-indigo-50 to-purple-50 border-2 border-indigo-200 rounded-2xl p-8 mb-6">
-              <div className="flex items-start">
-                <div className="text-5xl mr-6">🔒</div>
-                <div className="flex-1">
-                  <h3 className="text-2xl font-bold text-gray-900 mb-3">
-                    Accédez aux Missions
-                  </h3>
-                  <p className="text-gray-700 text-lg mb-6">
-                    Inscrivez-vous en tant que <strong>Formateur</strong> pour postuler aux missions ou en tant qu'<strong>Entreprise</strong> pour publier vos besoins en formation.
-                  </p>
-                  <div className="flex gap-4">
-                    <button
-                      onClick={() => navigate('/register')}
-                      className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-lg hover:shadow-xl transition-all"
-                    >
-                      📝 S'inscrire maintenant
-                    </button>
-                    <button
-                      onClick={() => navigate('/login')}
-                      className="px-8 py-3 bg-white text-indigo-600 border-2 border-indigo-600 rounded-full font-semibold text-lg hover:bg-indigo-50 transition-all"
-                    >
-                      🔑 Se connecter
-                    </button>
-                  </div>
+          {/* Access Denied Banner for Guests and Students */}
+          {(isGuest || user?.role === 'student') && (
+            <div className="bg-gradient-to-r from-indigo-50 to-purple-50 border-2 border-indigo-200 rounded-2xl p-8 mb-6 text-center">
+              <div className="text-6xl mb-4">🔒</div>
+              <h3 className="text-3xl font-bold text-gray-900 mb-4">
+                Accès Réservé
+              </h3>
+              <p className="text-gray-700 text-xl mb-8 max-w-2xl mx-auto">
+                Cette section est réservée aux <strong>Formateurs</strong> et aux <strong>Entreprises</strong>.
+                {isGuest ? " Connectez-vous ou inscrivez-vous pour accéder au contenu." : " Votre compte étudiant ne permet pas d'accéder à cette section."}
+              </p>
+
+              {isGuest ? (
+                <div className="flex gap-4 justify-center">
+                  <button
+                    onClick={() => navigate('/register')}
+                    className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-lg hover:shadow-xl transition-all"
+                  >
+                    📝 S'inscrire
+                  </button>
+                  <button
+                    onClick={() => navigate('/login')}
+                    className="px-8 py-3 bg-white text-indigo-600 border-2 border-indigo-600 rounded-full font-semibold text-lg hover:bg-indigo-50 transition-all"
+                  >
+                    🔑 Se connecter
+                  </button>
                 </div>
-              </div>
+              ) : (
+                <div className="flex gap-4 justify-center">
+                  <p className="text-gray-600">Veuillez vous connecter avec un compte Formateur ou Entreprise.</p>
+                </div>
+              )}
             </div>
           )}
 
@@ -252,7 +256,7 @@ const Missions = () => {
                       {userPlan === 'free' ? 'Plan Gratuit' : 'Plan Premium'}
                     </h3>
                     <p className="text-gray-700 text-lg">
-                      {userPlan === 'free' 
+                      {userPlan === 'free'
                         ? `Vous pouvez publier 1 mission gratuite. Missions publiées: ${missionCount}/1`
                         : 'Vous pouvez publier des missions illimitées'}
                     </p>
@@ -271,7 +275,7 @@ const Missions = () => {
           )}
 
           {/* Plan Info Banner */}
-          {userPlan === 'free' && (
+          {userPlan === 'free' && !isGuest && user?.role !== 'student' && (
             <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-200 rounded-2xl p-6">
               <div className="flex items-start">
                 <div className="text-4xl mr-4">ℹ️</div>
@@ -280,8 +284,8 @@ const Missions = () => {
                     Plan Gratuit - Accès Limité
                   </h3>
                   <p className="text-gray-700 text-lg">
-                    Vous pouvez voir les détails complets des <strong>5 premières missions</strong>. 
-                    Les missions suivantes sont visibles mais floues. 
+                    Vous pouvez voir les détails complets des <strong>5 premières missions</strong>.
+                    Les missions suivantes sont visibles mais floues.
                     <span className="text-indigo-600 font-semibold"> Passez à Premium</span> pour voir toutes les missions sans limite.
                   </p>
                 </div>
@@ -290,129 +294,128 @@ const Missions = () => {
           )}
         </div>
 
-        {/* Missions Grid */}
-        {missions.length === 0 ? (
-          <div className="text-center py-20">
-            <div className="text-7xl mb-6">📋</div>
-            <h2 className="text-3xl font-bold text-gray-900 mb-4">
-              Aucune mission disponible
-            </h2>
-            <p className="text-xl text-gray-600">
-              Revenez plus tard pour découvrir de nouvelles opportunités
-            </p>
-          </div>
-        ) : (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {missions.map((mission, index) => {
-              const shouldBlur = isGuest || mission.isBlurred;
-              
-              return (
-                <div
-                  key={mission.id}
-                  onClick={() => !isGuest && handleMissionClick(mission)}
-                  className={`bg-white rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 ${!isGuest ? 'cursor-pointer' : ''} overflow-hidden ${
-                    shouldBlur ? 'relative' : ''
-                  }`}
-                >
-                  {/* Blur Overlay */}
-                  {shouldBlur && (
-                  <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex items-center justify-center">
-                    <div className="text-center p-8">
-                      <div className="text-6xl mb-4">🔒</div>
-                      <h3 className="text-2xl font-bold text-gray-900 mb-3">
-                        {isGuest ? 'Inscription Requise' : 'Premium Requis'}
+        {/* Missions Grid - Only show for authorized users */}
+        {!isGuest && user?.role !== 'student' && (
+          missions.length === 0 ? (
+            <div className="text-center py-20">
+              <div className="text-7xl mb-6">📋</div>
+              <h2 className="text-3xl font-bold text-gray-900 mb-4">
+                Aucune mission disponible
+              </h2>
+              <p className="text-xl text-gray-600">
+                Revenez plus tard pour découvrir de nouvelles opportunités
+              </p>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {missions.map((mission, index) => {
+                const shouldBlur = mission.isBlurred;
+
+                return (
+                  <div
+                    key={mission.id}
+                    onClick={() => handleMissionClick(mission)}
+                    className={`bg-white rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 cursor-pointer overflow-hidden ${shouldBlur ? 'relative' : ''
+                      }`}
+                  >
+                    {/* Blur Overlay */}
+                    {shouldBlur && (
+                      <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex items-center justify-center">
+                        <div className="text-center p-8">
+                          <div className="text-6xl mb-4">🔒</div>
+                          <h3 className="text-2xl font-bold text-gray-900 mb-3">
+                            Premium Requis
+                          </h3>
+                          <p className="text-gray-600 text-lg mb-6">
+                            Passez à Premium pour voir cette mission
+                          </p>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate('/abonnement');
+                            }}
+                            className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold hover:shadow-xl transition-all"
+                          >
+                            Débloquer
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Card Content */}
+                    <div className={`p-8 ${shouldBlur ? 'filter blur-sm' : ''}`}>
+                      {/* Company Logo/Icon */}
+                      <div className="flex items-start justify-between mb-6">
+                        {mission.logo_url ? (
+                          <img
+                            src={mission.logo_url}
+                            alt={mission.company_name}
+                            className="w-16 h-16 rounded-xl object-cover"
+                          />
+                        ) : (
+                          <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-xl flex items-center justify-center text-white text-2xl">
+                            🏢
+                          </div>
+                        )}
+                        {mission.is_remote && (
+                          <span className="px-4 py-2 bg-green-100 text-green-700 rounded-full text-sm font-semibold">
+                            🌍 Remote
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Mission Title */}
+                      <h3 className="text-2xl font-bold text-gray-900 mb-3 line-clamp-2">
+                        {mission.title}
                       </h3>
-                      <p className="text-gray-600 text-lg mb-6">
-                        {isGuest 
-                          ? 'Inscrivez-vous pour accéder aux missions'
-                          : 'Passez à Premium pour voir cette mission'}
+
+                      {/* Company Name */}
+                      <p className="text-lg text-indigo-600 font-semibold mb-4">
+                        {mission.company_name}
                       </p>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(isGuest ? '/register' : '/abonnement');
-                        }}
-                        className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold hover:shadow-xl transition-all"
-                      >
-                        {isGuest ? "S'inscrire" : 'Débloquer'}
+
+                      {/* Description */}
+                      <p className="text-gray-600 text-base mb-6 line-clamp-3">
+                        {mission.description}
+                      </p>
+
+                      {/* Location */}
+                      {mission.location && (
+                        <div className="flex items-center text-gray-500 mb-4">
+                          <span className="text-xl mr-2">📍</span>
+                          <span className="text-base">{mission.location}</span>
+                        </div>
+                      )}
+
+                      {/* Tags */}
+                      {mission.tags && mission.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-2 mb-4">
+                          {mission.tags.slice(0, 3).map((tag, idx) => (
+                            <span
+                              key={idx}
+                              className="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-full text-sm font-medium"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                          {mission.tags.length > 3 && (
+                            <span className="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-sm font-medium">
+                              +{mission.tags.length - 3}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* View Details Button */}
+                      <button className="w-full px-6 py-3 bg-indigo-600 text-white rounded-full font-semibold hover:bg-indigo-700 transition-colors text-lg">
+                        Voir les détails
                       </button>
                     </div>
                   </div>
-                )}
-
-                {/* Card Content */}
-                <div className={`p-8 ${shouldBlur ? 'filter blur-sm' : ''}`}>
-                  {/* Company Logo/Icon */}
-                  <div className="flex items-start justify-between mb-6">
-                    {mission.logo_url ? (
-                      <img
-                        src={mission.logo_url}
-                        alt={mission.company_name}
-                        className="w-16 h-16 rounded-xl object-cover"
-                      />
-                    ) : (
-                      <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-xl flex items-center justify-center text-white text-2xl">
-                        🏢
-                      </div>
-                    )}
-                    {mission.is_remote && (
-                      <span className="px-4 py-2 bg-green-100 text-green-700 rounded-full text-sm font-semibold">
-                        🌍 Remote
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Mission Title */}
-                  <h3 className="text-2xl font-bold text-gray-900 mb-3 line-clamp-2">
-                    {mission.title}
-                  </h3>
-
-                  {/* Company Name */}
-                  <p className="text-lg text-indigo-600 font-semibold mb-4">
-                    {mission.company_name}
-                  </p>
-
-                  {/* Description */}
-                  <p className="text-gray-600 text-base mb-6 line-clamp-3">
-                    {mission.description}
-                  </p>
-
-                  {/* Location */}
-                  {mission.location && (
-                    <div className="flex items-center text-gray-500 mb-4">
-                      <span className="text-xl mr-2">📍</span>
-                      <span className="text-base">{mission.location}</span>
-                    </div>
-                  )}
-
-                  {/* Tags */}
-                  {mission.tags && mission.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mb-4">
-                      {mission.tags.slice(0, 3).map((tag, idx) => (
-                        <span
-                          key={idx}
-                          className="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-full text-sm font-medium"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                      {mission.tags.length > 3 && (
-                        <span className="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-sm font-medium">
-                          +{mission.tags.length - 3}
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  {/* View Details Button */}
-                  <button className="w-full px-6 py-3 bg-indigo-600 text-white rounded-full font-semibold hover:bg-indigo-700 transition-colors text-lg">
-                    Voir les détails
-                  </button>
-                </div>
-              </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )
         )}
       </div>
 
@@ -449,7 +452,7 @@ const Missions = () => {
                     type="text"
                     required
                     value={formData.title}
-                    onChange={(e) => setFormData({...formData, title: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-lg"
                     placeholder="Ex: Formateur en développement web"
                   />
@@ -462,7 +465,7 @@ const Missions = () => {
                   <textarea
                     required
                     value={formData.description}
-                    onChange={(e) => setFormData({...formData, description: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     rows="6"
                     className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-lg"
                     placeholder="Décrivez la mission en détail..."
@@ -475,7 +478,7 @@ const Missions = () => {
                   </label>
                   <textarea
                     value={formData.requirements}
-                    onChange={(e) => setFormData({...formData, requirements: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, requirements: e.target.value })}
                     rows="4"
                     className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-lg"
                     placeholder="Listez les compétences nécessaires..."
@@ -490,7 +493,7 @@ const Missions = () => {
                     <input
                       type="text"
                       value={formData.location}
-                      onChange={(e) => setFormData({...formData, location: e.target.value})}
+                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                       className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-lg"
                       placeholder="Ex: Tunis, Tunisie"
                     />
@@ -503,7 +506,7 @@ const Missions = () => {
                     <input
                       type="text"
                       value={formData.compensation}
-                      onChange={(e) => setFormData({...formData, compensation: e.target.value})}
+                      onChange={(e) => setFormData({ ...formData, compensation: e.target.value })}
                       className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-lg"
                       placeholder="Ex: 500 DT/jour"
                     />
@@ -515,7 +518,7 @@ const Missions = () => {
                     <input
                       type="checkbox"
                       checked={formData.is_remote}
-                      onChange={(e) => setFormData({...formData, is_remote: e.target.checked})}
+                      onChange={(e) => setFormData({ ...formData, is_remote: e.target.checked })}
                       className="w-6 h-6 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
                     />
                     <span className="text-lg font-semibold text-gray-700">
@@ -531,7 +534,7 @@ const Missions = () => {
                   <input
                     type="text"
                     value={formData.tags}
-                    onChange={(e) => setFormData({...formData, tags: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
                     className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-lg"
                     placeholder="Ex: JavaScript, React, Formation"
                   />
