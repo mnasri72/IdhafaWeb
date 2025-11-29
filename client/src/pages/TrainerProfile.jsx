@@ -4,7 +4,8 @@ import { useToast } from '../components/ToastContext';
 import api from '../services/api';
 import TrainingModal from '../components/TrainingModal';
 import TrainerProfileModal from '../components/TrainerProfileModal';
-import TrainerProfileInfo from '../components/TrainerProfileInfo';
+import TrainerTrainings from '../components/TrainerTrainings';
+import TrainerProfileInfoComp from '../components/TrainerProfileInfo';
 import ProfilePrivacySettings from '../components/ProfilePrivacySettings';
 import Portfolio from '../components/Portfolio';
 import ReviewsCard from '../components/ReviewsCard';
@@ -377,6 +378,7 @@ const TrainerProfile = () => {
                 { id: 'dashboard', label: 'Tableau de Bord', icon: '📄' },
                 { id: 'personal', label: 'Informations', icon: '👤' },
                 { id: 'interactions', label: 'Invitations & Interactions', icon: '✉️' },
+                { id: 'formations', label: 'Mes Formations', icon: '📚' },
                 { id: 'reviews', label: 'Avis & Notes', icon: '⭐' },
                 { id: 'specialties', label: 'Spécialités', icon: '⭐' },
                 { id: 'portfolio', label: 'Portfolio', icon: '🎯' },
@@ -411,7 +413,7 @@ const TrainerProfile = () => {
 
             {/* Personal Info Tab */}
             {activeTab === 'personal' && (
-              <TrainerProfileInfo
+              <TrainerProfileInfoComp
                 user={user}
                 trainerData={trainerData}
                 editMode={editMode}
@@ -426,6 +428,11 @@ const TrainerProfile = () => {
             {/* Invitations & Interactions Tab */}
             {activeTab === 'interactions' && (
               <Interactions />
+            )}
+
+            {/* Formations Tab */}
+            {activeTab === 'formations' && (
+              <TrainerTrainings />
             )}
 
             {/* Avis & Notes Tab */}
