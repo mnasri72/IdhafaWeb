@@ -5,20 +5,20 @@ import { authenticate, authorize } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Get all missions (with access control for trainers)
-router.get('/', authenticate, authorize('trainer'), async (req, res) => {
+// Get all missions (with access control for trainers and companies)
+router.get('/', authenticate, authorize('trainer', 'company'), async (req, res) => {
   try {
     const { page = 1, limit = 20 } = req.query;
     const offset = (page - 1) * limit;
 
-    // Get trainer's subscription status
-    const trainerResult = await pool.query(
+    // Get user's subscription status
+    const userResult = await pool.query(
       'SELECT subscription_status FROM users WHERE id = $1',
       [req.user.id]
     );
 
-    const isPremium = trainerResult.rows[0]?.subscription_status === 'premium' || 
-                      trainerResult.rows[0]?.subscription_status === 'active';
+    const isPremium = userResult.rows[0]?.subscription_status === 'premium' ||
+      userResult.rows[0]?.subscription_status === 'active';
 
     // Get all missions with company info
     const missionsQuery = `
@@ -54,9 +54,10 @@ router.get('/', authenticate, authorize('trainer'), async (req, res) => {
 
     const totalMissions = parseInt(countResult.rows[0].count);
 
-    // Apply blur logic for free trainers
+    // Apply blur logic for free users (trainers and companies)
     const missions = missionsResult.rows.map((mission, index) => {
-      if (!isPremium && index >= 5) {
+      const globalIndex = offset + index;
+      if (!isPremium && globalIndex >= 5) {
         return {
           ...mission,
           isBlurred: true,
@@ -88,18 +89,18 @@ router.get('/', authenticate, authorize('trainer'), async (req, res) => {
 });
 
 // Get single mission details
-router.get('/:id', authenticate, authorize('trainer'), async (req, res) => {
+router.get('/:id', authenticate, authorize('trainer', 'company'), async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Get trainer's subscription status
-    const trainerResult = await pool.query(
+    // Get user's subscription status
+    const userResult = await pool.query(
       'SELECT subscription_status FROM users WHERE id = $1',
       [req.user.id]
     );
 
-    const isPremium = trainerResult.rows[0]?.subscription_status === 'premium' || 
-                      trainerResult.rows[0]?.subscription_status === 'active';
+    const isPremium = userResult.rows[0]?.subscription_status === 'premium' ||
+      userResult.rows[0]?.subscription_status === 'active';
 
     // Get mission details
     const missionQuery = `
@@ -188,11 +189,12 @@ router.post('/',
         [req.user.id]
       );
 
-      const isPremium = userResult.rows[0]?.subscription_status === 'premium' || 
-                        userResult.rows[0]?.subscription_status === 'active';
+      const isPremium = userResult.rows[0]?.subscription_status === 'premium' ||
+        userResult.rows[0]?.subscription_status === 'active';
 
-      // Check existing missions count for free users
+      // Check limits based on plan
       if (!isPremium) {
+        // Free plan: Max 1 active mission total
         const countResult = await pool.query(
           'SELECT COUNT(*) FROM missions WHERE company_id = $1 AND status = $2',
           [companyId, 'active']
@@ -205,6 +207,24 @@ router.post('/',
             error: 'Mission limit reached',
             message: 'Free plan allows only 1 active mission. Upgrade to Premium for unlimited missions.',
             requiresUpgrade: true
+          });
+        }
+      } else {
+        // Premium plan: Max 5 missions per day
+        const todayStart = new Date();
+        todayStart.setHours(0, 0, 0, 0);
+
+        const countResult = await pool.query(
+          'SELECT COUNT(*) FROM missions WHERE company_id = $1 AND created_at >= $2',
+          [companyId, todayStart]
+        );
+
+        const missionsToday = parseInt(countResult.rows[0].count);
+
+        if (missionsToday >= 5) {
+          return res.status(403).json({
+            error: 'Daily limit reached',
+            message: 'Premium plan allows 5 missions per day. Please try again tomorrow.'
           });
         }
       }
@@ -293,7 +313,7 @@ router.put('/:id',
       `;
 
       const result = await pool.query(updateQuery, [
-        title, description, location, tags, requirements, 
+        title, description, location, tags, requirements,
         compensation, is_remote, status, id
       ]);
 
@@ -363,8 +383,8 @@ router.get('/company/my-missions', authenticate, authorize('company'), async (re
       [req.user.id]
     );
 
-    const isPremium = userResult.rows[0]?.subscription_status === 'premium' || 
-                      userResult.rows[0]?.subscription_status === 'active';
+    const isPremium = userResult.rows[0]?.subscription_status === 'premium' ||
+      userResult.rows[0]?.subscription_status === 'active';
 
     // Get missions
     const missionsResult = await pool.query(
