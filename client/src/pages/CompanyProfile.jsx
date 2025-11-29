@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react';
 import StatutAbonnementCard from '../components/StatutAbonnementCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
-import api from '../services/api';
+import api, { trainersAPI } from '../services/api';
 import TrainingModal from '../components/TrainingModal';
+import TrainerProfileModal from '../components/TrainerProfileModal';
 
 const CompanyProfile = () => {
   const { user } = useAuth();
@@ -57,8 +58,12 @@ const CompanyProfile = () => {
     preferredDate: ''
   });
   const [submittedRequests, setSubmittedRequests] = useState([]);
+
+  // Modals state
   const [selectedTraining, setSelectedTraining] = useState(null);
   const [showTrainingModal, setShowTrainingModal] = useState(false);
+  const [showTrainerModal, setShowTrainerModal] = useState(false);
+  const [selectedTrainer, setSelectedTrainer] = useState(null);
 
   const domainOptions = [
     'IT / Informatique',
@@ -89,10 +94,10 @@ const CompanyProfile = () => {
     try {
       const trainersResponse = await api.get('/favorites/trainers');
       setFavoriteTrainers(trainersResponse.data.trainers || []);
-      
+
       const trainingsResponse = await api.get('/favorites/trainings');
       setFavoriteTrainingsRequests(trainingsResponse.data.trainings || []);
-      
+
       const consultationResponse = await api.get('/companies/consultation-requests');
       setSubmittedRequests(consultationResponse.data.requests || []);
     } catch (error) {
@@ -106,39 +111,42 @@ const CompanyProfile = () => {
       const c = res.data.company || res.data;
       if (c) {
         // Convert relative logo URLs to absolute URLs
-        let logoUrl = c.logo_url || prev.logoUrl;
-        if (logoUrl && !logoUrl.startsWith('http')) {
-          logoUrl = `http://localhost:5000${logoUrl}`;
-        }
-        
-        setCompanyInfo(prev => ({
-          ...prev,
-          companyName: c.company_name || c.companyName || prev.companyName,
-          fiscalId: c.fiscal_id || prev.fiscalId,
-          email: c.email || prev.email,
-          phone1: c.phone_1 || c.phone || prev.phone1,
-          phone2: c.phone_2 || prev.phone2,
-          email1: c.email_1 || prev.email1,
-          email2: c.email_2 || prev.email2,
-          logoUrl: logoUrl,
-          nomUtilisateur: c.nom_utilisateur || prev.nomUtilisateur,
-          domain: c.domain || prev.domain,
-          domaineActivites: c.domaine_activites || prev.domaineActivites,
-          address: c.address_1 || prev.address,
-          address2: c.address_2 || prev.address2,
-          city: c.city || prev.city,
-          companyType: c.company_type || prev.companyType,
-          statutAbonnement: c.statut_abonnement || prev.statutAbonnement,
-          consultationsRestantesFormateurDetail: c.consultations_restantes_formateur_detail ?? prev.consultationsRestantesFormateurDetail,
-          communicationsRestantesFormateur: c.communications_restantes_formateur ?? prev.communicationsRestantesFormateur,
-          consultationsRestantesAppelsOffres: c.consultations_restantes_appels_offres ?? prev.consultationsRestantesAppelsOffres,
-          awaitingActivation: c.awaiting_activation || false,
-          dateFinAbonnementGratuit: c.date_fin_abonnement_gratuit || prev.dateFinAbonnementGratuit,
-          responsiblePerson: c.responsible_name || prev.responsiblePerson,
-          responsibleTitle: c.responsible_title || prev.responsibleTitle,
-          responsibleEmail: c.responsible_email || prev.responsibleEmail,
-          responsiblePhone: c.responsible_phone || prev.responsiblePhone
-        }));
+        setCompanyInfo(prev => {
+          // Convert relative logo URLs to absolute URLs
+          let logoUrl = c.logo_url || prev.logoUrl;
+          if (logoUrl && !logoUrl.startsWith('http')) {
+            logoUrl = `http://localhost:5000${logoUrl}`;
+          }
+
+          return {
+            ...prev,
+            companyName: c.company_name || c.companyName || prev.companyName,
+            fiscalId: c.fiscal_id || prev.fiscalId,
+            email: c.email || prev.email,
+            phone1: c.phone_1 || c.phone || prev.phone1,
+            phone2: c.phone_2 || prev.phone2,
+            email1: c.email_1 || prev.email1,
+            email2: c.email_2 || prev.email2,
+            logoUrl: logoUrl,
+            nomUtilisateur: c.nom_utilisateur || prev.nomUtilisateur,
+            domain: c.domain || prev.domain,
+            domaineActivites: c.domaine_activites || prev.domaineActivites,
+            address: c.address_1 || prev.address,
+            address2: c.address_2 || prev.address2,
+            city: c.city || prev.city,
+            companyType: c.company_type || prev.companyType,
+            statutAbonnement: c.statut_abonnement || prev.statutAbonnement,
+            consultationsRestantesFormateurDetail: c.consultations_restantes_formateur_detail ?? prev.consultationsRestantesFormateurDetail,
+            communicationsRestantesFormateur: c.communications_restantes_formateur ?? prev.communicationsRestantesFormateur,
+            consultationsRestantesAppelsOffres: c.consultations_restantes_appels_offres ?? prev.consultationsRestantesAppelsOffres,
+            awaitingActivation: c.awaiting_activation || false,
+            dateFinAbonnementGratuit: c.date_fin_abonnement_gratuit || prev.dateFinAbonnementGratuit,
+            responsiblePerson: c.responsible_name || prev.responsiblePerson,
+            responsibleTitle: c.responsible_title || prev.responsibleTitle,
+            responsibleEmail: c.responsible_email || prev.responsibleEmail,
+            responsiblePhone: c.responsible_phone || prev.responsiblePhone
+          };
+        });
       }
     } catch (error) {
       console.error('Failed to load company profile:', error);
@@ -217,6 +225,25 @@ const CompanyProfile = () => {
       toast.show('Erreur lors de l\'envoi', 'error');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openTrainerProfile = async (trainerId) => {
+    try {
+      // Load trainer data
+      const response = await trainersAPI.getById(trainerId);
+
+      // Merge trainer data with reviews for the modal
+      const trainerData = {
+        ...response.data.trainer,
+        reviews: response.data.reviews || []
+      };
+
+      setSelectedTrainer(trainerData);
+      setShowTrainerModal(true);
+    } catch (error) {
+      console.error('Failed to fetch trainer profile:', error);
+      toast.show('Erreur lors du chargement du profil', 'error');
     }
   };
 
@@ -318,11 +345,10 @@ const CompanyProfile = () => {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-6 py-3 font-medium transition-all rounded-t-lg ${
-                  activeTab === tab.id
-                    ? 'text-indigo-600 border-b-2 border-indigo-600 bg-white'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
+                className={`px-6 py-3 font-medium transition-all rounded-t-lg ${activeTab === tab.id
+                  ? 'text-indigo-600 border-b-2 border-indigo-600 bg-white'
+                  : 'text-gray-600 hover:text-gray-900'
+                  }`}
               >
                 <span className="mr-2">{tab.icon}</span>{tab.label}
               </button>
@@ -343,10 +369,10 @@ const CompanyProfile = () => {
                     {editMode ? 'Annuler' : '✏️ Modifier'}
                   </button>
                 </div>
-                  {/* Carte Statut et Abonnement - Section Informations (en bas) */}
-                  <div className="mt-8">
-                    <StatutAbonnementCard placement="informations" />
-                  </div>
+                {/* Carte Statut et Abonnement - Section Informations (en bas) */}
+                <div className="mt-8">
+                  <StatutAbonnementCard placement="informations" />
+                </div>
 
                 {editMode ? (
                   <form onSubmit={(e) => { e.preventDefault(); handleSaveCompanyInfo(); }} className="space-y-8">
@@ -481,11 +507,11 @@ const CompanyProfile = () => {
                       <div className="mt-6">
                         <h3 className="font-semibold mb-4">Types d'entreprise</h3>
                         <div className="flex gap-4 flex-wrap">
-                          {[{k:'a',label:'Cherche formateurs'},{k:'b',label:'Cherche formations'},{k:'c',label:'Publie annonces / Appels d\'offres'},{k:'d',label:"Consulte/Télécharge Appels d'offres"}].map(t => (
+                          {[{ k: 'a', label: 'Cherche formateurs' }, { k: 'b', label: 'Cherche formations' }, { k: 'c', label: 'Publie annonces / Appels d\'offres' }, { k: 'd', label: "Consulte/Télécharge Appels d'offres" }].map(t => (
                             <label key={t.k} className="inline-flex items-center gap-2">
-                              <input type="checkbox" checked={companyInfo.companyType?.includes(t.k)} onChange={(e)=>{
+                              <input type="checkbox" checked={companyInfo.companyType?.includes(t.k)} onChange={(e) => {
                                 const cur = companyInfo.companyType || [];
-                                const next = e.target.checked ? [...cur, t.k] : cur.filter(x=>x!==t.k);
+                                const next = e.target.checked ? [...cur, t.k] : cur.filter(x => x !== t.k);
                                 handleCompanyInfoChange('companyType', next);
                               }} />
                               <span className="text-sm">{t.label}</span>
@@ -571,8 +597,10 @@ const CompanyProfile = () => {
                       <div key={trainer.id} className="border rounded-lg p-4">
                         <div className="flex justify-between items-start mb-3">
                           <div>
-                            <h3 className="font-semibold">{trainer.firstName} {trainer.lastName}</h3>
-                            <p className="text-sm text-gray-600">{trainer.specialties?.join(', ')}</p>
+                            <h3 className="font-semibold">{trainer.first_name} {trainer.last_name}</h3>
+                            <p className="text-sm text-gray-600">
+                              {(trainer.competencies || trainer.specialties || []).join(', ')}
+                            </p>
                           </div>
                           <button
                             onClick={() => handleRemoveFavoriteTrainer(trainer.id)}
@@ -581,10 +609,16 @@ const CompanyProfile = () => {
                             ✕
                           </button>
                         </div>
-                        <div className="flex items-center justify-between text-sm">
+                        <div className="flex items-center justify-between text-sm mb-3">
                           <span className="text-yellow-500">{'⭐'.repeat(Math.round(trainer.rating || 0))}</span>
-                          <span className="text-gray-600">{trainer.hourlyRate} DT/h</span>
+                          <span className="text-gray-600">{trainer.hourly_rate || '—'} DT/h</span>
                         </div>
+                        <button
+                          onClick={() => openTrainerProfile(trainer.id)}
+                          className="w-full bg-indigo-50 text-indigo-600 py-2 rounded-lg text-sm font-medium hover:bg-indigo-100 transition-colors"
+                        >
+                          Voir le profil
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -609,7 +643,7 @@ const CompanyProfile = () => {
                       <div key={training.id} className="border rounded-lg p-4">
                         <div className="flex justify-between items-start mb-2">
                           <div>
-                            <h3 
+                            <h3
                               onClick={() => {
                                 setSelectedTraining(training);
                                 setShowTrainingModal(true);
@@ -700,14 +734,13 @@ const CompanyProfile = () => {
                               <p className="font-medium">{request.subject}</p>
                               <p className="text-sm text-gray-600 mt-1">{request.message}</p>
                             </div>
-                            <span className={`px-3 py-1 rounded text-xs font-medium whitespace-nowrap ml-4 ${
-                              request.status === 'resolved' ? 'bg-green-100 text-green-800' :
+                            <span className={`px-3 py-1 rounded text-xs font-medium whitespace-nowrap ml-4 ${request.status === 'resolved' ? 'bg-green-100 text-green-800' :
                               request.status === 'in-progress' ? 'bg-blue-100 text-blue-800' :
-                              'bg-yellow-100 text-yellow-800'
-                            }`}>
+                                'bg-yellow-100 text-yellow-800'
+                              }`}>
                               {request.status === 'pending' ? '⏳ En attente' :
-                               request.status === 'in-progress' ? '🔄 En cours' :
-                               '✅ Résolue'}
+                                request.status === 'in-progress' ? '🔄 En cours' :
+                                  '✅ Résolue'}
                             </span>
                           </div>
                           <p className="text-xs text-gray-500">
@@ -746,7 +779,7 @@ const CompanyProfile = () => {
                         <div className="font-semibold mb-1 text-center">Consultations Formateur</div>
                         <div className="text-xl font-bold mb-1 text-center">{companyInfo.consultationsRestantesFormateurDetail} restants</div>
                         <div className="w-full h-2 bg-indigo-100 rounded-full mb-2">
-                          <div className="h-2 bg-indigo-500 rounded-full transition-all" style={{ width: `${(companyInfo.consultationsRestantesFormateurDetail/10)*100}%` }}></div>
+                          <div className="h-2 bg-indigo-500 rounded-full transition-all" style={{ width: `${(companyInfo.consultationsRestantesFormateurDetail / 10) * 100}%` }}></div>
                         </div>
                       </div>
                       {/* Communications */}
@@ -755,7 +788,7 @@ const CompanyProfile = () => {
                         <div className="font-semibold mb-1 text-center">Communications Formateur</div>
                         <div className="text-xl font-bold mb-1 text-center">{companyInfo.communicationsRestantesFormateur} restants</div>
                         <div className="w-full h-2 bg-indigo-100 rounded-full mb-2">
-                          <div className="h-2 bg-indigo-500 rounded-full transition-all" style={{ width: `${(companyInfo.communicationsRestantesFormateur/10)*100}%` }}></div>
+                          <div className="h-2 bg-indigo-500 rounded-full transition-all" style={{ width: `${(companyInfo.communicationsRestantesFormateur / 10) * 100}%` }}></div>
                         </div>
                       </div>
                       {/* Appels d'Offres */}
@@ -764,7 +797,7 @@ const CompanyProfile = () => {
                         <div className="font-semibold mb-1 text-center">Consultations Appels d'Offres</div>
                         <div className="text-xl font-bold mb-1 text-center">{companyInfo.consultationsRestantesAppelsOffres} restants</div>
                         <div className="w-full h-2 bg-indigo-100 rounded-full mb-2">
-                          <div className="h-2 bg-indigo-500 rounded-full transition-all" style={{ width: `${(companyInfo.consultationsRestantesAppelsOffres/10)*100}%` }}></div>
+                          <div className="h-2 bg-indigo-500 rounded-full transition-all" style={{ width: `${(companyInfo.consultationsRestantesAppelsOffres / 10) * 100}%` }}></div>
                         </div>
                       </div>
                     </div>
@@ -798,272 +831,59 @@ const CompanyProfile = () => {
                 <div>
                   <h2 className="text-2xl font-bold mb-2 text-gray-900">Historique et Activité</h2>
                   <button onClick={loadCompanyHistory} className="text-indigo-500 font-semibold hover:underline float-right">Actualiser</button>
-                  {(!companyHistory || Object.keys(companyHistory).length === 0) ? (
-                    <div className="space-y-6">
-                      {/* Demo Formateurs */}
-                      <div className="bg-white shadow-xl rounded-2xl p-6 border-l-8 border-indigo-500">
-                        <h3 className="text-xl font-bold mb-4 flex items-center gap-2 text-indigo-700">🧑‍🏫 Historique des Formateurs</h3>
-                        <div className="mb-4">
-                          <div className="font-semibold mb-2">Formateurs consultés</div>
-                          <ul className="divide-y divide-gray-100">
-                            <li className="py-2 flex items-center gap-3">
-                              <span className="text-indigo-500 text-xl">👤</span>
-                              <span className="font-medium">Jean Dupont</span>
-                              <span className="text-xs text-gray-500 ml-auto">23/11/2025 10:15</span>
-                            </li>
-                            <li className="py-2 flex items-center gap-3">
-                              <span className="text-indigo-500 text-xl">👤</span>
-                              <span className="font-medium">Sonia Ben Ali</span>
-                              <span className="text-xs text-gray-500 ml-auto">22/11/2025 14:30</span>
-                            </li>
-                          </ul>
-                        </div>
-                        <div>
-                          <div className="font-semibold mb-2">Invitations envoyées</div>
-                          <table className="w-full text-sm">
-                            <thead>
-                              <tr className="bg-indigo-50">
-                                <th className="py-2 px-2 text-left">Formateur</th>
-                                <th className="py-2 px-2 text-left">Date</th>
-                                <th className="py-2 px-2 text-left">Statut</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              <tr className="border-b">
-                                <td className="py-2 px-2">Jean Dupont</td>
-                                <td className="py-2 px-2">21/11/2025 09:00</td>
-                                <td className="py-2 px-2"><span className="px-3 py-1 rounded-full text-xs font-bold bg-green-200 text-green-800">accepted</span></td>
-                              </tr>
-                              <tr className="border-b">
-                                <td className="py-2 px-2">Sonia Ben Ali</td>
-                                <td className="py-2 px-2">20/11/2025 16:45</td>
-                                <td className="py-2 px-2"><span className="px-3 py-1 rounded-full text-xs font-bold bg-yellow-200 text-yellow-800">pending</span></td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-
-                      {/* Demo Appels d'Offres */}
-                      <div className="bg-white shadow-xl rounded-2xl p-6 border-l-8 border-indigo-500">
-                        <div className="flex justify-between items-center mb-4">
-                          <h3 className="text-xl font-bold flex items-center gap-2 text-indigo-700">📢 Gestion des Appels d'Offres</h3>
-                          <a href="/deposer-appel-offre" className="bg-indigo-600 text-white px-4 py-2 rounded-full text-sm font-semibold shadow hover:bg-indigo-700 transition">Déposer un nouvel Appel d'Offre</a>
-                        </div>
-                        <div className="mb-4">
-                          <div className="font-semibold mb-2">Appels d'offres consultés</div>
-                          <ul className="divide-y divide-gray-100">
-                            <li className="py-2 flex items-center gap-3">
-                              <span className="text-indigo-500 text-xl">📄</span>
-                              <span className="font-medium">AO Développement Web</span>
-                              <span className="text-xs text-gray-500 ml-auto">22/11/2025 11:00</span>
-                            </li>
-                          </ul>
-                        </div>
-                        <div>
-                          <div className="font-semibold mb-2">Appels d'offres publiés</div>
-                          <table className="w-full text-sm">
-                            <thead>
-                              <tr className="bg-indigo-50">
-                                <th className="py-2 px-2 text-left">Titre</th>
-                                <th className="py-2 px-2 text-left">Date</th>
-                                <th className="py-2 px-2 text-left">Statut</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              <tr className="border-b">
-                                <td className="py-2 px-2">AO Développement Web</td>
-                                <td className="py-2 px-2">21/11/2025</td>
-                                <td className="py-2 px-2"><span className="px-3 py-1 rounded-full text-xs font-bold bg-green-200 text-green-800">active</span></td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-
-                      {/* Demo Activité du Profil et Formations */}
-                      <div className="bg-white shadow-xl rounded-2xl p-6 border-l-8 border-indigo-500">
-                        <h3 className="text-xl font-bold mb-4 flex items-center gap-2 text-indigo-700">📈 Activité du Profil et Formations</h3>
-                        <div className="mb-4">
-                          <div className="font-semibold mb-2">Vues du profil</div>
-                          <ul className="divide-y divide-gray-100">
-                            <li className="py-2 flex items-center gap-3">
-                              <span className="text-indigo-500 text-xl">👁️</span>
-                              <span className="font-medium">Jean Dupont</span>
-                              <span className="text-xs text-gray-500 ml-auto">23/11/2025 10:15</span>
-                            </li>
-                          </ul>
-                        </div>
-                        <div>
-                          <div className="font-semibold mb-2">Formations consultées</div>
-                          <ul className="divide-y divide-gray-100">
-                            <li className="py-2 flex items-center gap-3">
-                              <span className="text-indigo-500 text-xl">📚</span>
-                              <span className="font-medium">Formation React Avancé</span>
-                              <span className="text-xs text-gray-500 ml-auto">22/11/2025 14:00</span>
-                            </li>
-                          </ul>
-                        </div>
-                      </div>
+                  {companyHistory ? (
+                    <div className="bg-white rounded-lg shadow overflow-hidden clear-both">
+                      <table className="min-w-full divide-y divide-gray-200">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Détails</th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-gray-200">
+                          {companyHistory.map((item, index) => (
+                            <tr key={index}>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                {new Date(item.date).toLocaleDateString()}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                {item.action}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                {item.details}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   ) : (
-                    <div className="space-y-6">
-                      {/* Carte Formateurs */}
-                      <div className="bg-white shadow-xl rounded-2xl p-6 border-l-8 border-indigo-500">
-                        <h3 className="text-xl font-bold mb-4 flex items-center gap-2 text-indigo-700">🧑‍🏫 Historique des Formateurs</h3>
-                        <div className="mb-4">
-                          <div className="font-semibold mb-2">Formateurs consultés</div>
-                          {companyHistory?.trainersConsulted?.length === 0 || !companyHistory?.trainersConsulted ? (
-                            <div className="text-gray-400">Aucun formateur consulté récemment.</div>
-                          ) : (
-                            <ul className="divide-y divide-gray-100">
-                              {(companyHistory.trainersConsulted || []).map(t => (
-                                <li key={t.id} className="py-2 flex items-center gap-3">
-                                  <span className="text-indigo-500 text-xl">👤</span>
-                                  <span className="font-medium">{t.first_name} {t.last_name}</span>
-                                  <span className="text-xs text-gray-500 ml-auto">{new Date(t.viewed_at).toLocaleString('fr-FR')}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                        <div>
-                          <div className="font-semibold mb-2">Invitations envoyées</div>
-                          {(companyHistory?.invitationsSent?.length === 0 || !companyHistory?.invitationsSent) ? (
-                            <div className="text-gray-400">Aucune invitation envoyée.</div>
-                          ) : (
-                            <table className="w-full text-sm">
-                              <thead>
-                                <tr className="bg-indigo-50">
-                                  <th className="py-2 px-2 text-left">Formateur</th>
-                                  <th className="py-2 px-2 text-left">Date</th>
-                                  <th className="py-2 px-2 text-left">Statut</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {(companyHistory.invitationsSent || []).map(i => (
-                                  <tr key={i.id} className="border-b">
-                                    <td className="py-2 px-2">{i.first_name} {i.last_name}</td>
-                                    <td className="py-2 px-2">{new Date(i.created_at).toLocaleString('fr-FR')}</td>
-                                    <td className="py-2 px-2">
-                                      <span className={`px-3 py-1 rounded-full text-xs font-bold ${i.status==='pending'?'bg-yellow-200 text-yellow-800': i.status==='accepted'?'bg-green-200 text-green-800':'bg-gray-200 text-gray-800'}`}>{i.status}</span>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Carte Appels d'Offres */}
-                      <div className="bg-white shadow-xl rounded-2xl p-6 border-l-8 border-indigo-500">
-                        <div className="flex justify-between items-center mb-4">
-                          <h3 className="text-xl font-bold flex items-center gap-2 text-indigo-700">📢 Gestion des Appels d'Offres</h3>
-                          <a href="/deposer-appel-offre" className="bg-indigo-600 text-white px-4 py-2 rounded-full text-sm font-semibold shadow hover:bg-indigo-700 transition">Déposer un nouvel Appel d'Offre</a>
-                        </div>
-                        <div className="mb-4">
-                          <div className="font-semibold mb-2">Appels d'offres consultés</div>
-                          {(companyHistory?.tendersConsulted?.length === 0 || !companyHistory?.tendersConsulted) ? (
-                            <div className="text-gray-400">Aucun appel d'offres consulté.</div>
-                          ) : (
-                            <ul className="divide-y divide-gray-100">
-                              {(companyHistory.tendersConsulted || []).map(a => (
-                                <li key={a.id} className="py-2 flex items-center gap-3">
-                                  <span className="text-indigo-500 text-xl">📄</span>
-                                  <span className="font-medium">{a.title}</span>
-                                  <span className="text-xs text-gray-500 ml-auto">{new Date(a.viewed_at).toLocaleString('fr-FR')}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                        <div>
-                          <div className="font-semibold mb-2">Appels d'offres publiés</div>
-                          {(companyHistory?.tenders?.length === 0 || !companyHistory?.tenders) ? (
-                            <div className="text-gray-400">Aucun appel d'offres publié.</div>
-                          ) : (
-                            <table className="w-full text-sm">
-                              <thead>
-                                <tr className="bg-indigo-50">
-                                  <th className="py-2 px-2 text-left">Titre</th>
-                                  <th className="py-2 px-2 text-left">Date</th>
-                                  <th className="py-2 px-2 text-left">Statut</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {(companyHistory.tenders || []).map(t => (
-                                  <tr key={t.id} className="border-b">
-                                    <td className="py-2 px-2">{t.title}</td>
-                                    <td className="py-2 px-2">{new Date(t.created_at).toLocaleDateString('fr-FR')}</td>
-                                    <td className="py-2 px-2">
-                                      <span className={`px-3 py-1 rounded-full text-xs font-bold ${t.status==='active'?'bg-green-200 text-green-800':'bg-gray-200 text-gray-800'}`}>{t.status}</span>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Carte Activité du Profil et Formations */}
-                      <div className="bg-white shadow-xl rounded-2xl p-6 border-l-8 border-indigo-500">
-                        <h3 className="text-xl font-bold mb-4 flex items-center gap-2 text-indigo-700">📈 Activité du Profil et Formations</h3>
-                        <div className="mb-4">
-                          <div className="font-semibold mb-2">Vues du profil</div>
-                          {(companyHistory?.profileViews?.length === 0 || !companyHistory?.profileViews) ? (
-                            <div className="text-gray-400">Personne n'a encore consulté votre profil.</div>
-                          ) : (
-                            <ul className="divide-y divide-gray-100">
-                              {(companyHistory.profileViews || []).map(v => (
-                                <li key={v.id} className="py-2 flex items-center gap-3">
-                                  <span className="text-indigo-500 text-xl">👁️</span>
-                                  <span className="font-medium">{v.first_name} {v.last_name}</span>
-                                  <span className="text-xs text-gray-500 ml-auto">{new Date(v.viewed_at).toLocaleString('fr-FR')}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                        <div>
-                          <div className="font-semibold mb-2">Formations consultées</div>
-                          {(companyHistory?.trainingsConsulted?.length === 0 || !companyHistory?.trainingsConsulted) ? (
-                            <div className="text-gray-400">Aucune formation consultée.</div>
-                          ) : (
-                            <ul className="divide-y divide-gray-100">
-                              {(companyHistory.trainingsConsulted || []).map(f => (
-                                <li key={f.id} className="py-2 flex items-center gap-3">
-                                  <span className="text-indigo-500 text-xl">📚</span>
-                                  <span className="font-medium">{f.title}</span>
-                                  <span className="text-xs text-gray-500 ml-auto">{new Date(f.viewed_at).toLocaleString('fr-FR')}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                    <p className="text-gray-500 clear-both">Chargement de l'historique...</p>
                   )}
                 </div>
               </div>
             )}
-
-          {/* Training Modal */}
-          {showTrainingModal && selectedTraining && (
-            <TrainingModal
-              training={selectedTraining}
-              onClose={() => {
-                setShowTrainingModal(false);
-                setSelectedTraining(null);
-              }}
-            />
-          )}
+          </div>
         </div>
       </div>
+
+      {showTrainingModal && selectedTraining && (
+        <TrainingModal training={selectedTraining} onClose={() => setShowTrainingModal(false)} />
+      )}
+
+      {showTrainerModal && selectedTrainer && (
+        <TrainerProfileModal
+          trainer={selectedTrainer}
+          reviews={selectedTrainer.reviews || []}
+          onClose={() => {
+            setShowTrainerModal(false);
+            setSelectedTrainer(null);
+          }}
+        />
+      )}
     </div>
-  </div>
-);
+  );
 };
 
 export default CompanyProfile;

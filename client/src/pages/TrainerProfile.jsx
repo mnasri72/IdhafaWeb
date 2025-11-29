@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
-import api from '../services/api';
+import api, { trainersAPI } from '../services/api';
 import TrainingModal from '../components/TrainingModal';
+import TrainerProfileModal from '../components/TrainerProfileModal';
 
 const TrainerProfile = () => {
   const { user, refreshUser } = useAuth();
@@ -10,6 +11,15 @@ const TrainerProfile = () => {
   const [activeTab, setActiveTab] = useState('personal');
   const [loading, setLoading] = useState(false);
   const [editMode, setEditMode] = useState(false);
+
+  // Favorites State
+  const [favorites, setFavorites] = useState([]);
+  const [favoriteTrainers, setFavoriteTrainers] = useState([]);
+  const [favoritesLoading, setFavoritesLoading] = useState(false);
+  const [showTrainingModal, setShowTrainingModal] = useState(false);
+  const [selectedTraining, setSelectedTraining] = useState(null);
+  const [showTrainerModal, setShowTrainerModal] = useState(false);
+  const [selectedTrainer, setSelectedTrainer] = useState(null);
 
   // Profile Image
   const [profileImagePreview, setProfileImagePreview] = useState(null);
@@ -66,6 +76,12 @@ const TrainerProfile = () => {
     loadTrainerData();
   }, [user]);
 
+  useEffect(() => {
+    if (activeTab === 'favorites') {
+      fetchFavorites();
+    }
+  }, [activeTab]);
+
   const loadTrainerData = async () => {
     try {
       const response = await api.get('/trainers/profile');
@@ -82,6 +98,23 @@ const TrainerProfile = () => {
       }
     } catch (error) {
       console.error('Failed to load trainer data:', error);
+    }
+  };
+
+  const fetchFavorites = async () => {
+    setFavoritesLoading(true);
+    try {
+      const [trainingsRes, trainersRes] = await Promise.all([
+        api.get('/favorites/trainings'),
+        api.get('/favorites/trainers')
+      ]);
+      setFavorites(trainingsRes.data.trainings || []);
+      setFavoriteTrainers(trainersRes.data.trainers || []);
+    } catch (error) {
+      console.error('Failed to fetch favorites:', error);
+      toast.show('Erreur lors du chargement des favoris', 'error');
+    } finally {
+      setFavoritesLoading(false);
     }
   };
 
@@ -205,6 +238,47 @@ const TrainerProfile = () => {
     }
   };
 
+  const handleRemoveFavorite = async (trainingId) => {
+    try {
+      await api.delete(`/favorites/trainings/${trainingId}`);
+      setFavorites(prev => prev.filter(t => t.id !== trainingId));
+      toast.show('Formation supprimée des favoris', 'success');
+    } catch (error) {
+      console.error('Failed to remove favorite:', error);
+      toast.show('Erreur lors de la suppression', 'error');
+    }
+  };
+
+  const handleRemoveFavoriteTrainer = async (trainerId) => {
+    try {
+      await api.delete(`/favorites/trainers/${trainerId}`);
+      setFavoriteTrainers(prev => prev.filter(t => t.id !== trainerId));
+      toast.show('Formateur supprimé des favoris', 'success');
+    } catch (error) {
+      console.error('Failed to remove favorite trainer:', error);
+      toast.show('Erreur lors de la suppression', 'error');
+    }
+  };
+
+  const openTrainerProfile = async (trainerId) => {
+    try {
+      // Load trainer data
+      const response = await trainersAPI.getById(trainerId);
+
+      // Merge trainer data with reviews for the modal
+      const trainerData = {
+        ...response.data.trainer,
+        reviews: response.data.reviews || []
+      };
+
+      setSelectedTrainer(trainerData);
+      setShowTrainerModal(true);
+    } catch (error) {
+      console.error('Failed to fetch trainer profile:', error);
+      toast.show('Erreur lors du chargement du profil', 'error');
+    }
+  };
+
   const getInitials = () => {
     return `${personalInfo.firstName?.charAt(0) || 'F'}${personalInfo.lastName?.charAt(0) || 'T'}`.toUpperCase();
   };
@@ -325,16 +399,16 @@ const TrainerProfile = () => {
               { id: 'specialties', label: 'Spécialités', icon: '⭐' },
               { id: 'documents', label: 'Documents', icon: '📄' },
               { id: 'malek', label: 'MALEK', icon: '🏆' },
-              { id: 'domains', label: 'Domaines', icon: '🎯' }
+              { id: 'domains', label: 'Domaines', icon: '🎯' },
+              { id: 'favorites', label: 'Favoris', icon: '❤️' }
             ].map(tab => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-6 py-3 font-medium transition-all rounded-t-lg ${
-                  activeTab === tab.id
-                    ? 'text-purple-600 border-b-2 border-purple-600 bg-white'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
+                className={`px-6 py-3 font-medium transition-all rounded-t-lg ${activeTab === tab.id
+                  ? 'text-purple-600 border-b-2 border-purple-600 bg-white'
+                  : 'text-gray-600 hover:text-gray-900'
+                  }`}
               >
                 <span className="mr-2">{tab.icon}</span>{tab.label}
               </button>
@@ -577,11 +651,10 @@ const TrainerProfile = () => {
                             <p className="font-medium text-gray-900">{domain.suggestion}</p>
                             <p className="text-xs text-gray-500 mt-1">{domain.date}</p>
                           </div>
-                          <span className={`text-xs font-semibold px-3 py-1 rounded-full capitalize ${
-                            domain.status === 'approved' ? 'bg-green-100 text-green-800' :
+                          <span className={`text-xs font-semibold px-3 py-1 rounded-full capitalize ${domain.status === 'approved' ? 'bg-green-100 text-green-800' :
                             domain.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                            'bg-yellow-100 text-yellow-800'
-                          }`}>
+                              'bg-yellow-100 text-yellow-800'
+                            }`}>
                             {domain.status === 'pending' ? 'En attente' : domain.status === 'approved' ? 'Approuvé' : 'Rejeté'}
                           </span>
                         </div>
@@ -591,9 +664,152 @@ const TrainerProfile = () => {
                 )}
               </div>
             )}
+
+            {/* Favorites Tab */}
+            {activeTab === 'favorites' && (
+              <div className="space-y-8">
+                {/* Favorite Trainings */}
+                <div>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-6">Formations Favorites</h2>
+                  {favoritesLoading ? (
+                    <div className="text-center py-12">
+                      <p className="text-gray-500">Chargement des favoris...</p>
+                    </div>
+                  ) : favorites.length === 0 ? (
+                    <div className="text-center py-12 bg-gray-50 rounded-lg">
+                      <svg className="w-16 h-16 mx-auto text-gray-300 mb-4" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M5 4a2 2 0 012-2h6a2 2 0 012 2v14l-5-2.5L5 18V4z"></path>
+                      </svg>
+                      <p className="text-gray-500 text-lg">Aucune formation favorite pour le moment</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {favorites.map(training => (
+                        <div key={training.id} className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg overflow-hidden border border-gray-200 hover:shadow-lg transition-all">
+                          {training.image_url && (
+                            <img src={training.image_url} alt={training.title} className="w-full h-40 object-cover" />
+                          )}
+                          <div className="p-4">
+                            <h3 className="font-bold text-lg text-gray-900 mb-2">{training.title}</h3>
+                            <p className="text-gray-600 text-sm mb-4 line-clamp-2">{training.description}</p>
+                            <div className="flex items-center justify-between mb-4">
+                              <span className="text-sm text-gray-600">
+                                {training.level || 'Tous niveaux'}
+                              </span>
+                              <span className="text-purple-600 font-bold">{training.price} DT</span>
+                            </div>
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => {
+                                  setSelectedTraining(training);
+                                  setShowTrainingModal(true);
+                                }}
+                                className="flex-1 bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition-all"
+                              >
+                                Voir détails
+                              </button>
+                              <button
+                                onClick={() => handleRemoveFavorite(training.id)}
+                                className="bg-red-100 hover:bg-red-200 text-red-600 px-3 py-2 rounded-lg text-sm font-medium transition-all"
+                              >
+                                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                                  <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd"></path>
+                                </svg>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Favorite Trainers */}
+                <div>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-6">Formateurs Favoris</h2>
+                  {favoritesLoading ? (
+                    <div className="text-center py-12">
+                      <p className="text-gray-500">Chargement des favoris...</p>
+                    </div>
+                  ) : favoriteTrainers.length === 0 ? (
+                    <div className="text-center py-12 bg-gray-50 rounded-lg">
+                      <svg className="w-16 h-16 mx-auto text-gray-300 mb-4" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd"></path>
+                      </svg>
+                      <p className="text-gray-500 text-lg">Aucun formateur favori pour le moment</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {favoriteTrainers.map(trainer => (
+                        <div key={trainer.id} className="bg-white rounded-lg shadow-md overflow-hidden relative border border-gray-200">
+                          {/* Profile Image */}
+                          <div className="w-full h-40 bg-gray-200 flex items-center justify-center overflow-hidden">
+                            {trainer.photo_url ? (
+                              <img
+                                src={trainer.photo_url}
+                                alt={`${trainer.first_name} ${trainer.last_name}`}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-gray-300 text-gray-600 text-4xl font-semibold">
+                                {trainer.first_name?.[0]}{trainer.last_name?.[0]}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Card Content */}
+                          <div className="p-4">
+                            <h3 className="text-lg font-semibold mb-2 text-gray-900">
+                              {trainer.first_name} {trainer.last_name}
+                            </h3>
+
+                            <div className="flex items-center gap-2 mb-3">
+                              <span className="text-yellow-400">★</span>
+                              <span className="font-medium">{trainer.rating || 0}</span>
+                              <span className="text-sm text-gray-500">
+                                ({trainer.total_reviews || 0} avis)
+                              </span>
+                            </div>
+
+                            <button
+                              onClick={() => openTrainerProfile(trainer.id)}
+                              className="w-full bg-purple-600 text-white py-2 px-4 rounded-md font-medium hover:bg-purple-700 transition-colors mb-2"
+                            >
+                              Voir le profil
+                            </button>
+
+                            <button
+                              onClick={() => handleRemoveFavoriteTrainer(trainer.id)}
+                              className="w-full bg-red-100 text-red-600 py-2 px-4 rounded-md font-medium hover:bg-red-200 transition-colors"
+                            >
+                              Retirer des favoris
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
+
+      {showTrainingModal && selectedTraining && (
+        <TrainingModal training={selectedTraining} onClose={() => setShowTrainingModal(false)} />
+      )}
+
+      {showTrainerModal && selectedTrainer && (
+        <TrainerProfileModal
+          trainer={selectedTrainer}
+          reviews={selectedTrainer.reviews || []}
+          onClose={() => {
+            setShowTrainerModal(false);
+            setSelectedTrainer(null);
+          }}
+        />
+      )}
     </div>
   );
 };

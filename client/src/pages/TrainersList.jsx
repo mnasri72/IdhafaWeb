@@ -25,7 +25,8 @@ const TrainersList = () => {
   const [specialtySuggestions, setSpecialtySuggestions] = useState([]);
   const [isGuest, setIsGuest] = useState(false);
   const [clearVisibleCount, setClearVisibleCount] = useState(5);
-  
+  const [favorites, setFavorites] = useState([]);
+
   const [filters, setFilters] = useState({
     specialty: '',
     region: '',
@@ -44,6 +45,9 @@ const TrainersList = () => {
     fetchTrainers();
     if (user && user.role === 'company') {
       fetchCompanyLimits();
+    }
+    if (user) {
+      loadFavorites();
     }
   }, [filters, pagination.page, user]);
 
@@ -78,12 +82,45 @@ const TrainersList = () => {
     }
   };
 
+  const loadFavorites = async () => {
+    try {
+      const response = await api.get('/favorites/trainers');
+      setFavorites(response.data.trainers.map(t => t.id));
+    } catch (error) {
+      console.warn('Failed to load favorites:', error);
+    }
+  };
+
+  const toggleFavorite = async (e, trainerId) => {
+    e.stopPropagation();
+
+    if (!user) {
+      toast.show('Veuillez vous connecter pour ajouter des favoris', 'error');
+      return;
+    }
+
+    try {
+      if (favorites.includes(trainerId)) {
+        await api.delete(`/favorites/trainers/${trainerId}`);
+        setFavorites(prev => prev.filter(id => id !== trainerId));
+        toast.show('Retiré des favoris', 'success');
+      } else {
+        await api.post(`/favorites/trainers/${trainerId}`);
+        setFavorites(prev => [...prev, trainerId]);
+        toast.show('Ajouté aux favoris', 'success');
+      }
+    } catch (error) {
+      console.error('Error toggling favorite:', error);
+      toast.show('Erreur lors de la modification des favoris', 'error');
+    }
+  };
+
   useEffect(() => {
     if (trainers.length > 0) {
       // Generate suggestions from trainer names
       const names = trainers.map(t => `${t.first_name} ${t.last_name}`);
       setSearchSuggestions([...new Set(names)]);
-      
+
       // Generate specialty suggestions
       const specialties = trainers.flatMap(t => t.specialties || []);
       setSpecialtySuggestions([...new Set(specialties)]);
@@ -98,12 +135,12 @@ const TrainersList = () => {
         page: pagination.page,
         limit: pagination.limit
       });
-      
+
       // Trainers already have isBlurred and canUnlock from backend
       setTrainers(response.data.trainers);
       setIsGuest(response.data.isGuest);
       setClearVisibleCount(response.data.clearVisibleCount);
-      
+
       // Store subscription info
       if (response.data.hasActivePaidSubscription !== undefined) {
         setCompanyLimits(prev => ({
@@ -113,7 +150,7 @@ const TrainersList = () => {
           freeViewsUsed: response.data.freeViewsUsed || 0
         }));
       }
-      
+
       setPagination(prev => ({
         ...prev,
         totalPages: response.data.pagination.totalPages
@@ -139,26 +176,26 @@ const TrainersList = () => {
     try {
       // Load trainer data
       const response = await trainersAPI.getById(trainerId);
-      
+
       if (!response.data.reviews) {
         response.data.reviews = [];
       }
-      
+
       setSelectedTrainer(response.data);
-      
+
       // Check access info from response
       const accessInfo = response.data.accessInfo || {};
-      
+
       if (accessInfo.unlockedWithFreeView) {
         // Trainer was just unlocked with a free view
         toast.show(`Profil débloqué! ${accessInfo.freeViewsRemaining} consultations gratuites restantes`, 'success');
         // Refresh the trainers list to update the blur status
         fetchTrainers();
       }
-      
+
       // Always show the full modal since backend handles access control
       setShowModal(true);
-      
+
       // Track view in history if company
       if (user && user.role === 'company') {
         try {
@@ -169,7 +206,7 @@ const TrainersList = () => {
       }
     } catch (error) {
       console.error('Failed to fetch trainer profile:', error);
-      
+
       // Handle specific error cases
       if (error.response?.status === 403) {
         const errorData = error.response.data;
@@ -316,7 +353,7 @@ const TrainersList = () => {
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {trainers.map(trainer => (
-                  <div key={trainer.id} className="bg-white rounded-lg shadow-md overflow-hidden relative">
+                  <div key={trainer.id} className="bg-white rounded-lg shadow-md overflow-hidden relative group">
                     {/* Blur Overlay for locked trainers */}
                     {trainer.isBlurred && (
                       <div className="absolute inset-0 backdrop-blur-md bg-white/30 z-10 flex items-center justify-center">
@@ -365,9 +402,9 @@ const TrainersList = () => {
                         </div>
                       </div>
                     )}
-                    
+
                     {/* Profile Image */}
-                    <div className="w-full h-48 bg-gray-200 flex items-center justify-center overflow-hidden">
+                    <div className="w-full h-48 bg-gray-200 flex items-center justify-center overflow-hidden relative">
                       {trainer.photo_url ? (
                         <img
                           src={trainer.photo_url}
@@ -378,6 +415,29 @@ const TrainersList = () => {
                         <div className="w-full h-full flex items-center justify-center bg-gray-300 text-gray-600 text-4xl font-semibold">
                           {trainer.first_name?.[0]}{trainer.last_name?.[0]}
                         </div>
+                      )}
+
+                      {/* Favorite Button */}
+                      {!trainer.isBlurred && (
+                        <button
+                          onClick={(e) => toggleFavorite(e, trainer.id)}
+                          className="absolute top-3 right-3 z-10 p-2 bg-white rounded-full shadow-md hover:bg-gray-100 transition-colors"
+                          title={favorites.includes(trainer.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                        >
+                          <svg
+                            className={`w-5 h-5 ${favorites.includes(trainer.id) ? 'text-red-500 fill-current' : 'text-gray-400'}`}
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
+                            />
+                          </svg>
+                        </button>
                       )}
                     </div>
 
@@ -485,7 +545,7 @@ const TrainersList = () => {
                           </h3>
                           <p className="text-blue-700 mb-4">
                             Vous avez utilisé {companyLimits.freeViewsUsed || 0} sur 10 consultations gratuites.
-                            {companyLimits.freeViewsRemaining > 0 
+                            {companyLimits.freeViewsRemaining > 0
                               ? ' Cliquez sur un profil verrouillé pour le débloquer.'
                               : ' Souscrivez à un pack pour un accès illimité.'}
                           </p>
