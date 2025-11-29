@@ -18,8 +18,12 @@ const Login = () => {
     setLoading(true);
 
     try {
-      await login(formData.email, formData.password);
-      navigate('/dashboard');
+      const user = await login(formData.email, formData.password);
+      if (user.role === 'admin') {
+        navigate('/admin');
+      } else {
+        navigate('/dashboard');
+      }
     } catch (err) {
       setError(err.response?.data?.error || 'Échec de la connexion');
     } finally {
@@ -32,7 +36,7 @@ const Login = () => {
       <div className="max-w-md w-full">
         <div className="card">
           <h2 className="text-3xl font-bold text-center mb-8">Connexion</h2>
-          
+
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4">
               {error}
