@@ -1,6 +1,8 @@
 import express from 'express';
 import pool from '../config/database.js';
 import { authenticate } from '../middleware/auth.js';
+import fs from 'fs';
+import path from 'path';
 
 const router = express.Router();
 
@@ -178,26 +180,54 @@ router.put('/profile', authenticate, async (req, res) => {
 
     const {
       phone,
+      phone2,
+      address,
+      cin,
+      username,
       hourlyRate,
       availability,
+      availability_date,
       specialties,
       yearsExperience,
       domainFocus,
       certifications,
-      bio
+      bio,
+      instagram,
+      facebook,
+      linkedin,
+      whatsapp
     } = req.body;
 
     console.log('Updating trainer profile for user:', req.user.id);
+    console.log('Request body:', req.body);
+    console.log('Social media fields:', { instagram, facebook, linkedin, whatsapp });
 
-    // Update user table if phone is provided
-    if (phone) {
-      await pool.query(
-        `UPDATE users 
-         SET phone = $1,
-             updated_at = NOW()
-         WHERE id = $2`,
-        [phone, req.user.id]
-      );
+    // Update user table for fields that belong there (phone, cin)
+    const userUpdateFields = [];
+    const userUpdateValues = [];
+    let paramIndex = 1;
+
+    if (phone !== undefined) {
+      userUpdateFields.push(`phone = $${paramIndex++}`);
+      userUpdateValues.push(phone);
+    }
+    if (cin !== undefined) {
+      userUpdateFields.push(`cin = $${paramIndex++}`);
+      userUpdateValues.push(cin);
+    }
+
+    if (userUpdateFields.length > 0) {
+      userUpdateFields.push(`updated_at = NOW()`);
+      userUpdateValues.push(req.user.id);
+
+      const userUpdateQuery = `
+        UPDATE users 
+        SET ${userUpdateFields.join(', ')}
+        WHERE id = $${paramIndex}
+      `;
+
+      await pool.query(userUpdateQuery, userUpdateValues);
+      console.log('Updated user table fields');
     }
 
     // Check if trainer profile exists
@@ -212,44 +242,73 @@ router.put('/profile', authenticate, async (req, res) => {
       // Update existing trainer profile
       result = await pool.query(
         `UPDATE trainers 
-         SET hourly_rate = COALESCE($1, hourly_rate),
-             availability_status = COALESCE($2, availability_status),
-             specialties = CASE WHEN $3::TEXT[] IS NOT NULL THEN $3::TEXT[] ELSE specialties END,
-             years_experience = COALESCE($4, years_experience),
-             domain_focus = COALESCE($5, domain_focus),
-             certifications = COALESCE($6, certifications),
-             bio = COALESCE($7, bio),
+         SET hourly_rate = $1,
+             availability_status = $2,
+             availability_date = $3,
+             specialties = $4::TEXT[],
+             years_experience = $5,
+             domain_focus = $6,
+             certifications = $7,
+             bio = $8,
+             instagram = $9,
+             facebook = $10,
+             linkedin = $11,
+             whatsapp = $12,
+             address = $13,
+             phone2 = $14,
+             cin = $15,
+             phone = $16,
              updated_at = NOW()
-         WHERE user_id = $8
+         WHERE user_id = $17
          RETURNING *`,
         [
           hourlyRate ? parseFloat(hourlyRate) : null,
           availability || null,
+          availability_date || null,
           specialties || null,
           yearsExperience || null,
           domainFocus || null,
           certifications || null,
           bio || null,
+          instagram || null,
+          facebook || null,
+          linkedin || null,
+          whatsapp || null,
+          address || null,
+          phone2 || null,
+          cin || null,
+          phone || null,
           req.user.id
         ]
       );
+      console.log('Updated trainer profile');
     } else {
       // Create new trainer profile
       result = await pool.query(
-        `INSERT INTO trainers (user_id, hourly_rate, availability_status, specialties, years_experience, domain_focus, certifications, bio, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
+        `INSERT INTO trainers (user_id, hourly_rate, availability_status, availability_date, specialties, years_experience, domain_focus, certifications, bio, instagram, facebook, linkedin, whatsapp, address, phone2, cin, phone, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW(), NOW())
          RETURNING *`,
         [
           req.user.id,
           hourlyRate ? parseFloat(hourlyRate) : null,
           availability || 'available',
+          availability_date || null,
           specialties || null,
           yearsExperience || null,
           domainFocus || null,
           certifications || null,
-          bio || null
+          bio || null,
+          instagram || null,
+          facebook || null,
+          linkedin || null,
+          whatsapp || null,
+          address || null,
+          phone2 || null,
+          cin || null,
+          phone || null
         ]
       );
+      console.log('Created new trainer profile');
     }
 
     return res.json({
@@ -260,9 +319,24 @@ router.put('/profile', authenticate, async (req, res) => {
 
   } catch (error) {
     console.error('ERROR in PUT /profile:', error);
+
+    try {
+      const logPath = path.join(process.cwd(), 'error_log.txt');
+      const logContent = `
+Timestamp: ${new Date().toISOString()}
+Error: ${error.message}
+Stack: ${error.stack}
+Request Body: ${JSON.stringify(req.body, null, 2)}
+`;
+      fs.writeFileSync(logPath, logContent);
+      console.log('Error log written to:', logPath);
+    } catch (e) {
+      console.error('Failed to write error log:', e);
+    }
+
     return res.status(500).json({
       error: 'Failed to update trainer profile',
-      message: error.message
+      details: error.message
     });
   }
 });
@@ -284,12 +358,12 @@ router.put('/profile/info', authenticate, async (req, res) => {
     const result = await pool.query(
       `UPDATE trainers
        SET bio = COALESCE($1, bio),
-           years_experience = COALESCE($2, years_experience),
-           domain_focus = COALESCE($3, domain_focus),
-           certifications = COALESCE($4, certifications),
-           updated_at = NOW()
+      years_experience = COALESCE($2, years_experience),
+      domain_focus = COALESCE($3, domain_focus),
+      certifications = COALESCE($4, certifications),
+      updated_at = NOW()
        WHERE user_id = $5
-       RETURNING *`,
+    RETURNING * `,
       [bio || null, yearsExperience || null, domainFocus || null, certifications || null, req.user.id]
     );
 
@@ -332,18 +406,18 @@ router.put('/profile/photo', authenticate, async (req, res) => {
     const result = await pool.query(
       `UPDATE trainers 
        SET photo_url = $1,
-           updated_at = NOW()
+      updated_at = NOW()
        WHERE user_id = $2
-       RETURNING *`,
+    RETURNING * `,
       [photo, req.user.id]
     );
 
     if (result.rows.length === 0) {
       // Trainer profile doesn't exist, create it with photo
       const createResult = await pool.query(
-        `INSERT INTO trainers (user_id, photo_url, created_at, updated_at)
-         VALUES ($1, $2, NOW(), NOW())
-         RETURNING *`,
+        `INSERT INTO trainers(user_id, photo_url, created_at, updated_at)
+    VALUES($1, $2, NOW(), NOW())
+    RETURNING * `,
         [req.user.id, photo]
       );
       return res.json({
@@ -376,15 +450,50 @@ router.get('/profile', authenticate, async (req, res) => {
       return res.status(403).json({ error: 'Only trainers can access this' });
     }
 
+    // Join with users table to get user fields
+    // Note: t.* includes phone2, address, etc. from trainers table
     const result = await pool.query(
-      'SELECT * FROM trainers WHERE user_id = $1',
+      `SELECT
+    t.*,
+      u.phone,
+      u.cin,
+      u.email,
+      u.first_name,
+      u.last_name
+       FROM trainers t
+       JOIN users u ON t.user_id = u.id
+       WHERE t.user_id = $1`,
       [req.user.id]
     );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Trainer profile not found' });
+      // Return empty trainer profile with user data
+      // Only select columns that actually exist in users table
+      const userResult = await pool.query(
+        'SELECT phone, cin, email, first_name, last_name FROM users WHERE id = $1',
+        [req.user.id]
+      );
+
+      const userData = userResult.rows[0];
+
+      return res.json({
+        trainer: {
+          user_id: req.user.id,
+          phone: userData.phone,
+          cin: userData.cin,
+          email: userData.email,
+          first_name: userData.first_name,
+          last_name: userData.last_name,
+          // Initialize other fields that would normally come from trainers table
+          phone2: null,
+          address: null,
+          username: null, // or construct from first/last name if needed
+          bio: null
+        }
+      });
     }
 
+    console.log('GET /profile result:', result.rows[0]);
     res.json({ trainer: result.rows[0] });
   } catch (error) {
     console.error('Error fetching trainer profile:', error);
@@ -407,7 +516,7 @@ router.post('/domain-suggestions', authenticate, async (req, res) => {
 
     // Create table if doesn't exist
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS domain_suggestions (
+      CREATE TABLE IF NOT EXISTS domain_suggestions(
         id SERIAL PRIMARY KEY,
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         domain VARCHAR(255) NOT NULL,
@@ -423,9 +532,9 @@ router.post('/domain-suggestions', authenticate, async (req, res) => {
     const results = await Promise.all(
       domainList.map(domain =>
         pool.query(
-          `INSERT INTO domain_suggestions (user_id, domain, status, created_at)
-           VALUES ($1, $2, 'pending', NOW())
-           RETURNING *`,
+          `INSERT INTO domain_suggestions(user_id, domain, status, created_at)
+    VALUES($1, $2, 'pending', NOW())
+    RETURNING * `,
           [req.user.id, domain]
         )
       )
@@ -471,7 +580,7 @@ router.get('/domain-suggestions', authenticate, async (req, res) => {
 router.get('/reviews', authenticate, async (req, res) => {
   try {
     console.log('📝 [Reviews] Request from user:', req.user.id, 'Role:', req.user.role);
-    
+
     if (req.user.role !== 'trainer') {
       console.log('❌ [Reviews] User is not a trainer');
       return res.status(403).json({ error: 'Only trainers can view their reviews' });
@@ -479,13 +588,13 @@ router.get('/reviews', authenticate, async (req, res) => {
 
     console.log('🔍 [Reviews] Fetching reviews for trainer:', req.user.id);
     const result = await pool.query(
-      `SELECT 
-        id,
-        rating,
-        comment,
-        author_name,
-        company_name,
-        created_at
+      `SELECT
+    id,
+      rating,
+      comment,
+      author_name,
+      company_name,
+      created_at
        FROM reviews
        WHERE trainer_id = $1
        ORDER BY created_at DESC`,
@@ -496,7 +605,7 @@ router.get('/reviews', authenticate, async (req, res) => {
 
     // Calculate average rating
     const avgResult = await pool.query(
-      `SELECT AVG(rating)::DECIMAL(3,2) as average_rating, COUNT(*) as total_reviews
+      `SELECT AVG(rating):: DECIMAL(3, 2) as average_rating, COUNT(*) as total_reviews
        FROM reviews
        WHERE trainer_id = $1`,
       [req.user.id]
@@ -528,13 +637,13 @@ router.get('/reviews/public/:trainerId', async (req, res) => {
     const { trainerId } = req.params;
 
     const result = await pool.query(
-      `SELECT 
-        id,
-        rating,
-        comment,
-        author_name,
-        company_name,
-        created_at
+      `SELECT
+    id,
+      rating,
+      comment,
+      author_name,
+      company_name,
+      created_at
        FROM reviews
        WHERE trainer_id = $1
        ORDER BY created_at DESC`,
@@ -543,7 +652,7 @@ router.get('/reviews/public/:trainerId', async (req, res) => {
 
     // Calculate average rating
     const avgResult = await pool.query(
-      `SELECT AVG(rating)::DECIMAL(3,2) as average_rating, COUNT(*) as total_reviews
+      `SELECT AVG(rating):: DECIMAL(3, 2) as average_rating, COUNT(*) as total_reviews
        FROM reviews
        WHERE trainer_id = $1`,
       [trainerId]
@@ -580,10 +689,10 @@ router.post('/reviews/add', authenticate, async (req, res) => {
     }
 
     const result = await pool.query(
-      `INSERT INTO reviews 
-       (trainer_id, company_id, user_id, rating, comment, author_name, company_name, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
-       RETURNING *`,
+      `INSERT INTO reviews
+      (trainer_id, company_id, user_id, rating, comment, author_name, company_name, created_at, updated_at)
+    VALUES($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+    RETURNING * `,
       [
         trainerId,
         req.user.role === 'company' ? null : null,
@@ -625,7 +734,7 @@ router.get('/availabilities', authenticate, async (req, res) => {
     if (month !== undefined && year !== undefined) {
       const startDate = new Date(parseInt(year), parseInt(month), 1);
       const endDate = new Date(parseInt(year), parseInt(month) + 1, 0);
-      
+
       dateFilter = ' AND date >= $2 AND date <= $3';
       params.push(startDate.toISOString().split('T')[0]);
       params.push(endDate.toISOString().split('T')[0]);
@@ -688,9 +797,9 @@ router.post('/availabilities', authenticate, async (req, res) => {
 
         // Upsert: insert or update
         await client.query(
-          `INSERT INTO trainer_availabilities (trainer_id, date, available, created_at, updated_at)
-           VALUES ($1, $2, $3, NOW(), NOW())
-           ON CONFLICT (trainer_id, date) 
+          `INSERT INTO trainer_availabilities(trainer_id, date, available, created_at, updated_at)
+    VALUES($1, $2, $3, NOW(), NOW())
+           ON CONFLICT(trainer_id, date) 
            DO UPDATE SET available = $3, updated_at = NOW()`,
           [req.user.id, date, available === true]
         );
@@ -737,7 +846,7 @@ router.delete('/availabilities/:date', authenticate, async (req, res) => {
     const result = await pool.query(
       `DELETE FROM trainer_availabilities
        WHERE trainer_id = $1 AND date = $2
-       RETURNING *`,
+    RETURNING * `,
       [req.user.id, date]
     );
 
@@ -773,12 +882,12 @@ router.get('/pricing', authenticate, async (req, res) => {
 
     // Check if trainers table has pricing fields
     const result = await pool.query(
-      `SELECT 
-        id,
-        daily_rate,
-        hourly_rate,
-        custom_offers,
-        show_pricing_publicly
+      `SELECT
+    id,
+      daily_rate,
+      hourly_rate,
+      custom_offers,
+      show_pricing_publicly
        FROM trainers
        WHERE user_id = $1`,
       [req.user.id]
@@ -787,8 +896,8 @@ router.get('/pricing', authenticate, async (req, res) => {
     if (result.rows.length === 0) {
       // Create default entry if trainer doesn't exist
       const createResult = await pool.query(
-        `INSERT INTO trainers (user_id, created_at, updated_at)
-         VALUES ($1, NOW(), NOW())
+        `INSERT INTO trainers(user_id, created_at, updated_at)
+    VALUES($1, NOW(), NOW())
          RETURNING id, daily_rate, hourly_rate, custom_offers, show_pricing_publicly`,
         [req.user.id]
       );
@@ -848,10 +957,10 @@ router.post('/pricing', authenticate, async (req, res) => {
     const result = await pool.query(
       `UPDATE trainers 
        SET daily_rate = $1,
-           hourly_rate = $2,
-           custom_offers = $3,
-           show_pricing_publicly = $4,
-           updated_at = NOW()
+      hourly_rate = $2,
+      custom_offers = $3,
+      show_pricing_publicly = $4,
+      updated_at = NOW()
        WHERE user_id = $5
        RETURNING id, daily_rate, hourly_rate, custom_offers, show_pricing_publicly`,
       [
@@ -866,8 +975,8 @@ router.post('/pricing', authenticate, async (req, res) => {
     if (result.rows.length === 0) {
       // Trainer doesn't exist, create new entry
       const createResult = await pool.query(
-        `INSERT INTO trainers (user_id, daily_rate, hourly_rate, custom_offers, show_pricing_publicly, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+        `INSERT INTO trainers(user_id, daily_rate, hourly_rate, custom_offers, show_pricing_publicly, created_at, updated_at)
+    VALUES($1, $2, $3, $4, $5, NOW(), NOW())
          RETURNING id, daily_rate, hourly_rate, custom_offers, show_pricing_publicly`,
         [req.user.id, dailyRate || null, hourlyRate || null, customOffers || null, showPublicly || false]
       );
@@ -910,11 +1019,11 @@ router.get('/pricing/public/:trainerId', async (req, res) => {
     const { trainerId } = req.params;
 
     const result = await pool.query(
-      `SELECT 
-        daily_rate,
-        hourly_rate,
-        custom_offers,
-        show_pricing_publicly
+      `SELECT
+    daily_rate,
+      hourly_rate,
+      custom_offers,
+      show_pricing_publicly
        FROM trainers
        WHERE user_id = $1`,
       [trainerId]
@@ -980,9 +1089,13 @@ router.get('/dashboard/metrics', authenticate, async (req, res) => {
     const pendingInvitations = parseInt(invitationsResult.rows[0].count) || 0;
 
     // Get companies visited count (unique companies from interactions)
+    // Join with companies table to get company info from invitations
     const companiesResult = await pool.query(
-      `SELECT COUNT(DISTINCT company_id) as count FROM invitations 
-       WHERE receiver_id = $1 AND sender_id IS NOT NULL`,
+      `SELECT COUNT(DISTINCT c.id) as count 
+       FROM invitations i
+       JOIN users u ON i.sender_id = u.id
+       JOIN companies c ON u.id = c.user_id
+       WHERE i.receiver_id = $1`,
       [req.user.id]
     );
     const companiesVisited = parseInt(companiesResult.rows[0].count) || 0;

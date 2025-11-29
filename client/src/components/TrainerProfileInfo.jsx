@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useToast } from './ToastContext';
 import api from '../services/api';
 
-const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSave, loading: parentLoading }) => {
+const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSave, loading: parentLoading, privacySettings, onPrivacyToggle }) => {
   const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [showPrivacySettings, setShowPrivacySettings] = useState(false);
@@ -18,7 +18,9 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
     username: user?.username || trainerData?.username || '',
     hourlyRate: user?.hourlyRate || trainerData?.hourly_rate || '',
     availability: user?.availability || trainerData?.availability || 'available',
-    availabilityDate: user?.availability_date || trainerData?.availability_date || '',
+    availabilityDate: (user?.availability_date || trainerData?.availability_date)
+      ? new Date(user?.availability_date || trainerData?.availability_date).toISOString().split('T')[0]
+      : '',
     bio: user?.bio || trainerData?.bio || '',
     yearsExperience: user?.yearsExperience || trainerData?.years_experience || '',
     domainFocus: user?.domainFocus || trainerData?.domain_focus || '',
@@ -27,19 +29,6 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
     facebook: user?.facebook || trainerData?.facebook || '',
     linkedin: user?.linkedin || trainerData?.linkedin || '',
     whatsapp: user?.whatsapp || trainerData?.whatsapp || ''
-  });
-
-  // Privacy state
-  const [privacySettings, setPrivacySettings] = useState({
-    showPhone: true,
-    showEmail: true,
-    showPhoto: true,
-    showRating: true,
-    showAvailability: true,
-    showInstagram: true,
-    showFacebook: true,
-    showLinkedin: true,
-    showWhatsapp: true
   });
 
   // CIN validation state
@@ -92,7 +81,9 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
         email: formData.email,
         hourlyRate: trainerData.hourly_rate || formData.hourlyRate,
         availability: trainerData.availability || formData.availability,
-        availabilityDate: trainerData.availability_date || formData.availabilityDate,
+        availabilityDate: trainerData.availability_date
+          ? new Date(trainerData.availability_date).toISOString().split('T')[0]
+          : formData.availabilityDate,
         bio: trainerData.bio || formData.bio,
         yearsExperience: trainerData.years_experience || formData.yearsExperience,
         domainFocus: trainerData.domain_focus || formData.domainFocus,
@@ -133,7 +124,7 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
     setLoading(true);
     try {
       // Update profile (reuse existing endpoint used elsewhere)
-      await api.put('/trainers/profile', {
+      await api.put('/trainers-profile/profile', {
         phone: modalForm.phone1,
         phone2: modalForm.phone2,
         email: modalForm.email,
@@ -155,13 +146,8 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
 
       // Optionally save privacy toggles if changed in modal
       if (modalForm.showPhone !== undefined || modalForm.showEmail !== undefined || modalForm.showPhoto !== undefined) {
-        const payload = {
-          showPhone: modalForm.showPhone ?? privacySettings.showPhone,
-          showEmail: modalForm.showEmail ?? privacySettings.showEmail,
-          showPhoto: modalForm.showPhoto ?? privacySettings.showPhoto
-        };
-        await api.put('/trainers-profile/settings/privacy', payload);
-        setPrivacySettings(prev => ({ ...prev, ...payload }));
+        // Note: This part might need adjustment if we want modal to use the parent's toggle handler
+        // For now, we'll assume the modal mainly edits profile data, and privacy is handled by the main toggle
       }
 
       setFormData(prev => ({ ...prev, ...modalForm }));
@@ -175,29 +161,8 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
     }
   };
 
-  // Load privacy settings on mount
-  useEffect(() => {
-    loadPrivacySettings();
-  }, []);
-
-  const loadPrivacySettings = async () => {
-    try {
-      const response = await api.get('/trainers-profile/settings/privacy');
-      if (response.data.privacy) {
-        setPrivacySettings(response.data.privacy);
-      }
-    } catch (error) {
-      console.error('Failed to load privacy settings:', error);
-      // Use defaults if loading fails
-    }
-  };
-
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-  };
-
-  const handlePrivacyToggle = (field) => {
-    setPrivacySettings(prev => ({ ...prev, [field]: !prev[field] }));
   };
 
   const handleSavePrivacySettings = async () => {
@@ -250,18 +215,16 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
           <p className="text-gray-600 mt-1">Gérez vos données publiques et paramètres de confidentialité</p>
         </div>
         {editMode && (
-          <button
-            onClick={() => setShowPrivacySettings(!showPrivacySettings)}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors"
-          >
-            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M12.316 3.051a1 1 0 01.633 1.265l-4 12a1 1 0 11-1.898-.632l4-12a1 1 0 011.265-.633zM5.707 6.293a1 1 0 010 1.414L3.414 10l2.293 2.293a1 1 0 11-1.414 1.414l-3-3a1 1 0 010-1.414l3-3a1 1 0 011.414 0zm8.586 0a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 11-1.414-1.414L16.586 10l-2.293-2.293a1 1 0 010-1.414z"></path>
-            </svg>
-            Confidentialité
-          </button>
+          <label className="flex items-center gap-2 cursor-pointer select-none text-gray-700 font-medium bg-white px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors">
+            <input
+              type="checkbox"
+              checked={showPrivacySettings}
+              onChange={(e) => setShowPrivacySettings(e.target.checked)}
+              className="w-4 h-4 text-purple-600 rounded focus:ring-purple-500"
+            />
+            <span>Gérer la confidentialité</span>
+          </label>
         )}
-        {/* Modal trigger - available even when not in full page edit mode */}
-        {/* Hidden - "Editer mes informations" button removed */}
       </div>
 
       {/* Privacy Settings Panel */}
@@ -285,18 +248,17 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
               <label key={setting.key} className="flex items-center gap-3 p-3 rounded-lg hover:bg-white/50 cursor-pointer transition-colors">
                 <input
                   type="checkbox"
-                  checked={privacySettings[setting.key]}
-                  onChange={() => handlePrivacyToggle(setting.key)}
+                  checked={privacySettings?.[setting.key]}
+                  onChange={() => onPrivacyToggle(setting.key)}
                   className="w-4 h-4 text-blue-600 rounded"
                 />
                 <span className="text-lg">{setting.icon}</span>
                 <span className="flex-1 text-gray-700 font-medium">{setting.label}</span>
-                <span className={`text-xs font-semibold px-2 py-1 rounded ${
-                  privacySettings[setting.key]
-                    ? 'bg-green-100 text-green-700'
-                    : 'bg-gray-100 text-gray-700'
-                }`}>
-                  {privacySettings[setting.key] ? 'Visible' : 'Caché'}
+                <span className={`text-xs font-semibold px-2 py-1 rounded ${privacySettings?.[setting.key]
+                  ? 'bg-green-100 text-green-700'
+                  : 'bg-gray-100 text-gray-700'
+                  }`}>
+                  {privacySettings?.[setting.key] ? 'Visible' : 'Caché'}
                 </span>
               </label>
             ))}
@@ -320,7 +282,6 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
         </div>
       )}
 
-      {/* Form Section */}
       {editMode ? (
         // Edit Mode (inline)
         <div className="space-y-6">
@@ -336,7 +297,7 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
                   placeholder="+216 XX XXX XXX"
                   className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 />
-                {privacySettings.showPhone ? (
+                {privacySettings?.showPhone ? (
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 text-green-600 text-xs font-semibold">✓ Public</div>
                 ) : (
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs">Caché</div>
@@ -400,9 +361,8 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
                 placeholder="Entrez 8 chiffres"
                 maxLength="8"
                 inputMode="numeric"
-                className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:border-transparent ${
-                  cinError ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-purple-500'
-                }`}
+                className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:border-transparent ${cinError ? 'border-red-300 focus:ring-red-500' : 'border-gray-300 focus:ring-purple-500'
+                  }`}
               />
               {cinError && <p className="text-xs text-red-600 mt-1 font-medium">⚠️ {cinError}</p>}
               {formData.cin && !cinError && (
@@ -565,14 +525,14 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
         // View Mode
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Contact Info Cards */}
-          {(privacySettings.showPhone && (formData.phone1 || formData.phone2)) && (
+          {(privacySettings?.showPhone && (formData.phone1 || formData.phone2)) && (
             <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-5 rounded-lg border border-blue-200">
               <p className="text-xs text-gray-600 font-medium mb-1">📱 TÉLÉPHONES</p>
               <div className="text-lg font-semibold text-gray-900 space-y-1">
                 {formData.phone1 && <div>{formData.phone1}</div>}
                 {formData.phone2 && <div>{formData.phone2}</div>}
               </div>
-              <p className="text-xs text-blue-600 mt-2">{privacySettings.showPhone ? 'Public' : 'Caché'}</p>
+              <p className="text-xs text-blue-600 mt-2">{privacySettings?.showPhone ? 'Public' : 'Caché'}</p>
             </div>
           )}
 
@@ -612,14 +572,14 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
           )}
 
           {/* Availability */}
-          {privacySettings.showAvailability && (
+          {privacySettings?.showAvailability && (
             <div className="bg-gradient-to-br from-amber-50 to-amber-100 p-5 rounded-lg border border-amber-200">
               <p className="text-xs text-gray-600 font-medium mb-1">📅 DISPONIBILITÉ</p>
               <p className="text-lg font-semibold text-gray-900 capitalize">
                 {formData.availability === 'available' ? '✅ Disponible' :
-                 formData.availability === 'busy' ? '⏳ Occupé' :
-                 formData.availability === 'unavailable' ? '❌ Indisponible' :
-                 '—'}
+                  formData.availability === 'busy' ? '⏳ Occupé' :
+                    formData.availability === 'unavailable' ? '❌ Indisponible' :
+                      '—'}
               </p>
               {formData.availabilityDate && (
                 <p className="text-xs text-gray-600 mt-2">Date prévue: {formData.availabilityDate}</p>
@@ -650,7 +610,7 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
           )}
 
           {/* Social Media - Instagram */}
-          {privacySettings.showInstagram && formData.instagram && (
+          {privacySettings?.showInstagram && formData.instagram && (
             <div className="bg-gradient-to-br from-pink-50 to-pink-100 p-5 rounded-lg border border-pink-200">
               <p className="text-xs text-gray-600 font-medium mb-1">📸 INSTAGRAM</p>
               <a href={formData.instagram.startsWith('http') ? formData.instagram : `https://instagram.com/${formData.instagram}`} target="_blank" rel="noopener noreferrer" className="text-lg font-semibold text-pink-600 hover:text-pink-700 break-all">
@@ -660,7 +620,7 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
           )}
 
           {/* Social Media - Facebook */}
-          {privacySettings.showFacebook && formData.facebook && (
+          {privacySettings?.showFacebook && formData.facebook && (
             <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-5 rounded-lg border border-blue-200">
               <p className="text-xs text-gray-600 font-medium mb-1">👥 FACEBOOK</p>
               <a href={formData.facebook} target="_blank" rel="noopener noreferrer" className="text-lg font-semibold text-blue-600 hover:text-blue-700 break-all">
@@ -670,7 +630,7 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
           )}
 
           {/* Social Media - LinkedIn */}
-          {privacySettings.showLinkedin && formData.linkedin && (
+          {privacySettings?.showLinkedin && formData.linkedin && (
             <div className="bg-gradient-to-br from-cyan-50 to-cyan-100 p-5 rounded-lg border border-cyan-200">
               <p className="text-xs text-gray-600 font-medium mb-1">💼 LINKEDIN</p>
               <a href={formData.linkedin} target="_blank" rel="noopener noreferrer" className="text-lg font-semibold text-cyan-600 hover:text-cyan-700 break-all">
@@ -680,7 +640,7 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
           )}
 
           {/* Social Media - WhatsApp */}
-          {privacySettings.showWhatsapp && formData.whatsapp && (
+          {privacySettings?.showWhatsapp && formData.whatsapp && (
             <div className="bg-gradient-to-br from-green-50 to-green-100 p-5 rounded-lg border border-green-200">
               <p className="text-xs text-gray-600 font-medium mb-1">💬 WHATSAPP</p>
               <a href={`https://wa.me/${formData.whatsapp.replace(/[^\d+]/g, '')}`} target="_blank" rel="noopener noreferrer" className="text-lg font-semibold text-green-600 hover:text-green-700 break-all">
@@ -696,97 +656,6 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
               <p className="text-gray-700 leading-relaxed whitespace-pre-wrap">{formData.bio}</p>
             </div>
           )}
-        </div>
-      )}
-
-      {/* Edit Modal */}
-      {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="w-full max-w-3xl bg-white rounded-lg shadow-xl p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold">✏️ Editer mes informations</h3>
-              <button onClick={() => setShowEditModal(false)} className="text-gray-500 hover:text-gray-700">Fermer</button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <label className="block">
-                <span className="text-sm font-medium text-gray-700">Téléphone 1</span>
-                <input type="tel" value={modalForm.phone1} onChange={(e) => handleModalChange('phone1', e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-              </label>
-              <label className="block">
-                <span className="text-sm font-medium text-gray-700">Téléphone 2</span>
-                <input type="tel" value={modalForm.phone2} onChange={(e) => handleModalChange('phone2', e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-medium text-gray-700">Email (lecture seule)</span>
-                <input type="email" value={modalForm.email} readOnly className="mt-1 block w-full px-3 py-2 border border-gray-200 bg-gray-50 rounded-md" />
-              </label>
-              <label className="block">
-                <span className="text-sm font-medium text-gray-700">Username</span>
-                <input type="text" value={modalForm.username} onChange={(e) => handleModalChange('username', e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-              </label>
-
-              <label className="block md:col-span-2">
-                <span className="text-sm font-medium text-gray-700">Adresse</span>
-                <input type="text" value={modalForm.address} onChange={(e) => handleModalChange('address', e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-medium text-gray-700">CIN (8 chiffres)</span>
-                <input
-                  type="text"
-                  value={modalForm.cin}
-                  onChange={(e) => handleModalCINChange(e.target.value)}
-                  maxLength="8"
-                  inputMode="numeric"
-                  placeholder="Entrez 8 chiffres"
-                  className={`mt-1 block w-full px-3 py-2 border rounded-md ${
-                    modalCinError ? 'border-red-300 bg-red-50' : 'border-gray-300'
-                  }`}
-                />
-                {modalCinError && <p className="text-xs text-red-600 mt-1 font-medium">⚠️ {modalCinError}</p>}
-                {modalForm.cin && !modalCinError && (
-                  <p className="text-xs text-green-600 mt-1 font-medium">✓ CIN valide</p>
-                )}
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-medium text-gray-700">Tarif Horaire (DT)</span>
-                <input type="number" value={modalForm.hourlyRate} onChange={(e) => handleModalChange('hourlyRate', e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-medium text-gray-700">Disponibilité</span>
-                <select value={modalForm.availability} onChange={(e) => handleModalChange('availability', e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
-                  <option value="available">Disponible</option>
-                  <option value="busy">Occupé</option>
-                  <option value="unavailable">Indisponible</option>
-                </select>
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-medium text-gray-700">Date de disponibilité</span>
-                <input type="date" value={modalForm.availabilityDate} onChange={(e) => handleModalChange('availabilityDate', e.target.value)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-              </label>
-
-              <label className="block md:col-span-2">
-                <span className="text-sm font-medium text-gray-700">Biographie</span>
-                <textarea value={modalForm.bio} onChange={(e) => handleModalChange('bio', e.target.value)} rows={4} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-              </label>
-
-              <div className="md:col-span-2 flex items-center gap-4 mt-2">
-                <label className="flex items-center gap-2"><input type="checkbox" checked={modalForm.showPhone ?? privacySettings.showPhone} onChange={(e) => handleModalChange('showPhone', e.target.checked)} /> Afficher le téléphone</label>
-                <label className="flex items-center gap-2"><input type="checkbox" checked={modalForm.showEmail ?? privacySettings.showEmail} onChange={(e) => handleModalChange('showEmail', e.target.checked)} /> Afficher l'email</label>
-                <label className="flex items-center gap-2"><input type="checkbox" checked={modalForm.showPhoto ?? privacySettings.showPhoto} onChange={(e) => handleModalChange('showPhoto', e.target.checked)} /> Afficher la photo</label>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => setShowEditModal(false)} className="px-4 py-2 rounded-lg border border-gray-300">Annuler</button>
-              <button onClick={handleModalSave} className="px-4 py-2 rounded-lg bg-purple-600 text-white">Enregistrer</button>
-            </div>
-          </div>
         </div>
       )}
 

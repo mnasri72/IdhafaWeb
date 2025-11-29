@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useToast } from './ToastContext';
 import api from '../services/api';
 
-const TrainerDashboard = () => {
+const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [metrics, setMetrics] = useState({
@@ -24,7 +24,7 @@ const TrainerDashboard = () => {
 
       // Fetch all metrics from the dashboard endpoint
       const response = await api.get('/trainers-profile/dashboard/metrics');
-      
+
       if (response.data.success) {
         setMetrics({
           profileViews: response.data.metrics.profileViews || 0,
@@ -174,13 +174,22 @@ const TrainerDashboard = () => {
 
       {/* Action Buttons */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <button className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-6 py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2">
+        <button
+          onClick={onShowPreview}
+          className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-6 py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2"
+        >
           👁️ Voir Mon Profil Public
         </button>
-        <button className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white px-6 py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2">
+        <button
+          onClick={() => setActiveTab('interactions')}
+          className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white px-6 py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2"
+        >
           📧 Gérer les Invitations
         </button>
-        <button className="bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white px-6 py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2">
+        <button
+          onClick={() => setActiveTab('personal')}
+          className="bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white px-6 py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2"
+        >
           ⚙️ Améliorer Mon Profil
         </button>
       </div>

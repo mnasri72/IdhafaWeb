@@ -3,7 +3,7 @@ import { trainersAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './ToastContext';
 
-const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
+const TrainerProfileModal = ({ trainer, reviews, onClose, privacySettings = {} }) => {
   const { user } = useAuth();
   const toast = useToast();
   const [showInviteForm, setShowInviteForm] = useState(false);
@@ -62,7 +62,7 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
     setLoading(true);
     try {
       const response = await trainersAPI.addReview(trainer.id, reviewData.rating, reviewData.comment);
-      
+
       const newReview = {
         id: response.data.review.id,
         reviewer_id: user.id,
@@ -75,7 +75,7 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
       };
 
       setCurrentReviews([newReview, ...currentReviews]);
-      
+
       if (response.data.review.trainerRating !== undefined) {
         setTrainerData({
           ...trainerData,
@@ -83,7 +83,7 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
           total_reviews: response.data.review.trainerTotalReviews
         });
       }
-      
+
       toast.show('Avis ajouté avec succès!', 'success');
       setShowReviewForm(false);
       setReviewData({ rating: 5, comment: '' });
@@ -99,24 +99,22 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
     <>
       {/* Backdrop */}
       <div
-        className={`fixed inset-0 bg-black transition-opacity duration-300 z-40 ${
-          isClosing ? 'opacity-0' : 'opacity-50'
-        }`}
+        className={`fixed inset-0 bg-black transition-opacity duration-300 z-40 ${isClosing ? 'opacity-0' : 'opacity-50'
+          }`}
         onClick={handleClose}
       />
 
       {/* Modal */}
       <div
-        className={`fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none transition-all duration-300 ${
-          isClosing ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
-        }`}
+        className={`fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none transition-all duration-300 ${isClosing ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
+          }`}
       >
         <div className="pointer-events-auto bg-white rounded-2xl max-w-4xl w-full max-h-[95vh] overflow-hidden shadow-2xl flex flex-col">
-          
+
           {/* Hero Header Banner */}
           <div className="relative h-56 bg-gradient-to-br from-purple-600 via-purple-500 to-pink-600 overflow-hidden">
             {/* Background Image with Blur */}
-            {trainerData.photo_url && (
+            {(privacySettings.showPhoto !== false && trainerData.photo_url) && (
               <div
                 className="absolute inset-0 opacity-30 blur-lg"
                 style={{
@@ -151,18 +149,19 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
                   {trainerData.first_name} {trainerData.last_name}
                 </h1>
                 <div className="flex flex-wrap items-center gap-4">
-                  <div className="flex items-center gap-2">
-                    <div className="flex">{renderStars(Math.round(trainerData.rating || 0))}</div>
-                    <span className="text-lg font-semibold">
-                      {trainerData.rating ? trainerData.rating.toFixed(1) : '0.0'} ({trainerData.total_reviews || 0})
-                    </span>
-                  </div>
-                  {trainerData.availability_status && (
-                    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${
-                      trainerData.availability_status === 'available' 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-red-100 text-red-800'
-                    }`}>
+                  {privacySettings.showRating !== false && (
+                    <div className="flex items-center gap-2">
+                      <div className="flex">{renderStars(Math.round(trainerData.rating || 0))}</div>
+                      <span className="text-lg font-semibold">
+                        {trainerData.rating ? Number(trainerData.rating).toFixed(1) : '0.0'} ({trainerData.total_reviews || 0})
+                      </span>
+                    </div>
+                  )}
+                  {(privacySettings.showAvailability !== false && trainerData.availability_status) && (
+                    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${trainerData.availability_status === 'available'
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-red-100 text-red-800'
+                      }`}>
                       {trainerData.availability_status === 'available' ? '✓ Disponible' : '✗ Non disponible'}
                     </span>
                   )}
@@ -174,10 +173,10 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
           {/* Main Content Area - Two Columns */}
           <div className="overflow-y-auto flex-1">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 p-8">
-              
+
               {/* Left Column - Trainer Info */}
               <div className="lg:col-span-2 space-y-6">
-                
+
                 {/* Basic Info Card */}
                 <div className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl p-6 border border-slate-200">
                   <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
@@ -185,20 +184,24 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
                     Informations de contact
                   </h3>
                   <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl">📧</span>
-                      <div>
-                        <p className="text-sm text-gray-600">Email</p>
-                        <p className="text-gray-900 font-medium">{trainerData.email}</p>
+                    {privacySettings.showEmail !== false && (
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl">📧</span>
+                        <div>
+                          <p className="text-sm text-gray-600">Email</p>
+                          <p className="text-gray-900 font-medium">{trainerData.email}</p>
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl">📱</span>
-                      <div>
-                        <p className="text-sm text-gray-600">Téléphone</p>
-                        <p className="text-gray-900 font-medium">{trainerData.phone}</p>
+                    )}
+                    {(privacySettings.showPhone !== false && trainerData.phone) && (
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl">📱</span>
+                        <div>
+                          <p className="text-sm text-gray-600">Téléphone</p>
+                          <p className="text-gray-900 font-medium">{trainerData.phone}</p>
+                        </div>
                       </div>
-                    </div>
+                    )}
                     {trainerData.hourly_rate && (
                       <div className="flex items-center gap-3">
                         <span className="text-2xl">💰</span>
@@ -219,8 +222,8 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
                     </h3>
                     <div className="flex flex-wrap gap-2">
                       {trainerData.specialties.map((specialty, index) => (
-                        <span 
-                          key={index} 
+                        <span
+                          key={index}
                           className="px-4 py-2 bg-white text-blue-700 rounded-full text-sm font-medium border border-blue-200 hover:bg-blue-50 transition-colors"
                         >
                           {specialty}
@@ -238,9 +241,9 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
                     </h3>
                     <div className="flex flex-wrap gap-3">
                       {trainerData.cv_url && (
-                        <a 
-                          href={trainerData.cv_url} 
-                          target="_blank" 
+                        <a
+                          href={trainerData.cv_url}
+                          target="_blank"
                           rel="noopener noreferrer"
                           className="px-4 py-2 bg-white text-green-700 rounded-lg font-medium border border-green-300 hover:bg-green-50 transition-colors flex items-center gap-2"
                         >
@@ -251,9 +254,9 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
                         </a>
                       )}
                       {trainerData.cv_malek_url && (
-                        <a 
-                          href={trainerData.cv_malek_url} 
-                          target="_blank" 
+                        <a
+                          href={trainerData.cv_malek_url}
+                          target="_blank"
                           rel="noopener noreferrer"
                           className="px-4 py-2 bg-white text-green-700 rounded-lg font-medium border border-green-300 hover:bg-green-50 transition-colors flex items-center gap-2"
                         >
@@ -268,13 +271,13 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
                 )}
 
                 {/* Social Media */}
-                {trainerData.social_media && Object.keys(trainerData.social_media).some(key => trainerData.social_media[key]) && (
+                {(trainerData.linkedin || trainerData.facebook || trainerData.instagram || trainerData.whatsapp) && (
                   <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-xl p-6 border border-indigo-200">
                     <h3 className="text-xl font-bold text-indigo-900 mb-4">🔗 Réseaux sociaux</h3>
                     <div className="flex flex-wrap gap-3">
-                      {trainerData.social_media?.linkedin && (
+                      {(privacySettings.showLinkedin !== false && trainerData.linkedin) && (
                         <a
-                          href={trainerData.social_media.linkedin}
+                          href={trainerData.linkedin}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="px-4 py-2 bg-white text-blue-600 rounded-lg font-medium border border-blue-300 hover:bg-blue-50 transition-colors flex items-center gap-2"
@@ -285,22 +288,22 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
                           LinkedIn
                         </a>
                       )}
-                      {trainerData.social_media?.facebook && (
+                      {(privacySettings.showFacebook !== false && trainerData.facebook) && (
                         <a
-                          href={trainerData.social_media.facebook}
+                          href={trainerData.facebook}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="px-4 py-2 bg-white text-blue-700 rounded-lg font-medium border border-blue-300 hover:bg-blue-50 transition-colors flex items-center gap-2"
                         >
                           <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                            <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.954 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
                           </svg>
                           Facebook
                         </a>
                       )}
-                      {trainerData.social_media?.instagram && (
+                      {(privacySettings.showInstagram !== false && trainerData.instagram) && (
                         <a
-                          href={trainerData.social_media.instagram}
+                          href={trainerData.instagram.startsWith('http') ? trainerData.instagram : `https://instagram.com/${trainerData.instagram.replace('@', '')}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="px-4 py-2 bg-white text-pink-600 rounded-lg font-medium border border-pink-300 hover:bg-pink-50 transition-colors flex items-center gap-2"
@@ -311,34 +314,47 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
                           Instagram
                         </a>
                       )}
-                      {trainerData.social_media?.twitter && (
+                      {(privacySettings.showWhatsapp !== false && trainerData.whatsapp) && (
                         <a
-                          href={trainerData.social_media.twitter}
+                          href={`https://wa.me/${trainerData.whatsapp.replace(/[^\d]/g, '')}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="px-4 py-2 bg-white text-blue-400 rounded-lg font-medium border border-blue-300 hover:bg-blue-50 transition-colors flex items-center gap-2"
+                          className="px-4 py-2 bg-white text-green-600 rounded-lg font-medium border border-green-300 hover:bg-green-50 transition-colors flex items-center gap-2"
                         >
                           <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M23 3a10.9 10.9 0 01-3.14 1.53 4.48 4.48 0 00-7.86 3v1A10.66 10.66 0 013 4s-4 9 5 13a11.64 11.64 0 01-7 2s9 5 20 5a9.5 9.5 0 00-9-5.5c4.75 2.25 9 0 11-4s1-8.5 0-10c-.5-.67-2-1.5-4-1.75z" />
+                            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
                           </svg>
-                          Twitter
+                          WhatsApp
                         </a>
                       )}
                     </div>
                   </div>
                 )}
+
+                {/* Bio / Bibliographie */}
+                {trainerData.bio && (
+                  <div className="bg-gradient-to-br from-amber-50 to-amber-100 rounded-xl p-6 border border-amber-200">
+                    <h3 className="text-xl font-bold text-amber-900 mb-4 flex items-center gap-2">
+                      ✍️ Biographie Professionnelle
+                    </h3>
+                    <p className="text-gray-800 leading-relaxed whitespace-pre-wrap">
+                      {trainerData.bio}
+                    </p>
+                  </div>
+                )}
               </div>
+
 
               {/* Right Column - Actions */}
               <div className="lg:col-span-1 space-y-6">
-                
+
                 {/* Profile Card */}
                 <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-6 border-2 border-purple-300 sticky top-8">
                   <div className="text-center mb-4">
                     <div className="w-24 h-24 mx-auto mb-4 bg-gradient-to-br from-purple-400 to-pink-500 rounded-full flex items-center justify-center text-white text-4xl font-bold overflow-hidden shadow-lg">
-                      {trainerData.photo_url ? (
-                        <img 
-                          src={trainerData.photo_url} 
+                      {(privacySettings.showPhoto !== false && trainerData.photo_url) ? (
+                        <img
+                          src={trainerData.photo_url}
                           alt={`${trainerData.first_name} ${trainerData.last_name}`}
                           className="w-full h-full object-cover"
                         />
@@ -415,7 +431,7 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
                 {showReviewForm && (
                   <div className="bg-blue-50 rounded-xl p-5 border-2 border-blue-200 space-y-4">
                     <h5 className="font-bold text-blue-900 text-lg">Laisser un avis</h5>
-                    
+
                     <div>
                       <label className="block text-sm font-medium text-blue-900 mb-2">Votre note *</label>
                       <div className="flex gap-2">
@@ -423,18 +439,17 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
                           <button
                             key={rating}
                             onClick={() => setReviewData({ ...reviewData, rating })}
-                            className={`flex-1 py-2 px-2 rounded-lg font-bold transition-all text-sm ${
-                              reviewData.rating === rating
-                                ? 'bg-yellow-400 text-white shadow-lg scale-110'
-                                : 'bg-white border border-yellow-300 text-yellow-600 hover:border-yellow-400'
-                            }`}
+                            className={`flex-1 py-2 px-2 rounded-lg font-bold transition-all text-sm ${reviewData.rating === rating
+                              ? 'bg-yellow-400 text-white shadow-lg scale-110'
+                              : 'bg-white border border-yellow-300 text-yellow-600 hover:border-yellow-400'
+                              }`}
                           >
                             {rating}★
                           </button>
                         ))}
                       </div>
                     </div>
-                    
+
                     <div>
                       <label className="block text-sm font-medium text-blue-900 mb-2">Commentaire *</label>
                       <textarea
@@ -447,7 +462,7 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
                       />
                       <p className="text-xs text-blue-600 mt-1">{reviewData.comment.length}/500</p>
                     </div>
-                    
+
                     <div className="flex gap-2">
                       <button
                         onClick={handleSubmitReview}
@@ -480,8 +495,8 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {currentReviews.map(review => (
-                    <div 
-                      key={review.id} 
+                    <div
+                      key={review.id}
                       className="bg-gradient-to-br from-white to-gray-50 border border-gray-200 p-5 rounded-xl shadow-sm hover:shadow-lg transition-all duration-200 transform hover:scale-105"
                     >
                       <div className="flex items-start justify-between mb-3">
@@ -514,8 +529,8 @@ const TrainerProfileModal = ({ trainer, reviews, onClose }) => {
               </div>
             )}
           </div>
-        </div>
-      </div>
+        </div >
+      </div >
     </>
   );
 };

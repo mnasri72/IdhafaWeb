@@ -197,7 +197,7 @@ const runMigrations = async () => {
     try {
       const countResult = await pool.query('SELECT COUNT(*) FROM reviews');
       const reviewCount = countResult.rows[0].count;
-      
+
       if (reviewCount === 0) {
         await pool.query(`
           INSERT INTO reviews (trainer_id, user_id, rating, comment, author_name, company_name)
@@ -349,7 +349,8 @@ const runMigrations = async () => {
       ADD COLUMN IF NOT EXISTS years_experience INTEGER DEFAULT NULL,
       ADD COLUMN IF NOT EXISTS domain_focus VARCHAR(255) DEFAULT NULL,
       ADD COLUMN IF NOT EXISTS certifications TEXT DEFAULT NULL,
-      ADD COLUMN IF NOT EXISTS bio TEXT DEFAULT NULL
+      ADD COLUMN IF NOT EXISTS bio TEXT DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS availability_date DATE DEFAULT NULL
     `);
     console.log('✓ Added extended profile fields to trainers table');
   } catch (err) {

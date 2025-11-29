@@ -72,6 +72,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/trainings', trainingsRoutes);
 app.use('/api/tenders', tendersRoutes);
 app.use('/api/trainers', trainersRoutes);
+app.use('/api/appels-offres', tendersRoutes); // Alias for tenders
 app.use('/api/trainers-profile', trainersProfileRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/companies', companiesRoutes);

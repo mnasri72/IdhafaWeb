@@ -14,14 +14,14 @@ export const getPrivacySettings = () => api.get('/trainers/settings/privacy').th
 export const updatePrivacySettings = (payload) => api.put('/trainers/settings/privacy', payload).then(r => r.data);
 
 // Profile Information
-export const getTrainerProfile = () => api.get('/trainers/profile').then(r => r.data);
-export const updateTrainerProfile = (payload) => api.put('/trainers/profile', payload).then(r => r.data);
+export const getTrainerProfile = () => api.get('/trainers-profile/profile').then(r => r.data);
+export const updateTrainerProfile = (payload) => api.put('/trainers-profile/profile', payload).then(r => r.data);
 
 // Profile Photo
-export const updateTrainerPhoto = (photo) => api.put('/trainers/profile/photo', { photo }).then(r => r.data);
+export const updateTrainerPhoto = (photo) => api.put('/trainers-profile/profile/photo', { photo }).then(r => r.data);
 
 // Extended Profile Fields
-export const updateProfileInfo = (payload) => api.put('/trainers/profile/info', payload).then(r => r.data);
+export const updateProfileInfo = (payload) => api.put('/trainers-profile/profile/info', payload).then(r => r.data);
 
 // Invitations
 export const getInvitationsReceived = () => api.get('/trainers/invitations/received').then(r => r.data);
@@ -29,7 +29,7 @@ export const respondInvitation = (id, status) => api.put(`/trainers/invitations/
 export const getInvitationsSent = () => api.get('/trainers/invitations/sent').then(r => r.data);
 
 // Profile Views
-export const getProfileViews = () => api.get('/trainers/profile/views').then(r => r.data);
+export const getProfileViews = () => api.get('/trainers-profile/profile/views').then(r => r.data);
 
 // Domain Suggestions
 export const submitDomainSuggestion = (domains) => api.post('/trainers/domain-suggestions', { domains }).then(r => r.data);

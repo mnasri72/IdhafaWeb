@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
 import api from '../services/api';
 import TrainingModal from '../components/TrainingModal';
+import TrainerProfileModal from '../components/TrainerProfileModal';
 import TrainerProfileInfo from '../components/TrainerProfileInfo';
 import ProfilePrivacySettings from '../components/ProfilePrivacySettings';
 import Portfolio from '../components/Portfolio';
@@ -20,6 +21,7 @@ const TrainerProfile = () => {
   const [editMode, setEditMode] = useState(false);
   const [trainerData, setTrainerData] = useState(null);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
 
   // Profile Image
   const [profileImagePreview, setProfileImagePreview] = useState(null);
@@ -59,13 +61,52 @@ const TrainerProfile = () => {
   const [domainSuggestion, setDomainSuggestion] = useState('');
   const [submittedDomains, setSubmittedDomains] = useState([]);
 
+  // Privacy Settings
+  const [privacySettings, setPrivacySettings] = useState({
+    showPhone: true,
+    showEmail: true,
+    showPhoto: true,
+    showRating: true,
+    showAvailability: true,
+    showInstagram: true,
+    showFacebook: true,
+    showLinkedin: true,
+    showWhatsapp: true
+  });
+
   useEffect(() => {
     loadTrainerData();
+    loadPrivacySettings();
   }, []);
+
+  const loadPrivacySettings = async () => {
+    try {
+      const response = await api.get('/trainers-profile/settings/privacy');
+      if (response.data.privacy) {
+        setPrivacySettings(response.data.privacy);
+      }
+    } catch (error) {
+      console.error('Failed to load privacy settings:', error);
+    }
+  };
+
+  const handlePrivacyToggle = async (field) => {
+    const newSettings = { ...privacySettings, [field]: !privacySettings[field] };
+    setPrivacySettings(newSettings);
+    try {
+      await api.put('/trainers-profile/settings/privacy', newSettings);
+      toast.show('Paramètre de confidentialité mis à jour', 'success');
+    } catch (error) {
+      console.error('Failed to update privacy setting:', error);
+      toast.show('Erreur lors de la mise à jour', 'error');
+      // Revert on error
+      setPrivacySettings(prev => ({ ...prev, [field]: !prev[field] }));
+    }
+  };
 
   const loadTrainerData = async () => {
     try {
-      const response = await api.get('/trainers/profile');
+      const response = await api.get('/trainers-profile/profile');
       if (response.data.trainer) {
         const trainer = response.data.trainer;
         setTrainerData(trainer);
@@ -147,9 +188,11 @@ const TrainerProfile = () => {
   };
 
   const handleSavePersonalInfo = async (formData) => {
+    console.log('handleSavePersonalInfo called with:', formData);
     setLoading(true);
     try {
-      await api.put('/trainers/profile', {
+      console.log('Sending PUT request to /trainers-profile/profile...');
+      const payload = {
         phone: formData.phone,
         phone2: formData.phone2,
         address: formData.address,
@@ -157,7 +200,7 @@ const TrainerProfile = () => {
         username: formData.username,
         hourlyRate: formData.hourlyRate ? parseFloat(formData.hourlyRate) : null,
         availability: formData.availability,
-        availability_date: formData.availability_date,
+        availability_date: formData.availability_date || null,
         yearsExperience: formData.yearsExperience || null,
         domainFocus: formData.domainFocus || null,
         certifications: formData.certifications || null,
@@ -167,15 +210,22 @@ const TrainerProfile = () => {
         linkedin: formData.linkedin || null,
         whatsapp: formData.whatsapp || null,
         specialties: specialties
-      });
+      };
+      console.log('Payload:', payload);
+
+      const response = await api.put('/trainers-profile/profile', payload);
+      console.log('Response received:', response);
+
       toast.show('Profil mis à jour avec succès', 'success');
       // Refresh trainer data and switch to card display mode
       await loadTrainerData();
       setEditMode(false);
     } catch (error) {
       console.error('Failed to update profile:', error);
-      toast.show('Erreur lors de la mise à jour', 'error');
+      console.error('Error response:', error.response);
+      toast.show('Erreur lors de la mise à jour: ' + (error.response?.data?.error || error.message), 'error');
     } finally {
+      console.log('Setting loading to false');
       setLoading(false);
     }
   };
@@ -220,10 +270,14 @@ const TrainerProfile = () => {
             <div className="flex flex-col items-center gap-4">
               <div className="relative">
                 <div className="w-40 h-40 rounded-full bg-white/20 backdrop-blur-sm border-4 border-white shadow-2xl flex items-center justify-center overflow-hidden">
-                  {profileImagePreview ? (
-                    <img src={profileImagePreview} alt="Profile" className="w-full h-full object-cover" />
+                  {privacySettings.showPhoto ? (
+                    profileImagePreview ? (
+                      <img src={profileImagePreview} alt="Profile" className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-6xl font-bold text-white/80">{getInitials()}</span>
+                    )
                   ) : (
-                    <span className="text-6xl font-bold text-white/80">{getInitials()}</span>
+                    <span className="text-6xl font-bold text-white/80">🔒</span>
                   )}
                 </div>
                 {editMode && (
@@ -242,7 +296,7 @@ const TrainerProfile = () => {
               </div>
               <div className="text-center">
                 <div className="flex justify-center gap-1 mb-1">
-                  {[1, 2, 3, 4, 5].map(i => (
+                  {privacySettings.showRating && [1, 2, 3, 4, 5].map(i => (
                     <svg key={i} className="w-4 h-4 text-yellow-300" fill="currentColor" viewBox="0 0 20 20">
                       <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                     </svg>
@@ -259,14 +313,16 @@ const TrainerProfile = () => {
               </h1>
               <p className="text-purple-100 text-lg mb-6">Expert en Développement &amp; Formation</p>
               <div className="flex flex-wrap gap-6 justify-center md:justify-start">
-                <div className="flex items-center gap-2">
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z"></path>
-                    <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"></path>
-                  </svg>
-                  <span className="text-purple-100">{personalInfo.email}</span>
-                </div>
-                {personalInfo.phone && (
+                {privacySettings.showEmail && (
+                  <div className="flex items-center gap-2">
+                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z"></path>
+                      <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"></path>
+                    </svg>
+                    <span className="text-purple-100">{personalInfo.email}</span>
+                  </div>
+                )}
+                {(privacySettings.showPhone && personalInfo.phone) && (
                   <div className="flex items-center gap-2">
                     <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                       <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773c.423 1.157 1.03 2.268 1.82 3.278l.91-.667a1 1 0 011.222.167l3.71 3.71a1 1 0 01.167 1.222l-.667.91c1.01.79 2.12 1.397 3.278 1.82l.773-1.548a1 1 0 011.06-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2.694a13 13 0 01-13-13V3z"></path>
@@ -333,9 +389,8 @@ const TrainerProfile = () => {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
-                    activeTab === tab.id ? 'bg-purple-50 text-purple-700 font-semibold' : 'text-gray-700 hover:bg-gray-50'
-                  }`}
+                  className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${activeTab === tab.id ? 'bg-purple-50 text-purple-700 font-semibold' : 'text-gray-700 hover:bg-gray-50'
+                    }`}
                 >
                   <span className="text-lg">{tab.icon}</span>
                   <span>{tab.label}</span>
@@ -348,7 +403,10 @@ const TrainerProfile = () => {
           <section className="flex-1 bg-white rounded-lg shadow-md p-8">
             {/* Dashboard Tab */}
             {activeTab === 'dashboard' && (
-              <TrainerDashboard />
+              <TrainerDashboard
+                setActiveTab={setActiveTab}
+                onShowPreview={() => setShowPreview(true)}
+              />
             )}
 
             {/* Personal Info Tab */}
@@ -360,6 +418,8 @@ const TrainerProfile = () => {
                 toggleEditMode={toggleEditMode}
                 onSave={handleSavePersonalInfo}
                 loading={loading}
+                privacySettings={privacySettings}
+                onPrivacyToggle={handlePrivacyToggle}
               />
             )}
 
@@ -530,11 +590,10 @@ const TrainerProfile = () => {
                             <p className="font-medium text-gray-900">{domain.suggestion}</p>
                             <p className="text-xs text-gray-500 mt-1">{domain.date}</p>
                           </div>
-                          <span className={`text-xs font-semibold px-3 py-1 rounded-full capitalize ${
-                            domain.status === 'approved' ? 'bg-green-100 text-green-800' :
+                          <span className={`text-xs font-semibold px-3 py-1 rounded-full capitalize ${domain.status === 'approved' ? 'bg-green-100 text-green-800' :
                             domain.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                            'bg-yellow-100 text-yellow-800'
-                          }`}>
+                              'bg-yellow-100 text-yellow-800'
+                            }`}>
                             {domain.status === 'pending' ? 'En attente' : domain.status === 'approved' ? 'Approuvé' : 'Rejeté'}
                           </span>
                         </div>
@@ -544,9 +603,20 @@ const TrainerProfile = () => {
                 )}
               </div>
             )}
+
+
           </section>
         </div>
       </div>
+      {/* Public Profile Preview Modal */}
+      {showPreview && trainerData && (
+        <TrainerProfileModal
+          trainer={trainerData}
+          reviews={[]} // You might want to fetch real reviews here if available in trainerData
+          onClose={() => setShowPreview(false)}
+          privacySettings={privacySettings}
+        />
+      )}
     </div>
   );
 };
