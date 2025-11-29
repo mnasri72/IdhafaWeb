@@ -452,19 +452,6 @@ router.get('/profile', authenticate, async (req, res) => {
 
     // Join with users table to get user fields
     // Note: t.* includes phone2, address, etc. from trainers table
-    const result = await pool.query(
-      `SELECT
-    t.*,
-      u.phone,
-      u.cin,
-      u.email,
-      u.first_name,
-      u.last_name
-       FROM trainers t
-       JOIN users u ON t.user_id = u.id
-       WHERE t.user_id = $1`,
-      [req.user.id]
-    );
 
     if (result.rows.length === 0) {
       // Return empty trainer profile with user data

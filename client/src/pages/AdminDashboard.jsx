@@ -212,6 +212,21 @@ const AdminDashboard = () => {
     setLoading(true);
     try {
       const response = await trainersAPI.getAll({ page, limit: trainerLimit, search });
+      // Note: The public API might not return 'can_create_trainings'. We need to fetch it separately or update the public API.
+      // Better approach: Let's fetch the full trainer details including permissions for the admin view.
+      // But for now, let's assume we need to update the admin-specific fetch if it exists, or rely on the public one and maybe extend it for admins?
+      // Actually, the AdminDashboard uses `trainersAPI.getAll` which calls `GET /api/trainers`.
+      // Let's check `GET /api/trainers` in `server/src/routes/trainers.js`.
+      // It filters fields.
+
+      // Instead of modifying the public `GET /api/trainers`, let's add a specific admin route or modify `GET /api/admin/users` to include trainer info?
+      // `GET /api/admin/users` returns users, not trainer specific fields easily.
+
+      // Let's add a new route `GET /api/admin/trainers` to get full trainer details for admin.
+      // OR, let's modify `GET /api/trainers` to return `can_create_trainings` ONLY if the requester is admin.
+
+      // Let's modify `server/src/routes/trainers.js` first to include the field if admin.
+
       setTrainers(response.data.trainers || []);
       const pagination = response.data.pagination || { totalPages: 1 };
       setTrainerTotalPages(pagination.totalPages || 1);
@@ -239,12 +254,12 @@ const AdminDashboard = () => {
     if (!users || users.length === 0) return toast.show('Aucun utilisateur à exporter', 'info');
     const headers = ['id', 'first_name', 'last_name', 'email', 'role', 'is_approved', 'subscription_status', 'created_at'];
     const rows = users.map(u => [u.id, u.first_name || '', u.last_name || '', u.email || '', u.role || '', u.is_approved || false, u.subscription_status || '', u.created_at || '']);
-    const csv = [headers.join(','), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(','))].join('\n');
+    const csv = [headers.join(','), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `users_export_${new Date().toISOString().slice(0,10)}.csv`;
+    a.download = `users_export_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -253,13 +268,19 @@ const AdminDashboard = () => {
 
   /* ---------------- Trainer admin actions ---------------- */
   const onApproveTrainer = async (trainer) => {
-    if (!trainer?.user_id) return toast.show('Impossible: user id manquant', 'error');
+    console.log('onApproveTrainer called for:', trainer);
+    if (!trainer?.user_id) {
+      console.error('Missing user_id for trainer:', trainer);
+      return toast.show('Impossible: user id manquant', 'error');
+    }
     try {
       setRowLoadingId(trainer.user_id);
+      console.log('Calling adminAPI.approveUser with:', trainer.user_id);
       await adminAPI.approveUser(trainer.user_id);
+      console.log('Approve success, refreshing...');
       await fetchTrainersPage();
     } catch (e) {
-      console.error(e);
+      console.error('Approve failed:', e);
       toast.show("Échec de l'approbation", 'error');
     } finally {
       setRowLoadingId(null);
@@ -267,6 +288,7 @@ const AdminDashboard = () => {
   };
 
   const onRejectTrainer = async (trainer) => {
+    console.log('onRejectTrainer called for:', trainer);
     if (!trainer?.user_id) return toast.show('Impossible: user id manquant', 'error');
     try {
       setRowLoadingId(trainer.user_id);
@@ -281,6 +303,7 @@ const AdminDashboard = () => {
   };
 
   const onDeleteTrainer = async (trainer) => {
+    console.log('onDeleteTrainer called for:', trainer);
     if (!trainer?.user_id) return toast.show('Impossible: user id manquant', 'error');
     if (!confirm('Supprimer ce formateur (utilisateur) ? Cette action supprimera aussi ses données.')) return;
     try {
@@ -394,9 +417,8 @@ const AdminDashboard = () => {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
-                    activeTab === tab.id ? 'bg-indigo-50 text-indigo-700 font-semibold' : 'text-gray-700 hover:bg-gray-50'
-                  }`}
+                  className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${activeTab === tab.id ? 'bg-indigo-50 text-indigo-700 font-semibold' : 'text-gray-700 hover:bg-gray-50'
+                    }`}
                 >
                   <span className="text-lg">{tab.icon}</span>
                   <span>{tab.label}</span>
@@ -408,543 +430,563 @@ const AdminDashboard = () => {
           {/* Content (right) */}
           <section className="flex-1 bg-white rounded-2xl shadow-lg overflow-hidden">
             <div className="p-8">
-          {/* Users Tab */}
-          {activeTab === 'users' && (
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-semibold">Gestion des Utilisateurs</h2>
-                <div className="flex gap-2">
-                  <button
-                    className="btn-secondary"
-                    onClick={() => exportUsersCSV()}
-                  >Exporter CSV</button>
-                  <button
-                    className="btn-primary"
-                    onClick={() => setShowAddUserModal(true)}
-                  >+ Ajouter Utilisateur</button>
-                </div>
-              </div>
-
-              <div className="mb-4 flex gap-4">
-                <input
-                  type="text"
-                  placeholder="Rechercher un utilisateur..."
-                  className="input-field flex-1"
-                  value={usersSearch}
-                  onChange={(e) => setUsersSearch(e.target.value)}
-                />
-                <div style={{ width: 240 }}>
-                  <SearchableSelect
-                    options={[
-                      { value: '', label: 'Tous les rôles' },
-                      { value: 'student', label: 'Étudiants' },
-                      { value: 'company', label: 'Entreprises' },
-                      { value: 'trainer', label: 'Formateurs' },
-                      { value: 'admin', label: 'Administrateurs' }
-                    ]}
-                    value={usersRoleFilter}
-                    onChange={(v) => { setUsersRoleFilter(v); setUsersPage(1); }}
-                    placeholder="Rôle..."
-                  />
-                </div>
-                <div style={{ width: 240 }}>
-                  <SearchableSelect
-                    options={[
-                      { value: '', label: 'Tous les statuts' },
-                      { value: 'approved', label: 'Approuvés' },
-                      { value: 'pending', label: 'En attente' },
-                      { value: 'rejected', label: 'Rejetés' }
-                    ]}
-                    value={usersStatusFilter}
-                    onChange={(v) => { setUsersStatusFilter(v); setUsersPage(1); }}
-                    placeholder="Statut..."
-                  />
-                </div>
-              </div>
-
-              {loading ? (
-                <div className="text-center py-12">Chargement...</div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">ID</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Nom</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Rôle</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Abonnement</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {users.map(user => (
-                        <tr key={user.id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 text-sm">{user.id}</td>
-                          <td className="px-4 py-3 text-sm">{user.first_name} {user.last_name}</td>
-                          <td className="px-4 py-3 text-sm">{user.email}</td>
-                          <td className="px-4 py-3 text-sm">
-                            <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
-                              {user.role}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-sm">
-                            {statusPill(user.approval_status, user.is_approved)}
-                          </td>
-                          <td className="px-4 py-3 text-sm capitalize">{user.subscription_status}</td>
-                          <td className="px-4 py-3 text-sm">
-                            <div className="flex gap-2 items-center flex-wrap">
-                              <button
-                                className="text-blue-600 hover:text-blue-700 disabled:opacity-50 text-xs px-2 py-1 rounded hover:bg-blue-50"
-                                disabled={rowLoadingId === user.id}
-                                onClick={() => onEditUserRole(user)}
-                              >
-                                ✏️ Rôle
-                              </button>
-                              {(user.approval_status === 'approved' || user.is_approved) ? (
-                                <>
-                                  <button
-                                    className="text-amber-600 hover:text-amber-700 disabled:opacity-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onUnapproveToPending(user.id)}
-                                  >
-                                    Désapprouver
-                                  </button>
-                                  <button
-                                    className="text-red-600 hover:text-red-700 disabled:opacity-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onRejectSoft(user.id)}
-                                  >
-                                    Rejeter
-                                  </button>
-                                </>
-                              ) : user.approval_status === 'rejected' ? (
-                                <>
-                                  <button
-                                    className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onApprove(user.id)}
-                                  >
-                                    Ré-approuver
-                                  </button>
-                                  <button
-                                    className="text-red-600 hover:text-red-700 disabled:opacity-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onDeleteUser(user.id)}
-                                  >
-                                    Supprimer
-                                  </button>
-                                </>
-                              ) : (
-                                <>
-                                  <button
-                                    className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onApprove(user.id)}
-                                  >
-                                    Approuver
-                                  </button>
-                                  <button
-                                    className="text-red-600 hover:text-red-700 disabled:opacity-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onRejectSoft(user.id)}
-                                  >
-                                    Rejeter
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {/* Pagination controls for users (server-side) */}
-              <div className="flex items-center justify-between mt-4">
+              {/* Users Tab */}
+              {activeTab === 'users' && (
                 <div>
-                  Page {usersPage} / {usersTotalPages}
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    className="btn-secondary"
-                    onClick={() => fetchUsersPage(Math.max(1, usersPage - 1), usersSearch, usersRoleFilter, usersStatusFilter)}
-                    disabled={usersPage <= 1}
-                  >Précédent</button>
-                  <button
-                    className="btn-secondary"
-                    onClick={() => fetchUsersPage(Math.min(usersTotalPages, usersPage + 1), usersSearch, usersRoleFilter, usersStatusFilter)}
-                    disabled={usersPage >= usersTotalPages}
-                  >Suivant</button>
-                </div>
-              </div>
-              {/* Add User Modal */}
-              {showAddUserModal && (
-                <AddUserModal
-                  onClose={() => setShowAddUserModal(false)}
-                  onSuccess={() => { setShowAddUserModal(false); fetchUsersPage(1, usersSearch, usersRoleFilter, usersStatusFilter); }}
-                />
-              )}
-              {/* Edit User Role Modal */}
-              {editingUserRole && (
-                <EditUserRoleModal
-                  user={editingUserRole}
-                  onClose={() => setEditingUserRole(null)}
-                  onSuccess={onUserRoleUpdateSuccess}
-                />
-              )}
-            </div>
-          )}
-
-          {/* Trainings Tab */}
-          {activeTab === 'trainings' && (
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-semibold">Gestion des Formations</h2>
-                <button
-                  onClick={() => setShowCreateModal(true)}
-                  className="btn-primary"
-                >
-                  + Ajouter Formation
-                </button>
-              </div>
-
-              {loading ? (
-                <div className="text-center py-12">Chargement...</div>
-              ) : (
-                <div className="grid gap-4">
-                  {trainings.map(training => (
-                    <div key={training.id} className="bg-gray-50 p-4 rounded-lg">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <h3 className="text-lg font-semibold mb-1">{training.title}</h3>
-                          <p className="text-sm text-gray-600 mb-2 line-clamp-2">{training.description}</p>
-                          <div className="flex flex-wrap gap-2 text-sm">
-                            <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded">
-                              {training.category_name}
-                            </span>
-                            <span className="px-2 py-1 bg-gray-200 rounded">
-                              {training.level}
-                            </span>
-                            <span className="px-2 py-1 bg-gray-200 rounded">
-                              {training.price ? `${training.price} DT` : 'Gratuit'}
-                            </span>
-                            <span className="px-2 py-1 bg-gray-200 rounded">
-                              {training.views} vues
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex gap-2 ml-4">
-                          <button
-                            onClick={() => setEditingItem(training)}
-                            className="btn-secondary text-sm"
-                          >
-                            Modifier
-                          </button>
-                          <button
-                            onClick={() => handleDeleteTraining(training.id)}
-                            className="bg-red-100 text-red-700 px-3 py-1 rounded hover:bg-red-200 text-sm"
-                          >
-                            Supprimer
-                          </button>
-                        </div>
-                      </div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Gestion des Utilisateurs</h2>
+                    <div className="flex gap-2">
+                      <button
+                        className="btn-secondary"
+                        onClick={() => exportUsersCSV()}
+                      >Exporter CSV</button>
+                      <button
+                        className="btn-primary"
+                        onClick={() => setShowAddUserModal(true)}
+                      >+ Ajouter Utilisateur</button>
                     </div>
-                  ))}
-                </div>
-              )}
+                  </div>
 
-              {(showCreateModal || editingItem) && (
-                <TrainingFormModal
-                  training={editingItem}
-                  categories={categories}
-                  onClose={() => {
-                    setShowCreateModal(false);
-                    setEditingItem(null);
-                  }}
-                  onSuccess={() => {
-                    setShowCreateModal(false);
-                    setEditingItem(null);
-                    fetchTrainings();
-                  }}
-                />
-              )}
-            </div>
-          )}
-
-          {/* Tenders Tab */}
-          {activeTab === 'tenders' && (
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-semibold">Gestion des Appels d'Offres</h2>
-                <button
-                  onClick={() => setShowCreateTenderModal(true)}
-                  className="btn-primary"
-                >
-                  + Ajouter Appel d'Offre
-                </button>
-              </div>
-
-              {loading ? (
-                <div className="text-center py-12">Chargement...</div>
-              ) : (
-                <div className="grid gap-4">
-                  {tenders.map(tender => (
-                    <div key={tender.id} className="bg-gray-50 p-4 rounded-lg">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <h3 className="text-lg font-semibold mb-1">{tender.title}</h3>
-                          <p className="text-sm text-gray-600 mb-2">{tender.company_name}</p>
-                          <div className="flex gap-4 text-sm">
-                            <span>📍 {tender.location}</span>
-                            <span>📅 {new Date(tender.deadline).toLocaleDateString('fr-FR')}</span>
-                            <span>👁️ {tender.views} vues</span>
-                          </div>
-                        </div>
-                        <div className="flex gap-2 ml-4">
-                          <button
-                            onClick={() => setEditingTender(tender)}
-                            className="btn-secondary text-sm"
-                          >
-                            Modifier
-                          </button>
-                          <button
-                            onClick={() => handleDeleteTender(tender.id)}
-                            className="bg-red-100 text-red-700 px-3 py-1 rounded hover:bg-red-200 text-sm"
-                          >
-                            Supprimer
-                          </button>
-                        </div>
-                      </div>
+                  <div className="mb-4 flex gap-4">
+                    <input
+                      type="text"
+                      placeholder="Rechercher un utilisateur..."
+                      className="input-field flex-1"
+                      value={usersSearch}
+                      onChange={(e) => setUsersSearch(e.target.value)}
+                    />
+                    <div style={{ width: 240 }}>
+                      <SearchableSelect
+                        options={[
+                          { value: '', label: 'Tous les rôles' },
+                          { value: 'student', label: 'Étudiants' },
+                          { value: 'company', label: 'Entreprises' },
+                          { value: 'trainer', label: 'Formateurs' },
+                          { value: 'admin', label: 'Administrateurs' }
+                        ]}
+                        value={usersRoleFilter}
+                        onChange={(v) => { setUsersRoleFilter(v); setUsersPage(1); }}
+                        placeholder="Rôle..."
+                      />
                     </div>
-                  ))}
-                </div>
-              )}
+                    <div style={{ width: 240 }}>
+                      <SearchableSelect
+                        options={[
+                          { value: '', label: 'Tous les statuts' },
+                          { value: 'approved', label: 'Approuvés' },
+                          { value: 'pending', label: 'En attente' },
+                          { value: 'rejected', label: 'Rejetés' }
+                        ]}
+                        value={usersStatusFilter}
+                        onChange={(v) => { setUsersStatusFilter(v); setUsersPage(1); }}
+                        placeholder="Statut..."
+                      />
+                    </div>
+                  </div>
 
-              {(showCreateTenderModal || editingTender) && (
-                <TenderFormModal
-                  tender={editingTender}
-                  categories={tenderCategories}
-                  onClose={() => {
-                    setShowCreateTenderModal(false);
-                    setEditingTender(null);
-                  }}
-                  onSuccess={() => {
-                    setShowCreateTenderModal(false);
-                    setEditingTender(null);
-                    fetchTenders();
-                  }}
-                />
-              )}
-            </div>
-          )}
-
-          {/* Trainers Tab */}
-          {activeTab === 'trainers' && (
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-semibold">Gestion des Formateurs</h2>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Rechercher un formateur..."
-                    className="input-field"
-                    value={trainerSearch}
-                    onChange={(e) => setTrainerSearch(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') fetchTrainersPage(1, trainerSearch); }}
-                  />
-                  <button onClick={() => fetchTrainersPage(1, trainerSearch)} className="btn-secondary">Rechercher</button>
-                  <button onClick={() => { setTrainerSearch(''); setTrainerPage(1); fetchTrainersPage(1, ''); }} className="btn-secondary">Réinitialiser</button>
-                  <button onClick={() => fetchTrainersPage(1, trainerSearch)} className="btn-secondary">Actualiser</button>
-                </div>
-              </div>
-
-              {loading ? (
-                <div className="text-center py-12">Chargement...</div>
-              ) : (
-                <div className="grid gap-4">
-                  {trainers.length === 0 ? (
-                    <div className="text-gray-600">Aucun formateur trouvé.</div>
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
                   ) : (
-                    trainers.map(trainer => (
-                      <div key={trainer.id} className="bg-gray-50 p-4 rounded-lg">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <h3 className="text-lg font-semibold mb-1">{trainer.first_name} {trainer.last_name}</h3>
-                            <p className="text-sm text-gray-600 mb-2">{trainer.email}</p>
-                            <div className="flex flex-wrap gap-2 text-sm mb-2">
-                              {Array.isArray(trainer.specialties) ? (
-                                trainer.specialties.slice(0,4).map((s, i) => (
-                                  <span key={i} className="px-2 py-1 bg-blue-100 text-blue-800 rounded">{s}</span>
-                                ))
-                              ) : null}
-                            </div>
-                            <div className="flex gap-4 text-sm">
-                              <span>⭐ {trainer.rating || 0}</span>
-                              <span>🛠️ {trainer.intervention_count || 0} interventions</span>
-                              <span>👁️ {trainer.views || 0} vues</span>
-                            </div>
-                          </div>
-                          <div className="flex gap-2 ml-4">
-                            <button
-                              className="btn-secondary text-sm"
-                              onClick={() => openTrainerProfile(trainer)}
-                            >
-                              Voir Profil
-                            </button>
-                            <button
-                              className="px-3 py-1 rounded bg-green-100 text-green-800 text-sm"
-                              onClick={() => onApproveTrainer(trainer)}
-                              disabled={rowLoadingId === trainer.user_id}
-                            >
-                              {rowLoadingId === trainer.user_id ? '...' : 'Approuver'}
-                            </button>
-                            <button
-                              className="px-3 py-1 rounded bg-yellow-100 text-yellow-800 text-sm"
-                              onClick={() => onRejectTrainer(trainer)}
-                              disabled={rowLoadingId === trainer.user_id}
-                            >
-                              {rowLoadingId === trainer.user_id ? '...' : 'Rejeter'}
-                            </button>
-                            <button
-                              className="px-3 py-1 rounded bg-red-100 text-red-700 text-sm"
-                              onClick={() => onDeleteTrainer(trainer)}
-                              disabled={rowLoadingId === trainer.user_id}
-                            >
-                              {rowLoadingId === trainer.user_id ? '...' : 'Supprimer'}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">ID</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Nom</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Rôle</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Abonnement</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {users.map(user => (
+                            <tr key={user.id} className="hover:bg-gray-50">
+                              <td className="px-4 py-3 text-sm">{user.id}</td>
+                              <td className="px-4 py-3 text-sm">{user.first_name} {user.last_name}</td>
+                              <td className="px-4 py-3 text-sm">{user.email}</td>
+                              <td className="px-4 py-3 text-sm">
+                                <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
+                                  {user.role}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-sm">
+                                {statusPill(user.approval_status, user.is_approved)}
+                              </td>
+                              <td className="px-4 py-3 text-sm capitalize">{user.subscription_status}</td>
+                              <td className="px-4 py-3 text-sm">
+                                <div className="flex gap-2 items-center flex-wrap">
+                                  <button
+                                    className="text-blue-600 hover:text-blue-700 disabled:opacity-50 text-xs px-2 py-1 rounded hover:bg-blue-50"
+                                    disabled={rowLoadingId === user.id}
+                                    onClick={() => onEditUserRole(user)}
+                                  >
+                                    ✏️ Rôle
+                                  </button>
+                                  {(user.approval_status === 'approved' || user.is_approved) ? (
+                                    <>
+                                      <button
+                                        className="text-amber-600 hover:text-amber-700 disabled:opacity-50"
+                                        disabled={rowLoadingId === user.id}
+                                        onClick={() => onUnapproveToPending(user.id)}
+                                      >
+                                        Désapprouver
+                                      </button>
+                                      <button
+                                        className="text-red-600 hover:text-red-700 disabled:opacity-50"
+                                        disabled={rowLoadingId === user.id}
+                                        onClick={() => onRejectSoft(user.id)}
+                                      >
+                                        Rejeter
+                                      </button>
+                                    </>
+                                  ) : user.approval_status === 'rejected' ? (
+                                    <>
+                                      <button
+                                        className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
+                                        disabled={rowLoadingId === user.id}
+                                        onClick={() => onApprove(user.id)}
+                                      >
+                                        Ré-approuver
+                                      </button>
+                                      <button
+                                        className="text-red-600 hover:text-red-700 disabled:opacity-50"
+                                        disabled={rowLoadingId === user.id}
+                                        onClick={() => onDeleteUser(user.id)}
+                                      >
+                                        Supprimer
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <button
+                                        className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
+                                        disabled={rowLoadingId === user.id}
+                                        onClick={() => onApprove(user.id)}
+                                      >
+                                        Approuver
+                                      </button>
+                                      <button
+                                        className="text-red-600 hover:text-red-700 disabled:opacity-50"
+                                        disabled={rowLoadingId === user.id}
+                                        onClick={() => onRejectSoft(user.id)}
+                                      >
+                                        Rejeter
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
-
-                  {/* Pagination controls */}
+                  {/* Pagination controls for users (server-side) */}
                   <div className="flex items-center justify-between mt-4">
                     <div>
-                      Page {trainerPage} / {trainerTotalPages}
+                      Page {usersPage} / {usersTotalPages}
                     </div>
                     <div className="flex gap-2">
                       <button
                         className="btn-secondary"
-                        onClick={() => fetchTrainersPage(Math.max(1, trainerPage - 1), trainerSearch)}
-                        disabled={trainerPage <= 1}
+                        onClick={() => fetchUsersPage(Math.max(1, usersPage - 1), usersSearch, usersRoleFilter, usersStatusFilter)}
+                        disabled={usersPage <= 1}
                       >Précédent</button>
                       <button
                         className="btn-secondary"
-                        onClick={() => fetchTrainersPage(Math.min(trainerTotalPages, trainerPage + 1), trainerSearch)}
-                        disabled={trainerPage >= trainerTotalPages}
+                        onClick={() => fetchUsersPage(Math.min(usersTotalPages, usersPage + 1), usersSearch, usersRoleFilter, usersStatusFilter)}
+                        disabled={usersPage >= usersTotalPages}
                       >Suivant</button>
+                    </div>
+                  </div>
+                  {/* Add User Modal */}
+                  {showAddUserModal && (
+                    <AddUserModal
+                      onClose={() => setShowAddUserModal(false)}
+                      onSuccess={() => { setShowAddUserModal(false); fetchUsersPage(1, usersSearch, usersRoleFilter, usersStatusFilter); }}
+                    />
+                  )}
+                  {/* Edit User Role Modal */}
+                  {editingUserRole && (
+                    <EditUserRoleModal
+                      user={editingUserRole}
+                      onClose={() => setEditingUserRole(null)}
+                      onSuccess={onUserRoleUpdateSuccess}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Trainings Tab */}
+              {activeTab === 'trainings' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Gestion des Formations</h2>
+                    <button
+                      onClick={() => setShowCreateModal(true)}
+                      className="btn-primary"
+                    >
+                      + Ajouter Formation
+                    </button>
+                  </div>
+
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="grid gap-4">
+                      {trainings.map(training => (
+                        <div key={training.id} className="bg-gray-50 p-4 rounded-lg">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <h3 className="text-lg font-semibold mb-1">{training.title}</h3>
+                              <p className="text-sm text-gray-600 mb-2 line-clamp-2">{training.description}</p>
+                              <div className="flex flex-wrap gap-2 text-sm">
+                                <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded">
+                                  {training.category_name}
+                                </span>
+                                <span className="px-2 py-1 bg-gray-200 rounded">
+                                  {training.level}
+                                </span>
+                                <span className="px-2 py-1 bg-gray-200 rounded">
+                                  {training.price ? `${training.price} DT` : 'Gratuit'}
+                                </span>
+                                <span className="px-2 py-1 bg-gray-200 rounded">
+                                  {training.views} vues
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex gap-2 ml-4">
+                              <button
+                                onClick={() => setEditingItem(training)}
+                                className="btn-secondary text-sm"
+                              >
+                                Modifier
+                              </button>
+                              <button
+                                onClick={() => handleDeleteTraining(training.id)}
+                                className="bg-red-100 text-red-700 px-3 py-1 rounded hover:bg-red-200 text-sm"
+                              >
+                                Supprimer
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(showCreateModal || editingItem) && (
+                    <TrainingFormModal
+                      training={editingItem}
+                      categories={categories}
+                      onClose={() => {
+                        setShowCreateModal(false);
+                        setEditingItem(null);
+                      }}
+                      onSuccess={() => {
+                        setShowCreateModal(false);
+                        setEditingItem(null);
+                        fetchTrainings();
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Tenders Tab */}
+              {activeTab === 'tenders' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Gestion des Appels d'Offres</h2>
+                    <button
+                      onClick={() => setShowCreateTenderModal(true)}
+                      className="btn-primary"
+                    >
+                      + Ajouter Appel d'Offre
+                    </button>
+                  </div>
+
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="grid gap-4">
+                      {tenders.map(tender => (
+                        <div key={tender.id} className="bg-gray-50 p-4 rounded-lg">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <h3 className="text-lg font-semibold mb-1">{tender.title}</h3>
+                              <p className="text-sm text-gray-600 mb-2">{tender.company_name}</p>
+                              <div className="flex gap-4 text-sm">
+                                <span>📍 {tender.location}</span>
+                                <span>📅 {new Date(tender.deadline).toLocaleDateString('fr-FR')}</span>
+                                <span>👁️ {tender.views} vues</span>
+                              </div>
+                            </div>
+                            <div className="flex gap-2 ml-4">
+                              <button
+                                onClick={() => setEditingTender(tender)}
+                                className="btn-secondary text-sm"
+                              >
+                                Modifier
+                              </button>
+                              <button
+                                onClick={() => handleDeleteTender(tender.id)}
+                                className="bg-red-100 text-red-700 px-3 py-1 rounded hover:bg-red-200 text-sm"
+                              >
+                                Supprimer
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(showCreateTenderModal || editingTender) && (
+                    <TenderFormModal
+                      tender={editingTender}
+                      categories={tenderCategories}
+                      onClose={() => {
+                        setShowCreateTenderModal(false);
+                        setEditingTender(null);
+                      }}
+                      onSuccess={() => {
+                        setShowCreateTenderModal(false);
+                        setEditingTender(null);
+                        fetchTenders();
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Trainers Tab */}
+              {activeTab === 'trainers' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Gestion des Formateurs</h2>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="Rechercher un formateur..."
+                        className="input-field"
+                        value={trainerSearch}
+                        onChange={(e) => setTrainerSearch(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') fetchTrainersPage(1, trainerSearch); }}
+                      />
+                      <button onClick={() => fetchTrainersPage(1, trainerSearch)} className="btn-secondary">Rechercher</button>
+                      <button onClick={() => { setTrainerSearch(''); setTrainerPage(1); fetchTrainersPage(1, ''); }} className="btn-secondary">Réinitialiser</button>
+                      <button onClick={() => fetchTrainersPage(1, trainerSearch)} className="btn-secondary">Actualiser</button>
+                    </div>
+                  </div>
+
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="grid gap-4">
+                      {trainers.length === 0 ? (
+                        <div className="text-gray-600">Aucun formateur trouvé.</div>
+                      ) : (
+                        trainers.map(trainer => (
+                          <div key={trainer.id} className="bg-gray-50 p-4 rounded-lg">
+                            <div className="flex items-start justify-between">
+                              <div className="flex-1">
+                                <h3 className="text-lg font-semibold mb-1">{trainer.first_name} {trainer.last_name}</h3>
+                                <p className="text-sm text-gray-600 mb-2">{trainer.email}</p>
+                                <div className="flex flex-wrap gap-2 text-sm mb-2">
+                                  {Array.isArray(trainer.specialties) ? (
+                                    trainer.specialties.slice(0, 4).map((s, i) => (
+                                      <span key={i} className="px-2 py-1 bg-blue-100 text-blue-800 rounded">{s}</span>
+                                    ))
+                                  ) : null}
+                                </div>
+                                <div className="flex gap-4 text-sm">
+                                  <span>⭐ {trainer.rating || 0}</span>
+                                  <span>🛠️ {trainer.intervention_count || 0} interventions</span>
+                                  <span>👁️ {trainer.views || 0} vues</span>
+                                </div>
+                              </div>
+                              <div className="flex gap-2 ml-4">
+                                <button
+                                  className="btn-secondary text-sm"
+                                  onClick={() => openTrainerProfile(trainer)}
+                                >
+                                  Voir Profil
+                                </button>
+                                <button
+                                  className="px-3 py-1 rounded bg-green-100 text-green-800 text-sm"
+                                  onClick={() => onApproveTrainer(trainer)}
+                                  disabled={rowLoadingId === trainer.user_id}
+                                >
+                                  {rowLoadingId === trainer.user_id ? '...' : 'Approuver'}
+                                </button>
+                                <button
+                                  className={`px-3 py-1 rounded text-sm ${trainer.can_create_trainings !== false ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-600'}`}
+                                  onClick={async () => {
+                                    try {
+                                      setRowLoadingId(trainer.user_id);
+                                      const newPermission = !(trainer.can_create_trainings !== false);
+                                      await adminAPI.updateTrainerPermissions(trainer.id, { can_create_trainings: newPermission });
+                                      toast.show(`Permission ${newPermission ? 'accordée' : 'révoquée'}`, 'success');
+                                      fetchTrainersPage();
+                                    } catch (e) {
+                                      console.error(e);
+                                      toast.show('Erreur lors de la mise à jour', 'error');
+                                    } finally {
+                                      setRowLoadingId(null);
+                                    }
+                                  }}
+                                  disabled={rowLoadingId === trainer.user_id}
+                                >
+                                  {trainer.can_create_trainings !== false ? '✅ Création active' : '🚫 Création bloquée'}
+                                </button>
+                                <button
+                                  className="px-3 py-1 rounded bg-yellow-100 text-yellow-800 text-sm"
+                                  onClick={() => onRejectTrainer(trainer)}
+                                  disabled={rowLoadingId === trainer.user_id}
+                                >
+                                  {rowLoadingId === trainer.user_id ? '...' : 'Rejeter'}
+                                </button>
+                                <button
+                                  className="px-3 py-1 rounded bg-red-100 text-red-700 text-sm"
+                                  onClick={() => onDeleteTrainer(trainer)}
+                                  disabled={rowLoadingId === trainer.user_id}
+                                >
+                                  {rowLoadingId === trainer.user_id ? '...' : 'Supprimer'}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
+
+                      {/* Pagination controls */}
+                      <div className="flex items-center justify-between mt-4">
+                        <div>
+                          Page {trainerPage} / {trainerTotalPages}
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            className="btn-secondary"
+                            onClick={() => fetchTrainersPage(Math.max(1, trainerPage - 1), trainerSearch)}
+                            disabled={trainerPage <= 1}
+                          >Précédent</button>
+                          <button
+                            className="btn-secondary"
+                            onClick={() => fetchTrainersPage(Math.min(trainerTotalPages, trainerPage + 1), trainerSearch)}
+                            disabled={trainerPage >= trainerTotalPages}
+                          >Suivant</button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {showTrainerModal && selectedTrainer && (
+                    <TrainerProfileModal
+                      trainer={selectedTrainer}
+                      reviews={selectedTrainerReviews}
+                      onClose={() => { setShowTrainerModal(false); setSelectedTrainer(null); setSelectedTrainerReviews([]); }}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Orders Tab */}
+              {activeTab === 'orders' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Commandes Virement</h2>
+                    <div className="flex gap-2">
+                      <button className="btn-secondary" onClick={() => fetchOrders(1)}>Actualiser</button>
+                    </div>
+                  </div>
+
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">ID</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Société</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Référence</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Pack</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Montant</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Créée le</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {orders.length === 0 ? (
+                            <tr><td className="px-4 py-6 text-center" colSpan={8}>Aucune commande trouvée.</td></tr>
+                          ) : orders.map(order => (
+                            <tr key={order.id} className="hover:bg-gray-50">
+                              <td className="px-4 py-3 text-sm">{order.id}</td>
+                              <td className="px-4 py-3 text-sm">{order.company_name || order.company?.name || order.company_domain || '—'}</td>
+                              <td className="px-4 py-3 text-sm">{order.order_reference}</td>
+                              <td className="px-4 py-3 text-sm">{order.pack_name}</td>
+                              <td className="px-4 py-3 text-sm">{order.amount ? `${order.amount} DT` : '—'}</td>
+                              <td className="px-4 py-3 text-sm capitalize">{order.status || 'pending'}</td>
+                              <td className="px-4 py-3 text-sm">{order.created_at ? new Date(order.created_at).toLocaleString('fr-FR') : '—'}</td>
+                              <td className="px-4 py-3 text-sm">
+                                <div className="flex gap-2">
+                                  <button
+                                    className="btn-primary text-sm"
+                                    disabled={rowLoadingId === order.id || order.status === 'paid'}
+                                    onClick={() => onActivateOrder(order.id)}
+                                  >
+                                    {rowLoadingId === order.id ? '...' : (order.status === 'paid' ? 'Activé' : 'Activer')}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Stats Tab */}
+              {activeTab === 'stats' && (
+                <div>
+                  <h2 className="text-2xl font-semibold mb-6">Statistiques de la Plateforme</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div className="card bg-blue-50">
+                      <p className="text-sm text-gray-600 mb-1">Utilisateurs Total</p>
+                      <p className="text-3xl font-bold text-blue-600">{users.length}</p>
+                    </div>
+                    <div className="card bg-green-50">
+                      <p className="text-sm text-gray-600 mb-1">Formations</p>
+                      <p className="text-3xl font-bold text-green-600">{trainings.length}</p>
+                    </div>
+                    <div className="card bg-purple-50">
+                      <p className="text-sm text-gray-600 mb-1">Appels d'Offres</p>
+                      <p className="text-3xl font-bold text-purple-600">{tenders.length}</p>
+                    </div>
+                    <div className="card bg-orange-50">
+                      <p className="text-sm text-gray-600 mb-1">Abonnements Actifs</p>
+                      <p className="text-3xl font-bold text-orange-600">
+                        {users.filter(u => u.subscription_status === 'active').length}
+                      </p>
                     </div>
                   </div>
                 </div>
               )}
 
-              {showTrainerModal && selectedTrainer && (
-                <TrainerProfileModal
-                  trainer={selectedTrainer}
-                  reviews={selectedTrainerReviews}
-                  onClose={() => { setShowTrainerModal(false); setSelectedTrainer(null); setSelectedTrainerReviews([]); }}
-                />
-              )}
-            </div>
-          )}
-
-          {/* Orders Tab */}
-          {activeTab === 'orders' && (
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-semibold">Commandes Virement</h2>
-                <div className="flex gap-2">
-                  <button className="btn-secondary" onClick={() => fetchOrders(1)}>Actualiser</button>
-                </div>
-              </div>
-
-              {loading ? (
-                <div className="text-center py-12">Chargement...</div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">ID</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Société</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Référence</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Pack</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Montant</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Créée le</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {orders.length === 0 ? (
-                        <tr><td className="px-4 py-6 text-center" colSpan={8}>Aucune commande trouvée.</td></tr>
-                      ) : orders.map(order => (
-                        <tr key={order.id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 text-sm">{order.id}</td>
-                          <td className="px-4 py-3 text-sm">{order.company_name || order.company?.name || order.company_domain || '—'}</td>
-                          <td className="px-4 py-3 text-sm">{order.order_reference}</td>
-                          <td className="px-4 py-3 text-sm">{order.pack_name}</td>
-                          <td className="px-4 py-3 text-sm">{order.amount ? `${order.amount} DT` : '—'}</td>
-                          <td className="px-4 py-3 text-sm capitalize">{order.status || 'pending'}</td>
-                          <td className="px-4 py-3 text-sm">{order.created_at ? new Date(order.created_at).toLocaleString('fr-FR') : '—'}</td>
-                          <td className="px-4 py-3 text-sm">
-                            <div className="flex gap-2">
-                              <button
-                                className="btn-primary text-sm"
-                                disabled={rowLoadingId === order.id || order.status === 'paid'}
-                                onClick={() => onActivateOrder(order.id)}
-                              >
-                                {rowLoadingId === order.id ? '...' : (order.status === 'paid' ? 'Activé' : 'Activer')}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {/* Settings Tab */}
+              {activeTab === 'settings' && (
+                <div>
+                  <h2 className="text-2xl font-semibold mb-6">Paramètres</h2>
+                  <p>Paramètres en développement...</p>
                 </div>
               )}
-            </div>
-          )}
-
-          {/* Stats Tab */}
-          {activeTab === 'stats' && (
-            <div>
-              <h2 className="text-2xl font-semibold mb-6">Statistiques de la Plateforme</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div className="card bg-blue-50">
-                  <p className="text-sm text-gray-600 mb-1">Utilisateurs Total</p>
-                  <p className="text-3xl font-bold text-blue-600">{users.length}</p>
-                </div>
-                <div className="card bg-green-50">
-                  <p className="text-sm text-gray-600 mb-1">Formations</p>
-                  <p className="text-3xl font-bold text-green-600">{trainings.length}</p>
-                </div>
-                <div className="card bg-purple-50">
-                  <p className="text-sm text-gray-600 mb-1">Appels d'Offres</p>
-                  <p className="text-3xl font-bold text-purple-600">{tenders.length}</p>
-                </div>
-                <div className="card bg-orange-50">
-                  <p className="text-sm text-gray-600 mb-1">Abonnements Actifs</p>
-                  <p className="text-3xl font-bold text-orange-600">
-                    {users.filter(u => u.subscription_status === 'active').length}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Settings Tab */}
-          {activeTab === 'settings' && (
-            <div>
-              <h2 className="text-2xl font-semibold mb-6">Paramètres</h2>
-              <p>Paramètres en développement...</p>
-            </div>
-          )}
             </div>
           </section>
         </div>

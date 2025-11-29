@@ -61,6 +61,7 @@ export const adminAPI = {
 // Admin orders API
 adminAPI.listOrders = (params) => api.get('/admin/orders', { params });
 adminAPI.activateOrder = (id) => api.put(`/admin/orders/${id}/activate`);
+adminAPI.updateTrainerPermissions = (id, permissions) => api.put(`/admin/trainers/${id}/permissions`, permissions);
 
 // Abonnement API (after api is initialized)
 export const abonnementAPI = {

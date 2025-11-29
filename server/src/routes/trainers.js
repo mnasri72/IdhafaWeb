@@ -72,7 +72,8 @@ router.get('/', optionalAuthenticate, async (req, res) => {
         u.last_name,
         u.email,
         u.phone,
-        u.created_at as member_since
+        u.created_at as member_since,
+        t.can_create_trainings
        FROM trainers t
        JOIN users u ON t.user_id = u.id
        WHERE ${whereClause}
@@ -83,7 +84,7 @@ router.get('/', optionalAuthenticate, async (req, res) => {
 
     // Check if user is subscribed for blur/unblur logic
     let isSubscribed = req.user && (req.user.subscription_status === 'active' || req.user.role === 'admin');
-    
+
     // If requester is a company, treat company pack as subscription
     if (!isSubscribed && req.user && req.user.role === 'company') {
       try {
@@ -104,6 +105,11 @@ router.get('/', optionalAuthenticate, async (req, res) => {
 
     // Blur sensitive info if not subscribed
     const trainers = result.rows.map(trainer => {
+      // If not admin, remove administrative fields
+      if (!req.user || req.user.role !== 'admin') {
+        delete trainer.can_create_trainings;
+      }
+
       if (isSubscribed) {
         return trainer;
       }
@@ -125,7 +131,22 @@ router.get('/', optionalAuthenticate, async (req, res) => {
     });
   } catch (error) {
     console.error('Get trainers list error:', error);
-    res.status(500).json({ error: 'Failed to fetch trainers' });
+    try {
+      const fs = await import('fs');
+      const path = await import('path');
+      const logPath = path.join(process.cwd(), 'error_log.txt');
+      const logContent = `
+Timestamp: ${new Date().toISOString()}
+Error: ${error.message}
+Stack: ${error.stack}
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: ${JSON.stringify(req.query)}
+`;
+      fs.writeFileSync(logPath, logContent, { flag: 'a' });
+    } catch (e) {
+      console.error('Failed to write error log:', e);
+    }
+    res.status(500).json({ error: 'Failed to fetch trainers', details: error.message });
   }
 });
 
@@ -272,7 +293,7 @@ router.get('/profile/views', authenticate, async (req, res) => {
     res.status(500).json({ error: 'Failed to fetch profile views' });
   }
 });
-    
+
 // Get companies that viewed the trainer profile with counts
 router.get('/profile/views/companies', authenticate, async (req, res) => {
   try {
@@ -346,7 +367,7 @@ router.get('/profile', authenticate, async (req, res) => {
 
     // Return trainer data with proper formatting
     const trainer = result.rows[0];
-    res.json({ 
+    res.json({
       trainer: {
         ...trainer,
         firstName: trainer.first_name,
@@ -519,10 +540,10 @@ router.put('/profile', authenticate, async (req, res) => {
       addField('facebook', normalizeEmptyToNull(facebook));
       addField('linkedin', normalizeEmptyToNull(linkedin));
       addField('whatsapp', normalizeEmptyToNull(whatsapp));
-      
+
       // Always update updated_at timestamp
       updateFields.push(`updated_at = NOW()`);
-      
+
       // Add user_id at the end for WHERE clause
       updateValues.push(req.user.id);
 
@@ -541,7 +562,7 @@ router.put('/profile', authenticate, async (req, res) => {
       [req.user.id]
     );
 
-    res.json({ 
+    res.json({
       trainer: result.rows[0],
       message: 'Trainer profile updated successfully'
     });
@@ -612,18 +633,18 @@ router.put('/profile/photo', authenticate, async (req, res) => {
       console.log('Trainer profile created with photo');
     }
 
-    return res.json({ 
-      success: true, 
-      trainer: result.rows[0], 
-      message: 'Photo updated successfully' 
+    return res.json({
+      success: true,
+      trainer: result.rows[0],
+      message: 'Photo updated successfully'
     });
 
   } catch (error) {
     console.error('ERROR in PUT /profile/photo:', error);
     console.error('Error message:', error.message);
     console.error('Error code:', error.code);
-    
-    return res.status(500).json({ 
+
+    return res.status(500).json({
       error: 'Failed to update photo',
       message: error.message
     });
@@ -652,7 +673,7 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
     const trainer = result.rows[0];
 
     // Only track a view if there is a logged-in viewer
-      if (req.user?.id && req.user.id !== trainer.user_id) {
+    if (req.user?.id && req.user.id !== trainer.user_id) {
       await pool.query(
         'INSERT INTO profile_views (viewer_id, viewed_id) VALUES ($1, $2)',
         [req.user.id, trainer.user_id]
@@ -1043,7 +1064,7 @@ router.post('/:id/review', authenticate, async (req, res) => {
       RETURNING rating, total_reviews
     `, [reviewee_id]);
 
-    res.status(201).json({ 
+    res.status(201).json({
       success: true,
       message: 'Avis ajouté avec succès',
       review: {

@@ -432,7 +432,7 @@ const TrainerProfile = () => {
 
             {/* Formations Tab */}
             {activeTab === 'formations' && (
-              <TrainerTrainings />
+              <TrainerTrainings canCreateTrainings={trainerData?.can_create_trainings} />
             )}
 
             {/* Avis & Notes Tab */}

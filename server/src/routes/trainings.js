@@ -425,6 +425,14 @@ router.post('/', authenticate, async (req, res) => {
       return res.status(403).json({ error: 'Access denied. Trainers or Admins only.' });
     }
 
+    // Check if trainer has permission to create trainings
+    if (req.user.role === 'trainer') {
+      const trainerCheck = await pool.query('SELECT can_create_trainings FROM trainers WHERE user_id = $1', [req.user.id]);
+      if (trainerCheck.rows.length > 0 && trainerCheck.rows[0].can_create_trainings === false) {
+        return res.status(403).json({ error: 'Vous n\'avez pas la permission de créer des formations. Veuillez contacter l\'administrateur.' });
+      }
+    }
+
     // helpers to normalize values
     const toInt = (v, def = 0) => {
       if (v === undefined || v === null || v === '') return def;

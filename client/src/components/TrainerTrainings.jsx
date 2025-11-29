@@ -3,7 +3,7 @@ import api from '../services/api';
 import { useToast } from './ToastContext';
 import EditTrainingModal from './EditTrainingModal';
 
-const TrainerTrainings = () => {
+const TrainerTrainings = ({ canCreateTrainings }) => {
     const [trainings, setTrainings] = useState([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -68,13 +68,30 @@ const TrainerTrainings = () => {
         <div className="space-y-6">
             <div className="flex justify-between items-center">
                 <h2 className="text-2xl font-bold text-gray-900">Mes Formations</h2>
-                <button
-                    onClick={handleAddClick}
-                    className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-semibold transition-colors flex items-center gap-2"
-                >
-                    <span>+</span> Ajouter une formation
-                </button>
+                {canCreateTrainings !== false && (
+                    <button
+                        onClick={handleAddClick}
+                        className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-semibold transition-colors flex items-center gap-2"
+                    >
+                        <span>+</span> Ajouter une formation
+                    </button>
+                )}
             </div>
+
+            {canCreateTrainings === false && (
+                <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-4">
+                    <div className="flex">
+                        <div className="flex-shrink-0">
+                            <span className="text-yellow-400 text-xl">⚠️</span>
+                        </div>
+                        <div className="ml-3">
+                            <p className="text-sm text-yellow-700">
+                                Vous n'avez pas la permission de créer de nouvelles formations. Veuillez contacter l'administrateur pour plus d'informations.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {trainings.length === 0 ? (
                 <div className="bg-gray-50 rounded-xl p-12 text-center border border-gray-200">
