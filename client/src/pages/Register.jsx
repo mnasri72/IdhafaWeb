@@ -14,7 +14,7 @@ const Register = () => {
   const [customDomain, setCustomDomain] = useState('');
   const [showCustomDomainInput, setShowCustomDomainInput] = useState(false);
   const [checkingCIN, setCheckingCIN] = useState(false);
-  
+
   // Email verification states
   const [verificationCode, setVerificationCode] = useState('');
   const [sendingCode, setSendingCode] = useState(false);
@@ -212,7 +212,7 @@ const Register = () => {
       newErrors.domaine = 'Domaine requis';
       console.error('❌ Missing domain');
     }
-    
+
     if (!termsAccepted) {
       newErrors.terms = 'Vous devez accepter les conditions générales';
       console.error('❌ Terms not accepted');
@@ -240,20 +240,20 @@ const Register = () => {
 
     if (currentStep === 1) {
       isValid = validateStep1();
-      
+
       if (isValid) {
         // Check CIN/Matricule uniqueness before moving to next step
         setCheckingCIN(true);
         const cinIsUnique = await checkCINUniqueness();
         setCheckingCIN(false);
-        
+
         if (!cinIsUnique) {
           return;
         }
       }
     } else if (currentStep === 2) {
       isValid = validateStep2();
-      
+
       if (isValid) {
         // Send verification code after validating step 2
         await handleSendVerificationCode();
@@ -302,7 +302,7 @@ const Register = () => {
   // Send verification code to email
   const handleSendVerificationCode = async () => {
     const email = selectedRole === 'student' ? formData.email : formData.email2;
-    
+
     if (!email) {
       setErrors(prev => ({ ...prev, email: 'Email is required' }));
       return;
@@ -311,7 +311,7 @@ const Register = () => {
     setSendingCode(true);
     setCodeSentMessage('');
     setErrors(prev => ({ ...prev, verificationCode: '' }));
-    
+
     try {
       const response = await fetch('http://localhost:5000/api/auth/send-verification-code', {
         method: 'POST',
@@ -334,7 +334,7 @@ const Register = () => {
       setCodeResendCountdown(60);
       setVerificationCode('');
       setCodeVerified(false);
-      
+
       // Countdown timer for resend button (allows user to request new code after 60 seconds)
       const interval = setInterval(() => {
         setCodeResendCountdown(prev => {
@@ -368,9 +368,9 @@ const Register = () => {
       const response = await fetch('http://localhost:5000/api/auth/verify-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           email,
-          code: verificationCode 
+          code: verificationCode
         })
       });
 
@@ -453,7 +453,7 @@ const Register = () => {
         confirmPassword: formData.confirmPassword,
         siteInternet: formData.siteInternet || null,
         emailVerified: codeVerified,
-        ...(selectedRole !== 'student' && { 
+        ...(selectedRole !== 'student' && {
           photo: formData.photo,
           domaine: customDomain || formData.domaine,
           motsCles: keywords
@@ -473,7 +473,7 @@ const Register = () => {
     } catch (err) {
       console.error('Registration error:', err);
       console.error('Error response:', err.response?.data);
-      
+
       // Handle validation errors from backend
       if (err.response?.data?.errors && Array.isArray(err.response.data.errors)) {
         const errorMessages = err.response.data.errors
@@ -573,9 +573,8 @@ const Register = () => {
                         className="w-20 h-20 rounded-lg object-cover border border-gray-200"
                       />
                     )}
-                    <label className={`flex-1 px-4 py-3 border-2 border-dashed rounded-lg cursor-pointer transition-colors ${
-                      errors.photo ? 'border-red-300 bg-red-50' : 'border-gray-300 hover:border-teal-500'
-                    }`}>
+                    <label className={`flex-1 px-4 py-3 border-2 border-dashed rounded-lg cursor-pointer transition-colors ${errors.photo ? 'border-red-300 bg-red-50' : 'border-gray-300 hover:border-teal-500'
+                      }`}>
                       <input
                         type="file"
                         accept="image/*"
@@ -598,9 +597,8 @@ const Register = () => {
                       type="text"
                       value={formData.firstName}
                       onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                      className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                        errors.firstName ? 'border-red-300' : 'border-gray-300'
-                      }`}
+                      className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.firstName ? 'border-red-300' : 'border-gray-300'
+                        }`}
                       placeholder="John"
                     />
                     {errors.firstName && <p className="text-red-600 text-sm mt-1">{errors.firstName}</p>}
@@ -612,9 +610,8 @@ const Register = () => {
                       type="text"
                       value={formData.lastName}
                       onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                      className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                        errors.lastName ? 'border-red-300' : 'border-gray-300'
-                      }`}
+                      className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.lastName ? 'border-red-300' : 'border-gray-300'
+                        }`}
                       placeholder="Doe"
                     />
                     {errors.lastName && <p className="text-red-600 text-sm mt-1">{errors.lastName}</p>}
@@ -636,9 +633,8 @@ const Register = () => {
                         setFormData({ ...formData, cin: value });
                       }
                     }}
-                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                      errors.cin ? 'border-red-300' : 'border-gray-300'
-                    }`}
+                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.cin ? 'border-red-300' : 'border-gray-300'
+                      }`}
                     placeholder={selectedRole === 'company' ? '1234567R' : 'Numéro CIN'}
                   />
                   {selectedRole === 'company' && <p className="text-xs text-gray-500 mt-1">Format: 7 chiffres + 1 lettre (ex: 1234567R)</p>}
@@ -659,9 +655,8 @@ const Register = () => {
                           setFormData({ ...formData, fiscalId: value });
                         }
                       }}
-                      className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                        errors.fiscalId ? 'border-red-300' : 'border-gray-300'
-                      }`}
+                      className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.fiscalId ? 'border-red-300' : 'border-gray-300'
+                        }`}
                       placeholder="1234567R"
                     />
                     <p className="text-xs text-gray-500 mt-1">Format: 7 chiffres + 1 lettre (ex: 1234567R)</p>
@@ -719,9 +714,8 @@ const Register = () => {
                   <select
                     value={formData.ville}
                     onChange={(e) => setFormData({ ...formData, ville: e.target.value })}
-                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                      errors.ville ? 'border-red-300' : 'border-gray-300'
-                    }`}
+                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.ville ? 'border-red-300' : 'border-gray-300'
+                      }`}
                   >
                     <option value="">Sélectionner une ville</option>
                     {tunisianCities.map((city) => (
@@ -742,9 +736,8 @@ const Register = () => {
                       <select
                         value={formData.statutSocial}
                         onChange={(e) => setFormData({ ...formData, statutSocial: e.target.value })}
-                        className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                          errors.statutSocial ? 'border-red-300' : 'border-gray-300'
-                        }`}
+                        className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.statutSocial ? 'border-red-300' : 'border-gray-300'
+                          }`}
                       >
                         <option value="">Sélectionner un statut</option>
                         <option value="actif">Actif</option>
@@ -762,9 +755,8 @@ const Register = () => {
                         type="email"
                         value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                          errors.email ? 'border-red-300' : 'border-gray-300'
-                        }`}
+                        className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.email ? 'border-red-300' : 'border-gray-300'
+                          }`}
                         placeholder="votre@email.com"
                       />
                       <p className="text-xs text-gray-500 mt-1">Un code de vérification sera envoyé à cet email</p>
@@ -778,9 +770,8 @@ const Register = () => {
                         type="tel"
                         value={formData.phone}
                         onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                        className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                          errors.phone ? 'border-red-300' : 'border-gray-300'
-                        }`}
+                        className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.phone ? 'border-red-300' : 'border-gray-300'
+                          }`}
                         placeholder="+216 XX XXX XXX"
                       />
                       {errors.phone && <p className="text-red-600 text-sm mt-1">{errors.phone}</p>}
@@ -792,9 +783,8 @@ const Register = () => {
                       <select
                         value={formData.vehicule}
                         onChange={(e) => setFormData({ ...formData, vehicule: e.target.value })}
-                        className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                          errors.vehicule ? 'border-red-300' : 'border-gray-300'
-                        }`}
+                        className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.vehicule ? 'border-red-300' : 'border-gray-300'
+                          }`}
                       >
                         <option value="">Sélectionner</option>
                         <option value="oui">Oui</option>
@@ -806,10 +796,10 @@ const Register = () => {
                     {/* Email Verification Section */}
                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
                       <p className="text-sm text-blue-900 mb-4">
-                        📧 Un code de vérification a été envoyé à <strong>{formData.email}</strong>. 
+                        📧 Un code de vérification a été envoyé à <strong>{formData.email}</strong>.
                         Veuillez le saisir pour finaliser votre inscription.
                       </p>
-                      
+
                       <div className="flex gap-3 mb-3">
                         <input
                           type="text"
@@ -818,23 +808,21 @@ const Register = () => {
                           onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                           maxLength="6"
                           disabled={codeVerified}
-                          className={`flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${
-                            codeVerified 
-                              ? 'bg-green-50 border-green-300 text-green-600' 
-                              : errors.verificationCode 
-                              ? 'border-red-300 bg-red-50' 
-                              : 'border-gray-300 focus:ring-teal-500'
-                          }`}
+                          className={`flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${codeVerified
+                              ? 'bg-green-50 border-green-300 text-green-600'
+                              : errors.verificationCode
+                                ? 'border-red-300 bg-red-50'
+                                : 'border-gray-300 focus:ring-teal-500'
+                            }`}
                         />
                         <button
                           type="button"
                           onClick={handleVerifyCode}
                           disabled={codeVerified || verifyingCode || !verificationCode}
-                          className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                            codeVerified
+                          className={`px-4 py-2 rounded-lg font-medium transition-colors ${codeVerified
                               ? 'bg-green-100 text-green-700 cursor-default'
                               : 'bg-teal-600 text-white hover:bg-teal-700 disabled:bg-gray-300 disabled:cursor-not-allowed'
-                          }`}
+                            }`}
                         >
                           {verifyingCode ? 'Vérification...' : codeVerified ? '✓ Vérifié' : 'Vérifier'}
                         </button>
@@ -866,9 +854,8 @@ const Register = () => {
                           type="password"
                           value={formData.password}
                           onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                          className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                            errors.password ? 'border-red-300' : 'border-gray-300'
-                          }`}
+                          className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.password ? 'border-red-300' : 'border-gray-300'
+                            }`}
                           placeholder="Minimum 6 caractères"
                         />
                         {errors.password && <p className="text-red-600 text-sm mt-1">{errors.password}</p>}
@@ -880,9 +867,8 @@ const Register = () => {
                           type="password"
                           value={formData.confirmPassword}
                           onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                          className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                            errors.confirmPassword ? 'border-red-300' : 'border-gray-300'
-                          }`}
+                          className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.confirmPassword ? 'border-red-300' : 'border-gray-300'
+                            }`}
                           placeholder="Confirmez le mot de passe"
                         />
                         {errors.confirmPassword && <p className="text-red-600 text-sm mt-1">{errors.confirmPassword}</p>}
@@ -919,9 +905,8 @@ const Register = () => {
                   <select
                     value={formData.statutSocial2}
                     onChange={(e) => setFormData({ ...formData, statutSocial2: e.target.value })}
-                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                      errors.statutSocial2 ? 'border-red-300' : 'border-gray-300'
-                    }`}
+                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.statutSocial2 ? 'border-red-300' : 'border-gray-300'
+                      }`}
                   >
                     <option value="">Sélectionner un statut</option>
                     {selectedRole === 'trainer' ? (
@@ -955,9 +940,8 @@ const Register = () => {
                     type="email"
                     value={formData.email2}
                     onChange={(e) => setFormData({ ...formData, email2: e.target.value })}
-                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                      errors.email2 ? 'border-red-300' : 'border-gray-300'
-                    }`}
+                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.email2 ? 'border-red-300' : 'border-gray-300'
+                      }`}
                     placeholder="votre@email.com"
                   />
                   <p className="text-xs text-gray-500 mt-1">Un code de vérification sera envoyé à cet email</p>
@@ -971,9 +955,8 @@ const Register = () => {
                     type="tel"
                     value={formData.phone2}
                     onChange={(e) => setFormData({ ...formData, phone2: e.target.value })}
-                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                      errors.phone2 ? 'border-red-300' : 'border-gray-300'
-                    }`}
+                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.phone2 ? 'border-red-300' : 'border-gray-300'
+                      }`}
                     placeholder="+216 XX XXX XXX"
                   />
                   {errors.phone2 && <p className="text-red-600 text-sm mt-1">{errors.phone2}</p>}
@@ -997,9 +980,8 @@ const Register = () => {
                   <select
                     value={formData.vehicule2}
                     onChange={(e) => setFormData({ ...formData, vehicule2: e.target.value })}
-                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                      errors.vehicule2 ? 'border-red-300' : 'border-gray-300'
-                    }`}
+                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.vehicule2 ? 'border-red-300' : 'border-gray-300'
+                      }`}
                   >
                     <option value="">Sélectionner</option>
                     <option value="oui">Oui</option>
@@ -1023,9 +1005,8 @@ const Register = () => {
                       setFormData({ ...formData, domaine: val });
                       setShowCustomDomainInput(val === 'Autre');
                     }}
-                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                      errors.domaine ? 'border-red-300' : 'border-gray-300'
-                    }`}
+                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.domaine ? 'border-red-300' : 'border-gray-300'
+                      }`}
                   >
                     <option value="">Sélectionner un domaine</option>
                     {domains.map((domain) => (
@@ -1059,10 +1040,10 @@ const Register = () => {
                 {/* Email Verification Section */}
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
                   <p className="text-sm text-blue-900 mb-4">
-                    📧 Un code de vérification a été envoyé à <strong>{formData.email2}</strong>. 
+                    📧 Un code de vérification a été envoyé à <strong>{formData.email2}</strong>.
                     Veuillez le saisir pour finaliser votre inscription.
                   </p>
-                  
+
                   <div className="flex gap-3 mb-3">
                     <input
                       type="text"
@@ -1071,23 +1052,21 @@ const Register = () => {
                       onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       maxLength="6"
                       disabled={codeVerified}
-                      className={`flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${
-                        codeVerified 
-                          ? 'bg-green-50 border-green-300 text-green-600' 
-                          : errors.verificationCode 
-                          ? 'border-red-300 bg-red-50' 
-                          : 'border-gray-300 focus:ring-teal-500'
-                      }`}
+                      className={`flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${codeVerified
+                          ? 'bg-green-50 border-green-300 text-green-600'
+                          : errors.verificationCode
+                            ? 'border-red-300 bg-red-50'
+                            : 'border-gray-300 focus:ring-teal-500'
+                        }`}
                     />
                     <button
                       type="button"
                       onClick={handleVerifyCode}
                       disabled={codeVerified || verifyingCode || !verificationCode}
-                      className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                        codeVerified
+                      className={`px-4 py-2 rounded-lg font-medium transition-colors ${codeVerified
                           ? 'bg-green-100 text-green-700 cursor-default'
                           : 'bg-teal-600 text-white hover:bg-teal-700 disabled:bg-gray-300 disabled:cursor-not-allowed'
-                      }`}
+                        }`}
                     >
                       {verifyingCode ? 'Vérification...' : codeVerified ? '✓ Vérifié' : 'Vérifier'}
                     </button>
@@ -1149,9 +1128,8 @@ const Register = () => {
                       type="password"
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                        errors.password ? 'border-red-300' : 'border-gray-300'
-                      }`}
+                      className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.password ? 'border-red-300' : 'border-gray-300'
+                        }`}
                       placeholder="Minimum 6 caractères"
                     />
                     {errors.password && <p className="text-red-600 text-sm mt-1">{errors.password}</p>}
@@ -1163,9 +1141,8 @@ const Register = () => {
                       type="password"
                       value={formData.confirmPassword}
                       onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                      className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-                        errors.confirmPassword ? 'border-red-300' : 'border-gray-300'
-                      }`}
+                      className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.confirmPassword ? 'border-red-300' : 'border-gray-300'
+                        }`}
                       placeholder="Confirmez le mot de passe"
                     />
                     {errors.confirmPassword && <p className="text-red-600 text-sm mt-1">{errors.confirmPassword}</p>}

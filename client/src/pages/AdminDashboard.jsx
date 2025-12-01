@@ -1486,7 +1486,7 @@ const AdminDashboard = () => {
   );
 };
 
-<<<<<<< HEAD
+
 /* ---------------- Training Form Modal ---------------- */
 const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
   const { show: toastShow } = useToast();
@@ -1784,8 +1784,7 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
     </div>
   );
 };
-/* -------- Training Form Modal (stub) -------- */
-const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => null;
+
 
 /* ---------------- Add User Modal ---------------- */
 const AddUserModal = ({ onClose, onSuccess }) => {

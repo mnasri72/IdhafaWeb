@@ -10,21 +10,21 @@ import TrainingCatalog from './pages/TrainingCatalog';
 import TendersList from './pages/TendersList';
 import TrainersList from './pages/TrainersList';
 import Dashboard from './pages/Dashboard';
-import AdminDashboard from './pages/AdminDashboard';
-import StudentProfile from './pages/StudentProfile';
-import TrainerProfile from './pages/TrainerProfile';
-import CompanyProfile from './pages/CompanyProfile';
-import Interactions from './pages/Interactions';
-import ReviewsPage from './pages/ReviewsPage';
-import AvailabilityPage from './pages/AvailabilityPage';
-import Cart from './pages/Cart';
-import Checkout from './pages/Checkout';
+// import StudentProfile from './pages/StudentProfile';
+// import Cart from './pages/Cart';
+// import Checkout from './pages/Checkout';
 import LeaveReview from './pages/LeaveReview';
 import DeposerAppelOffre from './pages/DeposerAppelOffre';
 import Abonnement from './pages/Abonnement';
 import PaiementPackAnnuel from './pages/PaiementPackAnnuel';
 import ConfirmationAbonnement from './pages/ConfirmationAbonnement';
 import Missions from './pages/Missions';
+import AdminDashboard from './pages/AdminDashboard';
+import CompanyProfile from './pages/CompanyProfile';
+import TrainerProfile from './pages/TrainerProfile';
+import Interactions from './pages/Interactions';
+import ReviewsPage from './components/ReviewsCard';
+import AvailabilityPage from './components/AvailabilityManager';
 
 const routes = [
   {
@@ -37,6 +37,7 @@ const routes = [
       { path: 'formations', element: <TrainingCatalog /> },
       { path: 'appels-offres', element: <TendersList /> },
       { path: 'formateurs', element: <TrainersList /> },
+      /*
       {
         path: 'cart',
         element: (
@@ -53,6 +54,7 @@ const routes = [
           </PrivateRoute>
         ),
       },
+      */
       {
         path: 'leave-review',
         element: (
@@ -63,12 +65,9 @@ const routes = [
       },
       {
         path: 'dashboard',
-        element: (
-          <PrivateRoute>
-            <Dashboard />
-          </PrivateRoute>
-        ),
+        element: <Dashboard />,
       },
+      /*
       {
         path: 'profile',
         element: (
@@ -77,54 +76,7 @@ const routes = [
           </PrivateRoute>
         ),
       },
-      {
-        path: 'profile/trainer',
-        element: (
-          <PrivateRoute roles={['trainer']}>
-            <TrainerProfile />
-          </PrivateRoute>
-        ),
-      },
-      {
-        path: 'profile/interactions',
-        element: (
-          <PrivateRoute roles={['trainer']}>
-            <Interactions />
-          </PrivateRoute>
-        ),
-      },
-      {
-        path: 'profile/reviews',
-        element: (
-          <PrivateRoute roles={['trainer']}>
-            <ReviewsPage />
-          </PrivateRoute>
-        ),
-      },
-      {
-        path: 'profile/availability',
-        element: (
-          <PrivateRoute roles={['trainer']}>
-            <AvailabilityPage />
-          </PrivateRoute>
-        ),
-      },
-      {
-        path: 'profile/company',
-        element: (
-          <PrivateRoute roles={['company']}>
-            <CompanyProfile />
-          </PrivateRoute>
-        ),
-      },
-      {
-        path: 'admin',
-        element: (
-          <PrivateRoute roles={['admin']}>
-            <AdminDashboard />
-          </PrivateRoute>
-        ),
-      },
+      */
       {
         path: 'deposer-appel-offre',
         element: (
@@ -158,6 +110,57 @@ const routes = [
         element: (
           <PrivateRoute roles={['company']}>
             <ConfirmationAbonnement />
+          </PrivateRoute>
+        ),
+      },
+      // Admin Routes
+      {
+        path: 'admin',
+        element: (
+          <PrivateRoute roles={['admin']}>
+            <AdminDashboard />
+          </PrivateRoute>
+        ),
+      },
+      // Company Routes
+      {
+        path: 'profile/company',
+        element: (
+          <PrivateRoute roles={['company']}>
+            <CompanyProfile />
+          </PrivateRoute>
+        ),
+      },
+      // Trainer Routes
+      {
+        path: 'profile/trainer',
+        element: (
+          <PrivateRoute roles={['trainer']}>
+            <TrainerProfile />
+          </PrivateRoute>
+        ),
+      },
+      {
+        path: 'profile/interactions',
+        element: (
+          <PrivateRoute roles={['trainer']}>
+            <Interactions />
+          </PrivateRoute>
+        ),
+      },
+      {
+        path: 'profile/reviews',
+        element: (
+          <PrivateRoute roles={['trainer']}>
+            <ReviewsPage />
+          </PrivateRoute>
+        ),
+      },
+      {
+        path: 'profile/availability',
+        element: (
+          <PrivateRoute roles={['trainer']}>
+            <AvailabilityPage />
           </PrivateRoute>
         ),
       },
