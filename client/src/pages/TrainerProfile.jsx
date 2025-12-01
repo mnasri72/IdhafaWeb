@@ -73,6 +73,16 @@ const TrainerProfile = () => {
   useEffect(() => {
     loadTrainerData();
     loadPrivacySettings();
+
+    // Listen for tab change events (e.g., from availability info)
+    const handleTabChange = (event) => {
+      setActiveTab(event.detail);
+    };
+    window.addEventListener('change-tab', handleTabChange);
+
+    return () => {
+      window.removeEventListener('change-tab', handleTabChange);
+    };
   }, []);
 
   const loadPrivacySettings = async () => {

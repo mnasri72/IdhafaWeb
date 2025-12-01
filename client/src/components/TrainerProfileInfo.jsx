@@ -398,29 +398,41 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
               />
             </div>
 
-            {/* Availability */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">📅 Disponibilité</label>
-              <select
-                value={formData.availability}
-                onChange={(e) => handleInputChange('availability', e.target.value)}
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              >
-                <option value="available">Disponible</option>
-                <option value="busy">Occupé</option>
-                <option value="unavailable">Indisponible</option>
-              </select>
-            </div>
-
-            {/* Date de disponibilité */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">📅 Date de disponibilité</label>
-              <input
-                type="date"
-                value={formData.availabilityDate}
-                onChange={(e) => handleInputChange('availabilityDate', e.target.value)}
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              />
+            {/* Availability - Auto-computed */}
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                📅 Disponibilité (calculée automatiquement)
+              </label>
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-3">
+                    <span className={`px-4 py-2 rounded-full font-semibold ${formData.availability === 'available'
+                        ? 'bg-green-100 text-green-700'
+                        : formData.availability === 'busy'
+                          ? 'bg-orange-100 text-orange-700'
+                          : 'bg-gray-100 text-gray-700'
+                      }`}>
+                      {formData.availability === 'available' ? '✅ Disponible' :
+                        formData.availability === 'busy' ? '⏳ Occupé' :
+                          '❌ Indisponible'}
+                    </span>
+                  </div>
+                </div>
+                <p className="text-sm text-blue-800">
+                  💡 <strong>Info:</strong> Votre statut de disponibilité est calculé automatiquement à partir de votre calendrier dans la section
+                  <button
+                    onClick={() => {
+                      // Trigger tab change to disponibilites
+                      const event = new CustomEvent('change-tab', { detail: 'disponibilites' });
+                      window.dispatchEvent(event);
+                    }}
+                    className="mx-1 text-blue-600 hover:text-blue-800 font-semibold underline"
+                  >
+                    Disponibilités
+                  </button>.
+                  Gérez vos dates disponibles là-bas pour mettre à jour ce statut.
+                </p>
+              </div>
             </div>
 
             {/* Domain Focus */}

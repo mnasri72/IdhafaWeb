@@ -259,15 +259,11 @@ router.put('/profile', authenticate, async (req, res) => {
         .filter(s => s.visible)
         .map(s => s.name);
     } else if (specialties) {
-      // Legacy support: if only specialties array provided, create default details
+      // Legacy specialties format - just use as is
       visibleSpecialties = specialties;
-      const details = specialties.map(s => ({ name: s, visible: true }));
-      specialtiesDetailsJson = JSON.stringify(details);
     }
-    console.log('Request body:', req.body);
-    console.log('Social media fields:', { instagram, facebook, linkedin, whatsapp });
 
-    // Update user table for fields that belong there (phone, cin)
+    // Handle user table updates (phone, cin, etc.)
     const userUpdateFields = [];
     const userUpdateValues = [];
     let paramIndex = 1;
@@ -286,7 +282,7 @@ router.put('/profile', authenticate, async (req, res) => {
       userUpdateValues.push(req.user.id);
 
       const userUpdateQuery = `
-        UPDATE users 
+        UPDATE users
         SET ${userUpdateFields.join(', ')}
         WHERE id = $${paramIndex}
       `;
@@ -306,32 +302,31 @@ router.put('/profile', authenticate, async (req, res) => {
     if (existingTrainer.rows.length > 0) {
       // Update existing trainer profile
       result = await pool.query(
-        `UPDATE trainers 
-         SET hourly_rate = $1,
-             availability_status = $2,
-             availability_date = $3,
-             specialties = $4::TEXT[],
-             specialties_details = $18::JSONB,
-             years_experience = $5,
-             domain_focus = $6,
-             certifications = $7,
-             bio = $8,
-             instagram = $9,
-             facebook = $10,
-             linkedin = $11,
-             whatsapp = $12,
-             address = $13,
-             phone2 = $14,
-             cin = $15,
-             phone = $16,
-             updated_at = NOW()
-         WHERE user_id = $17
-         RETURNING *`,
+        `UPDATE trainers
+        SET hourly_rate = $1,
+            availability_status = $2,
+            availability_date = $3,
+            specialties = $4::TEXT[],
+            specialties_details = $5::JSONB,
+            years_experience = $6,
+            domain_focus = $7,
+            certifications = $8,
+            bio = $9,
+            instagram = $10,
+            facebook = $11,
+            linkedin = $12,
+            whatsapp = $13,
+            address = $14,
+            phone2 = $15,
+            updated_at = NOW()
+        WHERE user_id = $16
+        RETURNING *`,
         [
           hourlyRate ? parseFloat(hourlyRate) : null,
           availability || null,
           availability_date || null,
           visibleSpecialties || null,
+          specialtiesDetailsJson || null,
           yearsExperience || null,
           domainFocus || null,
           certifications || null,
@@ -342,25 +337,23 @@ router.put('/profile', authenticate, async (req, res) => {
           whatsapp || null,
           address || null,
           phone2 || null,
-          cin || null,
-          phone || null,
-          req.user.id,
-          specialtiesDetailsJson || null
+          req.user.id
         ]
       );
       console.log('Updated trainer profile');
     } else {
       // Create new trainer profile
       result = await pool.query(
-        `INSERT INTO trainers (user_id, hourly_rate, availability_status, availability_date, specialties, specialties_details, years_experience, domain_focus, certifications, bio, instagram, facebook, linkedin, whatsapp, address, phone2, cin, phone, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $18::JSONB, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW(), NOW())
-         RETURNING *`,
+        `INSERT INTO trainers (user_id, hourly_rate, availability_status, availability_date, specialties, specialties_details, years_experience, domain_focus, certifications, bio, instagram, facebook, linkedin, whatsapp, address, phone2, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6::JSONB, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), NOW())
+        RETURNING *`,
         [
           req.user.id,
           hourlyRate ? parseFloat(hourlyRate) : null,
           availability || 'available',
           availability_date || null,
           visibleSpecialties || null,
+          specialtiesDetailsJson || null,
           yearsExperience || null,
           domainFocus || null,
           certifications || null,
@@ -370,10 +363,7 @@ router.put('/profile', authenticate, async (req, res) => {
           linkedin || null,
           whatsapp || null,
           address || null,
-          phone2 || null,
-          cin || null,
-          phone || null,
-          specialtiesDetailsJson || null
+          phone2 || null
         ]
       );
       console.log('Created new trainer profile');
@@ -1026,10 +1016,46 @@ router.post('/availabilities', authenticate, async (req, res) => {
 
       console.log('✅ [Availability] Successfully saved', savedCount, 'records');
 
+      // Auto-compute general availability status from calendar data
+      const futureAvailabilities = await pool.query(
+        `SELECT date, available FROM trainer_availabilities 
+         WHERE trainer_id = $1 AND date >= CURRENT_DATE
+         ORDER BY date ASC`,
+        [req.user.id]
+      );
+
+      let computedStatus = 'unavailable';
+      if (futureAvailabilities.rows.length > 0) {
+        const availableDates = futureAvailabilities.rows.filter(r => r.available === true);
+        const unavailableDates = futureAvailabilities.rows.filter(r => r.available === false);
+
+        if (availableDates.length > 0 && unavailableDates.length === 0) {
+          // Only available dates
+          computedStatus = 'available';
+        } else if (availableDates.length > 0 && unavailableDates.length > 0) {
+          // Mix of available and unavailable dates
+          computedStatus = 'busy';
+        } else {
+          // Only unavailable dates or no dates marked available
+          computedStatus = 'unavailable';
+        }
+      }
+
+      // Update trainer's general availability status
+      await pool.query(
+        `UPDATE trainers 
+         SET availability_status = $1, updated_at = NOW() 
+         WHERE user_id = $2`,
+        [computedStatus, req.user.id]
+      );
+
+      console.log('🔄 [Availability] Auto-computed status:', computedStatus);
+
       res.json({
         success: true,
         message: `${savedCount} availabilities saved successfully`,
-        savedCount
+        savedCount,
+        computedStatus
       });
     } catch (error) {
       await client.query('ROLLBACK');
@@ -1071,10 +1097,42 @@ router.delete('/availabilities/:date', authenticate, async (req, res) => {
 
     console.log('✅ [Availability] Deleted availability for', date);
 
+    // Auto-compute general availability status after deletion
+    const futureAvailabilities = await pool.query(
+      `SELECT date, available FROM trainer_availabilities 
+       WHERE trainer_id = $1 AND date >= CURRENT_DATE
+       ORDER BY date ASC`,
+      [req.user.id]
+    );
+
+    let computedStatus = 'unavailable';
+    if (futureAvailabilities.rows.length > 0) {
+      const availableDates = futureAvailabilities.rows.filter(r => r.available === true);
+      const unavailableDates = futureAvailabilities.rows.filter(r => r.available === false);
+
+      if (availableDates.length > 0 && unavailableDates.length === 0) {
+        computedStatus = 'available';
+      } else if (availableDates.length > 0 && unavailableDates.length > 0) {
+        computedStatus = 'busy';
+      } else {
+        computedStatus = 'unavailable';
+      }
+    }
+
+    await pool.query(
+      `UPDATE trainers 
+       SET availability_status = $1, updated_at = NOW() 
+       WHERE user_id = $2`,
+      [computedStatus, req.user.id]
+    );
+
+    console.log('🔄 [Availability] Auto-computed status after deletion:', computedStatus);
+
     res.json({
       success: true,
       message: 'Availability deleted successfully',
-      deleted: result.rows[0]
+      deleted: result.rows[0],
+      computedStatus
     });
   } catch (error) {
     console.error('❌ [Availability] Error deleting availability:', error.message);

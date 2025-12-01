@@ -21,9 +21,9 @@ const AvailabilityManager = () => {
       setLoading(true);
       console.log('📥 Loading availabilities...');
       const response = await api.get('/trainers-profile/availabilities');
-      
+
       console.log('📡 API Response:', response.data);
-      
+
       if (response.data.success) {
         // Convert array to object with date as key
         const availMap = {};
@@ -43,44 +43,74 @@ const AvailabilityManager = () => {
     }
   };
 
-  const toggleAvailability = (date) => {
+  const toggleAvailability = async (date) => {
     const dateKey = date.toISOString().split('T')[0];
     const currentStatus = availabilities[dateKey];
-    
+
     console.log('🔄 Toggling date:', dateKey, 'Current status:', currentStatus);
-    
-    // Toggle cycle: undefined -> true (available) -> false (unavailable) -> undefined
+
+    // Toggle cycle: undefined -> true (available/green) -> false (unavailable/red) -> undefined (gray/cleared)
     let newStatus;
     if (currentStatus === undefined || currentStatus === null) {
-      newStatus = true; // Mark as available
+      newStatus = true; // First click: Mark as available (green)
     } else if (currentStatus === true) {
-      newStatus = false; // Mark as unavailable
+      newStatus = false; // Second click: Mark as unavailable (red)
     } else {
-      newStatus = undefined; // Clear the status
+      newStatus = undefined; // Third click: Clear the status (gray)
     }
-    
+
     console.log('✅ New status:', newStatus);
-    
+
+    // Update local state
     setAvailabilities(prev => {
       const updated = { ...prev };
       if (newStatus === undefined) {
-        delete updated[dateKey]; // Remove from object if undefined
+        delete updated[dateKey];
       } else {
         updated[dateKey] = newStatus;
       }
       console.log('📊 Updated availabilities:', updated);
       return updated;
     });
+
+    // Auto-save to database
+    try {
+      if (newStatus === undefined) {
+        await api.delete(`/trainers-profile/availabilities/${dateKey}`);
+        console.log('🗑️ Deleted availability from database:', dateKey);
+        toast.show('✅ Date effacée du calendrier', 'success');
+      } else {
+        await api.post('/trainers-profile/availabilities', {
+          availabilities: [{ date: dateKey, available: newStatus }]
+        });
+        console.log('💾 Saved availability to database:', dateKey, newStatus);
+
+        const statusText = newStatus ? 'disponible' : 'indisponible';
+        toast.show(`✅ Date marquée comme ${statusText}`, 'success');
+      }
+    } catch (error) {
+      console.error('❌ Error saving availability:', error);
+      toast.show('Erreur lors de la sauvegarde', 'error');
+      // Revert local state on error
+      setAvailabilities(prev => {
+        const reverted = { ...prev };
+        if (currentStatus === undefined) {
+          delete reverted[dateKey];
+        } else {
+          reverted[dateKey] = currentStatus;
+        }
+        return reverted;
+      });
+    }
   };
 
   const saveAvailabilities = async () => {
     try {
       setSaving(true);
-      
+
       console.log('💾 Saving availabilities:', availabilities);
-      
+
       // Convert object back to array format for API
-      // Only save non-undefined values
       const availabilitiesArray = Object.entries(availabilities)
         .filter(([date, available]) => available !== undefined && available !== null)
         .map(([date, available]) => ({
@@ -176,8 +206,9 @@ const AvailabilityManager = () => {
       {/* Info Box */}
       <div className="bg-blue-50 border-l-4 border-blue-500 rounded-lg p-4">
         <p className="text-sm text-blue-900">
-          💡 <strong>Conseil:</strong> Cliquez sur une date pour marquer votre disponibilité. 
-          Les dates vertes indiquent que vous êtes disponible, les rouges que vous êtes indisponible.
+          💡 <strong>Conseil:</strong> Cliquez sur une date pour marquer votre disponibilité.
+          Cliquez 1x pour vert (disponible), 2x pour rouge (indisponible), 3x pour effacer.
+          Les changements sont automatiquement sauvegardés.
         </p>
       </div>
 
