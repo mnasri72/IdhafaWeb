@@ -46,17 +46,11 @@ const TrainerProfile = () => {
   ];
   const [specialties, setSpecialties] = useState([]);
 
-  // CV Upload
-  const [cvFile, setCvFile] = useState(null);
-  const [cvPreview, setCvPreview] = useState('CV not uploaded');
-
-  // MALEK
-  const [malekData, setMalekData] = useState({
-    cv: null,
-    badge: null,
-    proof: ''
-  });
-  const [malekStatus, setMalekStatus] = useState('pending');
+  // Documents
+  const [documents, setDocuments] = useState([]);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [showDiplomaModal, setShowDiplomaModal] = useState(false);
+  const [newDiploma, setNewDiploma] = useState({ title: '', file: null });
 
   // Domains
   const [domainSuggestion, setDomainSuggestion] = useState('');
@@ -119,6 +113,7 @@ const TrainerProfile = () => {
         if (trainer.specialties) {
           setSpecialties(trainer.specialties);
         }
+        loadDocuments();
       }
     } catch (error) {
       console.error('Failed to load trainer data:', error);
@@ -161,72 +156,113 @@ const TrainerProfile = () => {
     );
   };
 
-  const handleCVUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (!['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(file.type)) {
-        toast.show('Format accepté: PDF, DOC, DOCX', 'error');
-        return;
+  const loadDocuments = async () => {
+    try {
+      const response = await api.get('/trainers-profile/profile/documents-list');
+      if (response.data.success) {
+        setDocuments(response.data.documents);
       }
-      if (file.size > 5000000) {
-        toast.show('Le fichier doit être inférieur à 5MB', 'error');
-        return;
-      }
-      setCvFile(file);
-      setCvPreview(`CV: ${file.name}`);
+    } catch (error) {
+      console.error('Failed to load documents:', error);
     }
   };
 
-  const handleMalekUpload = (field, e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (file.size > 5000000) {
-        toast.show('Le fichier doit être inférieur à 5MB', 'error');
+  const handleDocumentUpload = async (type, file, title = null) => {
+    if (!file) return;
+
+    // Validate file type
+    if (type === 'badge_malek') {
+      if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+        toast.show('Format accepté: Image ou PDF', 'error');
         return;
       }
-      setMalekData(prev => ({ ...prev, [field]: file }));
+    } else {
+      if (file.type !== 'application/pdf') {
+        toast.show('Seul le format PDF est accepté', 'error');
+        return;
+      }
+    }
+
+    if (file.size > 5000000) {
+      toast.show('Le fichier doit être inférieur à 5MB', 'error');
+      return;
+    }
+
+    setUploadingDoc(true);
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('type', type);
+    if (title) formData.append('title', title);
+    formData.append('is_visible', 'true');
+    formData.append('is_downloadable', 'true');
+
+    try {
+      await api.post('/trainers-profile/profile/documents/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      toast.show('Document téléchargé avec succès', 'success');
+      loadDocuments();
+      if (type === 'diploma') {
+        setShowDiplomaModal(false);
+        setNewDiploma({ title: '', file: null });
+      }
+    } catch (error) {
+      console.error('Failed to upload document:', error);
+      toast.show('Erreur lors du téléchargement', 'error');
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  const handleToggleDocument = async (id, field, currentValue) => {
+    try {
+      // Optimistic update
+      setDocuments(prev => prev.map(doc =>
+        doc.id === id ? { ...doc, [field]: !currentValue } : doc
+      ));
+
+      await api.put(`/trainers-profile/profile/documents/${id}`, {
+        [field]: !currentValue
+      });
+    } catch (error) {
+      console.error('Failed to update document:', error);
+      toast.show('Erreur lors de la mise à jour', 'error');
+      // Revert
+      setDocuments(prev => prev.map(doc =>
+        doc.id === id ? { ...doc, [field]: currentValue } : doc
+      ));
+    }
+  };
+
+  const handleDeleteDocument = async (id) => {
+    if (!window.confirm('Êtes-vous sûr de vouloir supprimer ce document ?')) return;
+
+    try {
+      await api.delete(`/trainers-profile/profile/documents/${id}`);
+      toast.show('Document supprimé', 'success');
+      setDocuments(prev => prev.filter(doc => doc.id !== id));
+    } catch (error) {
+      console.error('Failed to delete document:', error);
+      toast.show('Erreur lors de la suppression', 'error');
     }
   };
 
   const handleSavePersonalInfo = async (formData) => {
-    console.log('handleSavePersonalInfo called with:', formData);
     setLoading(true);
     try {
-      console.log('Sending PUT request to /trainers-profile/profile...');
       const payload = {
-        phone: formData.phone,
-        phone2: formData.phone2,
-        address: formData.address,
-        cin: formData.cin,
-        username: formData.username,
-        hourlyRate: formData.hourlyRate ? parseFloat(formData.hourlyRate) : null,
-        availability: formData.availability,
-        availability_date: formData.availability_date || null,
-        yearsExperience: formData.yearsExperience || null,
-        domainFocus: formData.domainFocus || null,
-        certifications: formData.certifications || null,
-        bio: formData.bio || null,
-        instagram: formData.instagram || null,
-        facebook: formData.facebook || null,
-        linkedin: formData.linkedin || null,
-        whatsapp: formData.whatsapp || null,
+        ...formData,
         specialties: specialties
       };
-      console.log('Payload:', payload);
 
-      const response = await api.put('/trainers-profile/profile', payload);
-      console.log('Response received:', response);
-
+      await api.put('/trainers-profile/profile', payload);
       toast.show('Profil mis à jour avec succès', 'success');
-      // Refresh trainer data and switch to card display mode
       await loadTrainerData();
       setEditMode(false);
     } catch (error) {
       console.error('Failed to update profile:', error);
-      console.error('Error response:', error.response);
-      toast.show('Erreur lors de la mise à jour: ' + (error.response?.data?.error || error.message), 'error');
+      toast.show('Erreur lors de la mise à jour', 'error');
     } finally {
-      console.log('Setting loading to false');
       setLoading(false);
     }
   };
@@ -255,6 +291,9 @@ const TrainerProfile = () => {
   const getInitials = () => {
     return `${personalInfo.firstName?.charAt(0) || 'F'}${personalInfo.lastName?.charAt(0) || 'T'}`.toUpperCase();
   };
+
+  const getDocumentByType = (type) => documents.find(d => d.type === type);
+  const getDiplomas = () => documents.filter(d => d.type === 'diploma');
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
@@ -349,7 +388,7 @@ const TrainerProfile = () => {
               ) : (
                 <div className="flex gap-3">
                   <button
-                    onClick={handleSavePersonalInfo}
+                    onClick={() => handleSavePersonalInfo(personalInfo)}
                     disabled={loading}
                     className="bg-white text-purple-600 px-6 py-3 rounded-full font-semibold hover:bg-purple-50 shadow-lg transition-all disabled:opacity-50"
                   >
@@ -385,7 +424,6 @@ const TrainerProfile = () => {
                 { id: 'tarification', label: 'Tarification', icon: '💰' },
                 { id: 'disponibilites', label: 'Disponibilités', icon: '📅' },
                 { id: 'documents', label: 'Documents', icon: '📄' },
-                { id: 'malek', label: 'MALEK', icon: '🏆' },
                 { id: 'domains', label: 'Domaines', icon: '🎯' }
               ].map(tab => (
                 <button
@@ -465,7 +503,7 @@ const TrainerProfile = () => {
                 </div>
                 {editMode && (
                   <button
-                    onClick={handleSavePersonalInfo}
+                    onClick={() => handleSavePersonalInfo(personalInfo)}
                     disabled={loading}
                     className="mt-6 bg-purple-600 hover:bg-purple-700 text-white px-8 py-3 rounded-lg font-semibold transition-all disabled:opacity-50"
                   >
@@ -492,77 +530,136 @@ const TrainerProfile = () => {
 
             {/* Documents Tab */}
             {activeTab === 'documents' && (
-              <div className="space-y-6">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">Mes Documents</h2>
-                <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-6 rounded-lg">
-                  <label className="block">
-                    <span className="text-sm font-medium text-gray-700 mb-2 block">Télécharger mon CV</span>
-                    <input
-                      type="file"
-                      accept=".pdf,.doc,.docx"
-                      onChange={handleCVUpload}
-                      disabled={!editMode}
-                      className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-purple-600 file:text-white hover:file:bg-purple-700 disabled:opacity-50"
-                    />
-                    <p className="text-xs text-gray-600 mt-2">Formats acceptés: PDF, DOC, DOCX (Max 5MB)</p>
-                  </label>
-                  {cvPreview && (
-                    <div className="mt-4 p-3 bg-white rounded-lg border border-purple-200">
-                      <p className="text-sm font-medium text-gray-900">{cvPreview}</p>
-                    </div>
-                  )}
+              <div className="space-y-8">
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-3xl font-bold text-gray-900">Mes Documents</h2>
                 </div>
+
+                {/* Core Documents Grid */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  {/* Standard CV */}
+                  <DocumentCard
+                    title="CV Standard"
+                    description="Votre CV professionnel principal"
+                    icon="📄"
+                    type="cv_standard"
+                    document={getDocumentByType('cv_standard')}
+                    onUpload={(file) => handleDocumentUpload('cv_standard', file)}
+                    onToggle={handleToggleDocument}
+                    color="purple"
+                  />
+
+                  {/* Malek CV */}
+                  <DocumentCard
+                    title="CV MALEK"
+                    description="Votre CV format MALEK"
+                    icon="🏆"
+                    type="cv_malek"
+                    document={getDocumentByType('cv_malek')}
+                    onUpload={(file) => handleDocumentUpload('cv_malek', file)}
+                    onToggle={handleToggleDocument}
+                    color="indigo"
+                  />
+
+                  {/* Malek Badge */}
+                  <DocumentCard
+                    title="Badge / Certificat"
+                    description="Votre badge ou certificat MALEK"
+                    icon="🏅"
+                    type="badge_malek"
+                    document={getDocumentByType('badge_malek')}
+                    onUpload={(file) => handleDocumentUpload('badge_malek', file)}
+                    onToggle={handleToggleDocument}
+                    color="blue"
+                    accept="image/*,application/pdf"
+                  />
+                </div>
+
+                {/* Diplomas Section */}
+                <div className="mt-12">
+                  <div className="flex justify-between items-center mb-6">
+                    <h3 className="text-2xl font-bold text-gray-800">Mes Diplômes & Certifications</h3>
+                    <button
+                      onClick={() => setShowDiplomaModal(true)}
+                      className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-6 py-2 rounded-full font-semibold shadow-lg hover:shadow-xl transition-all flex items-center gap-2"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
+                      </svg>
+                      Autre (Ajouter un diplôme)
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {getDiplomas().map(doc => (
+                      <DocumentCard
+                        key={doc.id}
+                        title={doc.title || 'Diplôme sans titre'}
+                        description={`Ajouté le ${new Date(doc.created_at).toLocaleDateString()}`}
+                        icon="🎓"
+                        type="diploma"
+                        document={doc}
+                        onToggle={handleToggleDocument}
+                        onDelete={() => handleDeleteDocument(doc.id)}
+                        color="teal"
+                        isDeletable={true}
+                      />
+                    ))}
+                    {getDiplomas().length === 0 && (
+                      <div className="col-span-full text-center py-12 bg-gray-50 rounded-xl border border-dashed border-gray-300">
+                        <p className="text-gray-500 text-lg">Aucun diplôme ajouté pour le moment</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Add Diploma Modal */}
+                {showDiplomaModal && (
+                  <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 animate-fade-in">
+                      <h3 className="text-xl font-bold mb-4">Ajouter un diplôme</h3>
+                      <div className="space-y-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Titre du diplôme</label>
+                          <input
+                            type="text"
+                            value={newDiploma.title}
+                            onChange={(e) => setNewDiploma({ ...newDiploma, title: e.target.value })}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                            placeholder="Ex: Master en Informatique"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Fichier (PDF)</label>
+                          <input
+                            type="file"
+                            accept=".pdf"
+                            onChange={(e) => setNewDiploma({ ...newDiploma, file: e.target.files[0] })}
+                            className="w-full"
+                          />
+                        </div>
+                        <div className="flex justify-end gap-3 mt-6">
+                          <button
+                            onClick={() => setShowDiplomaModal(false)}
+                            className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+                          >
+                            Annuler
+                          </button>
+                          <button
+                            onClick={() => handleDocumentUpload('diploma', newDiploma.file, newDiploma.title)}
+                            disabled={!newDiploma.file || !newDiploma.title || uploadingDoc}
+                            className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
+                          >
+                            {uploadingDoc ? 'Envoi...' : 'Ajouter'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* MALEK Tab */}
-            {activeTab === 'malek' && (
-              <div className="space-y-6">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">Certification MALEK</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 p-6 rounded-lg">
-                    <label className="block">
-                      <span className="text-sm font-medium text-gray-700 mb-2 block">📄 CV MALEK</span>
-                      <input
-                        type="file"
-                        accept=".pdf,.doc,.docx"
-                        onChange={(e) => handleMalekUpload('cv', e)}
-                        disabled={!editMode}
-                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 disabled:opacity-50"
-                      />
-                    </label>
-                  </div>
-                  <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 p-6 rounded-lg">
-                    <label className="block">
-                      <span className="text-sm font-medium text-gray-700 mb-2 block">🏅 Badge/Certificat</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => handleMalekUpload('badge', e)}
-                        disabled={!editMode}
-                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 disabled:opacity-50"
-                      />
-                    </label>
-                  </div>
-                </div>
-                <div>
-                  <label className="block">
-                    <span className="text-sm font-medium text-gray-700 mb-2 block">Preuve / Description</span>
-                    <textarea
-                      value={malekData.proof}
-                      onChange={(e) => setMalekData(prev => ({ ...prev, proof: e.target.value }))}
-                      disabled={!editMode}
-                      rows={4}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent disabled:bg-gray-50"
-                      placeholder="Décrivez votre certification MALEK..."
-                    />
-                  </label>
-                </div>
-                <div className="flex items-center gap-2 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                  <span className="text-sm text-gray-600">Statut: <span className="font-semibold text-blue-600 capitalize">{malekStatus}</span></span>
-                </div>
-              </div>
-            )}
 
             {/* Domains Tab */}
             {activeTab === 'domains' && (
@@ -624,6 +721,126 @@ const TrainerProfile = () => {
           privacySettings={privacySettings}
         />
       )}
+    </div>
+  );
+};
+
+const DocumentCard = ({ title, description, icon, type, document, onUpload, onToggle, onDelete, color, accept = ".pdf", isDeletable = false }) => {
+  const isUploaded = !!document;
+  const fileUrl = document?.file_url;
+
+  return (
+    <div className={`bg-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden border border-${color}-100 flex flex-col h-full`}>
+      <div className={`bg-gradient-to-r from-${color}-500 to-${color}-600 p-4 text-white`}>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">{icon}</span>
+            <div>
+              <h3 className="font-bold text-lg leading-tight">{title}</h3>
+              <p className={`text-${color}-100 text-xs`}>{description}</p>
+            </div>
+          </div>
+          {isUploaded && (
+            <span className="bg-white/20 px-2 py-1 rounded text-xs font-medium backdrop-blur-sm">
+              PDF
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="p-5 flex-1 flex flex-col">
+        {isUploaded ? (
+          <div className="flex-1 space-y-4">
+            <div className={`p-4 bg-${color}-50 rounded-xl border border-${color}-100 flex items-center gap-3`}>
+              <svg className={`w-8 h-8 text-${color}-600`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div className="overflow-hidden">
+                <p className={`text-sm font-semibold text-${color}-900 truncate`}>Document actif</p>
+                <a href={`http://localhost:5000${fileUrl}`} target="_blank" rel="noopener noreferrer" className={`text-xs text-${color}-600 hover:underline truncate block`}>
+                  Voir le fichier
+                </a>
+              </div>
+            </div>
+
+            <div className="space-y-3 pt-2 border-t border-gray-100">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-600 flex items-center gap-2">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                  Visible
+                </span>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={document.is_visible}
+                    onChange={() => onToggle(document.id, 'is_visible', document.is_visible)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-600 flex items-center gap-2">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  Téléchargeable
+                </span>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={document.is_downloadable}
+                    onChange={() => onToggle(document.id, 'is_downloadable', document.is_downloadable)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
+                </label>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center text-gray-400 py-6 border-2 border-dashed border-gray-200 rounded-xl hover:border-purple-300 hover:bg-purple-50 transition-all group cursor-pointer relative">
+            <svg className="w-12 h-12 mb-2 group-hover:scale-110 transition-transform text-gray-300 group-hover:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <span className="text-sm font-medium group-hover:text-purple-600">Télécharger PDF</span>
+            <input
+              type="file"
+              accept={accept}
+              onChange={(e) => onUpload(e.target.files[0])}
+              className="absolute inset-0 opacity-0 cursor-pointer"
+            />
+          </div>
+        )}
+
+        <div className="mt-4 flex gap-2">
+          {isUploaded && (
+            <label className={`flex-1 py-2 text-center rounded-lg text-sm font-medium cursor-pointer transition-colors bg-gray-100 text-gray-600 hover:bg-gray-200`}>
+              Remplacer
+              <input
+                type="file"
+                accept={accept}
+                onChange={(e) => onUpload(e.target.files[0])}
+                className="hidden"
+              />
+            </label>
+          )}
+          {isUploaded && isDeletable && (
+            <button
+              onClick={onDelete}
+              className="px-3 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

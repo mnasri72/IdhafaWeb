@@ -3,6 +3,50 @@ import pool from '../config/database.js';
 import { authenticate } from '../middleware/auth.js';
 import fs from 'fs';
 import path from 'path';
+import multer from 'multer';
+
+// Configure multer for file uploads
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    const uploadDir = 'uploads/documents/';
+    // Create directory if it doesn't exist
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    cb(null, uploadDir);
+  },
+  filename: function (req, file, cb) {
+    // Create unique filename: trainerId-timestamp-originalName
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, req.user.id + '-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const upload = multer({
+  storage: storage,
+  limits: {
+    fileSize: 5 * 1024 * 1024 // 5MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    if (file.fieldname === 'cv' || file.fieldname === 'cv_malek') {
+      if (file.mimetype === 'application/pdf' ||
+        file.mimetype === 'application/msword' ||
+        file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+        cb(null, true);
+      } else {
+        cb(new Error('Format de fichier non supporté. Utilisez PDF, DOC ou DOCX.'));
+      }
+    } else if (file.fieldname === 'badge_malek') {
+      if (file.mimetype.startsWith('image/')) {
+        cb(null, true);
+      } else {
+        cb(new Error('Format de fichier non supporté. Utilisez une image.'));
+      }
+    } else {
+      cb(null, true);
+    }
+  }
+});
 
 const router = express.Router();
 
@@ -443,6 +487,159 @@ router.put('/profile/photo', authenticate, async (req, res) => {
   }
 });
 
+// ============================================
+// DOCUMENT MANAGEMENT
+// ============================================
+
+// Get all documents for a trainer
+router.get('/profile/documents-list', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can access documents' });
+    }
+
+    const result = await pool.query(
+      `SELECT * FROM trainer_documents 
+       WHERE trainer_id = $1 
+       ORDER BY 
+        CASE 
+          WHEN type = 'cv_standard' THEN 1
+          WHEN type = 'cv_malek' THEN 2
+          WHEN type = 'badge_malek' THEN 3
+          ELSE 4
+        END,
+        created_at DESC`,
+      [req.user.id]
+    );
+
+    res.json({ success: true, documents: result.rows });
+  } catch (error) {
+    console.error('Error fetching documents:', error);
+    res.status(500).json({ error: 'Failed to fetch documents' });
+  }
+});
+
+// Upload a single document with metadata
+router.post('/profile/documents/upload', authenticate, upload.single('file'), async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can upload documents' });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+
+    const { type, title, is_visible, is_downloadable } = req.body;
+
+    if (!type) {
+      return res.status(400).json({ error: 'Document type is required' });
+    }
+
+    const filePath = `/uploads/documents/${req.file.filename}`;
+    const isVisible = is_visible === 'true';
+    const isDownloadable = is_downloadable === 'true';
+
+    // If uploading a core document (cv_standard, cv_malek, badge_malek), 
+    // delete existing one of that type first to keep only one active
+    if (['cv_standard', 'cv_malek', 'badge_malek'].includes(type)) {
+      await pool.query(
+        `DELETE FROM trainer_documents WHERE trainer_id = $1 AND type = $2`,
+        [req.user.id, type]
+      );
+    }
+
+    const result = await pool.query(
+      `INSERT INTO trainer_documents 
+       (trainer_id, type, title, file_url, is_visible, is_downloadable, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+       RETURNING *`,
+      [req.user.id, type, title || null, filePath, isVisible, isDownloadable]
+    );
+
+    res.json({
+      success: true,
+      document: result.rows[0],
+      message: 'Document uploaded successfully'
+    });
+
+  } catch (error) {
+    console.error('Error uploading document:', error);
+    res.status(500).json({ error: 'Failed to upload document' });
+  }
+});
+
+// Update document metadata (visibility, downloadability)
+router.put('/profile/documents/:id', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can update documents' });
+    }
+
+    const { id } = req.params;
+    const { is_visible, is_downloadable } = req.body;
+
+    const result = await pool.query(
+      `UPDATE trainer_documents 
+       SET is_visible = COALESCE($1, is_visible),
+           is_downloadable = COALESCE($2, is_downloadable),
+           updated_at = NOW()
+       WHERE id = $3 AND trainer_id = $4
+       RETURNING *`,
+      [is_visible, is_downloadable, id, req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Document not found' });
+    }
+
+    res.json({
+      success: true,
+      document: result.rows[0],
+      message: 'Document updated successfully'
+    });
+
+  } catch (error) {
+    console.error('Error updating document:', error);
+    res.status(500).json({ error: 'Failed to update document' });
+  }
+});
+
+// Delete a document
+router.delete('/profile/documents/:id', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can delete documents' });
+    }
+
+    const { id } = req.params;
+
+    const result = await pool.query(
+      `DELETE FROM trainer_documents 
+       WHERE id = $1 AND trainer_id = $2
+       RETURNING *`,
+      [id, req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Document not found' });
+    }
+
+    // Optionally delete file from filesystem here
+    // const filePath = path.join(process.cwd(), result.rows[0].file_url);
+    // if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+
+    res.json({
+      success: true,
+      message: 'Document deleted successfully'
+    });
+
+  } catch (error) {
+    console.error('Error deleting document:', error);
+    res.status(500).json({ error: 'Failed to delete document' });
+  }
+});
+
 // Get trainer profile
 router.get('/profile', authenticate, async (req, res) => {
   try {
@@ -452,6 +649,13 @@ router.get('/profile', authenticate, async (req, res) => {
 
     // Join with users table to get user fields
     // Note: t.* includes phone2, address, etc. from trainers table
+    const result = await pool.query(
+      `SELECT t.*, u.email, u.first_name, u.last_name, u.phone as user_phone, u.cin as user_cin
+       FROM trainers t
+       JOIN users u ON t.user_id = u.id
+       WHERE t.user_id = $1`,
+      [req.user.id]
+    );
 
     if (result.rows.length === 0) {
       // Return empty trainer profile with user data
