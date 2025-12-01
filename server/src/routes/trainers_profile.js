@@ -232,6 +232,7 @@ router.put('/profile', authenticate, async (req, res) => {
       availability,
       availability_date,
       specialties,
+      specialties_details,
       yearsExperience,
       domainFocus,
       certifications,
@@ -243,6 +244,26 @@ router.put('/profile', authenticate, async (req, res) => {
     } = req.body;
 
     console.log('Updating trainer profile for user:', req.user.id);
+
+    // Process specialties
+    let visibleSpecialties = specialties;
+    let specialtiesDetailsJson = null;
+
+    if (specialties_details) {
+      // If we have details (new format), use them to derive the visible list
+      const details = Array.isArray(specialties_details) ? specialties_details : JSON.parse(specialties_details);
+      specialtiesDetailsJson = JSON.stringify(details);
+
+      // Filter visible ones for the search index
+      visibleSpecialties = details
+        .filter(s => s.visible)
+        .map(s => s.name);
+    } else if (specialties) {
+      // Legacy support: if only specialties array provided, create default details
+      visibleSpecialties = specialties;
+      const details = specialties.map(s => ({ name: s, visible: true }));
+      specialtiesDetailsJson = JSON.stringify(details);
+    }
     console.log('Request body:', req.body);
     console.log('Social media fields:', { instagram, facebook, linkedin, whatsapp });
 
@@ -290,6 +311,7 @@ router.put('/profile', authenticate, async (req, res) => {
              availability_status = $2,
              availability_date = $3,
              specialties = $4::TEXT[],
+             specialties_details = $18::JSONB,
              years_experience = $5,
              domain_focus = $6,
              certifications = $7,
@@ -309,7 +331,7 @@ router.put('/profile', authenticate, async (req, res) => {
           hourlyRate ? parseFloat(hourlyRate) : null,
           availability || null,
           availability_date || null,
-          specialties || null,
+          visibleSpecialties || null,
           yearsExperience || null,
           domainFocus || null,
           certifications || null,
@@ -322,22 +344,23 @@ router.put('/profile', authenticate, async (req, res) => {
           phone2 || null,
           cin || null,
           phone || null,
-          req.user.id
+          req.user.id,
+          specialtiesDetailsJson || null
         ]
       );
       console.log('Updated trainer profile');
     } else {
       // Create new trainer profile
       result = await pool.query(
-        `INSERT INTO trainers (user_id, hourly_rate, availability_status, availability_date, specialties, years_experience, domain_focus, certifications, bio, instagram, facebook, linkedin, whatsapp, address, phone2, cin, phone, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW(), NOW())
+        `INSERT INTO trainers (user_id, hourly_rate, availability_status, availability_date, specialties, specialties_details, years_experience, domain_focus, certifications, bio, instagram, facebook, linkedin, whatsapp, address, phone2, cin, phone, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $18::JSONB, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW(), NOW())
          RETURNING *`,
         [
           req.user.id,
           hourlyRate ? parseFloat(hourlyRate) : null,
           availability || 'available',
           availability_date || null,
-          specialties || null,
+          visibleSpecialties || null,
           yearsExperience || null,
           domainFocus || null,
           certifications || null,
@@ -349,7 +372,8 @@ router.put('/profile', authenticate, async (req, res) => {
           address || null,
           phone2 || null,
           cin || null,
-          phone || null
+          phone || null,
+          specialtiesDetailsJson || null
         ]
       );
       console.log('Created new trainer profile');
