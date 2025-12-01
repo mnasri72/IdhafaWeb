@@ -716,6 +716,7 @@ const TrainerProfile = () => {
       {showPreview && trainerData && (
         <TrainerProfileModal
           trainer={trainerData}
+          documents={documents}
           reviews={[]} // You might want to fetch real reviews here if available in trainerData
           onClose={() => setShowPreview(false)}
           privacySettings={privacySettings}

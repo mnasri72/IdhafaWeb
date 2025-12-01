@@ -3,7 +3,7 @@ import { trainersAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './ToastContext';
 
-const TrainerProfileModal = ({ trainer, reviews, onClose, privacySettings = {} }) => {
+const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySettings = {} }) => {
   const { user } = useAuth();
   const toast = useToast();
   const [showInviteForm, setShowInviteForm] = useState(false);
@@ -99,15 +99,13 @@ const TrainerProfileModal = ({ trainer, reviews, onClose, privacySettings = {} }
     <>
       {/* Backdrop */}
       <div
-        className={`fixed inset-0 bg-black transition-opacity duration-300 z-40 ${isClosing ? 'opacity-0' : 'opacity-50'
-          }`}
+        className={`fixed inset-0 bg-black transition-opacity duration-300 z-40 ${isClosing ? 'opacity-0' : 'opacity-50'}`}
         onClick={handleClose}
       />
 
       {/* Modal */}
       <div
-        className={`fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none transition-all duration-300 ${isClosing ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
-          }`}
+        className={`fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none transition-all duration-300 ${isClosing ? 'opacity-0 scale-95' : 'opacity-100 scale-100'}`}
       >
         <div className="pointer-events-auto bg-white rounded-2xl max-w-4xl w-full max-h-[95vh] overflow-hidden shadow-2xl flex flex-col">
 
@@ -170,7 +168,7 @@ const TrainerProfileModal = ({ trainer, reviews, onClose, privacySettings = {} }
             </div>
           </div>
 
-          {/* Main Content Area - Two Columns */}
+          {/* Main Content Area */}
           <div className="overflow-y-auto flex-1">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 p-8">
 
@@ -214,6 +212,50 @@ const TrainerProfileModal = ({ trainer, reviews, onClose, privacySettings = {} }
                   </div>
                 </div>
 
+                {/* Documents Section */}
+                {documents && documents.filter(d => d.is_visible).length > 0 && (
+                  <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-6 border border-green-200">
+                    <h3 className="text-xl font-bold text-green-900 mb-4 flex items-center gap-2">
+                      <span className="text-2xl">📄</span>
+                      Documents
+                    </h3>
+                    <div className="space-y-3">
+                      {documents.filter(d => d.is_visible).map((doc) => (
+                        <div key={doc.id} className="flex items-center justify-between bg-white p-3 rounded-lg border border-green-100">
+                          <div className="flex items-center gap-3">
+                            <span className="text-2xl">
+                              {doc.type.includes('cv') ? '📝' : doc.type.includes('badge') ? '🏅' : '🎓'}
+                            </span>
+                            <div>
+                              <p className="font-semibold text-gray-800">{doc.title || doc.type.replace(/_/g, ' ').toUpperCase()}</p>
+                            </div>
+                          </div>
+                          {doc.is_downloadable ? (
+                            <a
+                              href={doc.file_url.startsWith('http') ? doc.file_url : `http://localhost:5000${doc.file_url}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1 bg-green-600 text-white text-sm rounded-md hover:bg-green-700 transition-colors flex items-center gap-1"
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                              </svg>
+                              Télécharger
+                            </a>
+                          ) : (
+                            <span className="px-3 py-1 bg-gray-100 text-gray-500 text-sm rounded-md cursor-not-allowed flex items-center gap-1">
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                              </svg>
+                              Consultation sur place
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* Specialties */}
                 {trainerData.specialties && trainerData.specialties.length > 0 && (
                   <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 border border-blue-200">
@@ -233,44 +275,7 @@ const TrainerProfileModal = ({ trainer, reviews, onClose, privacySettings = {} }
                   </div>
                 )}
 
-                {/* Documents */}
-                {(trainerData.cv_url || trainerData.cv_malek_url) && (
-                  <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-6 border border-green-200">
-                    <h3 className="text-xl font-bold text-green-900 mb-4 flex items-center gap-2">
-                      📄 Documents
-                    </h3>
-                    <div className="flex flex-wrap gap-3">
-                      {trainerData.cv_url && (
-                        <a
-                          href={trainerData.cv_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-4 py-2 bg-white text-green-700 rounded-lg font-medium border border-green-300 hover:bg-green-50 transition-colors flex items-center gap-2"
-                        >
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                          </svg>
-                          Télécharger CV
-                        </a>
-                      )}
-                      {trainerData.cv_malek_url && (
-                        <a
-                          href={trainerData.cv_malek_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-4 py-2 bg-white text-green-700 rounded-lg font-medium border border-green-300 hover:bg-green-50 transition-colors flex items-center gap-2"
-                        >
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
-                          </svg>
-                          CV MALEK
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Social Media */}
+                {/* Socials */}
                 {(trainerData.linkedin || trainerData.facebook || trainerData.instagram || trainerData.whatsapp) && (
                   <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-xl p-6 border border-indigo-200">
                     <h3 className="text-xl font-bold text-indigo-900 mb-4">🔗 Réseaux sociaux</h3>
@@ -343,7 +348,6 @@ const TrainerProfileModal = ({ trainer, reviews, onClose, privacySettings = {} }
                   </div>
                 )}
               </div>
-
 
               {/* Right Column - Actions */}
               <div className="lg:col-span-1 space-y-6">
@@ -529,8 +533,8 @@ const TrainerProfileModal = ({ trainer, reviews, onClose, privacySettings = {} }
               </div>
             )}
           </div>
-        </div >
-      </div >
+        </div>
+      </div>
     </>
   );
 };
