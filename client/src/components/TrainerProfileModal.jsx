@@ -26,7 +26,7 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
     const stars = [];
     for (let i = 1; i <= 5; i++) {
       stars.push(
-        <span key={i} className={i <= rating ? 'text-yellow-400 text-2xl' : 'text-gray-300 text-2xl'}>
+        <span key={i} className={i <= rating ? 'text-amber-400 text-xl' : 'text-gray-200 text-xl'}>
           ★
         </span>
       );
@@ -97,24 +97,29 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
 
   return (
     <>
-      {/* Backdrop */}
+      {/* Backdrop with Blur */}
       <div
-        className={`fixed inset-0 bg-black transition-opacity duration-300 z-40 ${isClosing ? 'opacity-0' : 'opacity-50'}`}
+        className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-all duration-300 z-40 ${isClosing ? 'opacity-0' : 'opacity-100'}`}
         onClick={handleClose}
       />
 
-      {/* Modal */}
+      {/* Modal Container */}
       <div
         className={`fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none transition-all duration-300 ${isClosing ? 'opacity-0 scale-95' : 'opacity-100 scale-100'}`}
       >
-        <div className="pointer-events-auto bg-white rounded-2xl max-w-4xl w-full max-h-[95vh] overflow-hidden shadow-2xl flex flex-col">
+        <div className="pointer-events-auto bg-white rounded-3xl max-w-5xl w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col ring-1 ring-black/5">
 
           {/* Hero Header Banner */}
-          <div className="relative h-56 bg-gradient-to-br from-purple-600 via-purple-500 to-pink-600 overflow-hidden">
-            {/* Background Image with Blur */}
+          <div className="relative h-64 bg-gradient-to-br from-violet-600 via-indigo-600 to-purple-700 shrink-0">
+            {/* Abstract Background Pattern */}
+            <div className="absolute inset-0 opacity-20" style={{
+              backgroundImage: 'radial-gradient(circle at 20% 150%, rgba(255,255,255,0.5) 0%, transparent 50%), radial-gradient(circle at 80% -50%, rgba(255,255,255,0.3) 0%, transparent 50%)'
+            }}></div>
+
+            {/* Background Image with Overlay */}
             {(privacySettings.showPhoto !== false && trainerData.photo_url) && (
               <div
-                className="absolute inset-0 opacity-30 blur-lg"
+                className="absolute inset-0 opacity-20 mix-blend-overlay"
                 style={{
                   backgroundImage: `url(${trainerData.photo_url})`,
                   backgroundSize: 'cover',
@@ -123,150 +128,101 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
               />
             )}
 
-            {/* Dark Overlay */}
-            <div className="absolute inset-0 bg-black bg-opacity-25" />
-
-            {/* Decorative circles */}
-            <div className="absolute -top-20 -right-20 w-40 h-40 bg-white opacity-10 rounded-full"></div>
-            <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-white opacity-5 rounded-full"></div>
-
             {/* Close Button */}
             <button
               onClick={handleClose}
-              className="absolute top-4 right-4 z-50 bg-white rounded-full p-2 shadow-lg hover:bg-gray-100 transition-colors duration-200 hover:scale-110"
+              className="absolute top-6 right-6 z-50 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white rounded-full p-2.5 transition-all duration-200 hover:rotate-90 ring-1 ring-white/20"
             >
-              <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
 
-            {/* Content Overlay */}
-            <div className="relative h-full flex items-end p-8">
-              <div className="text-white">
-                <h1 className="text-4xl md:text-5xl font-bold mb-3">
-                  {trainerData.first_name} {trainerData.last_name}
-                </h1>
-                <div className="flex flex-wrap items-center gap-4">
-                  {privacySettings.showRating !== false && (
-                    <div className="flex items-center gap-2">
-                      <div className="flex">{renderStars(Math.round(trainerData.rating || 0))}</div>
-                      <span className="text-lg font-semibold">
-                        {trainerData.rating ? Number(trainerData.rating).toFixed(1) : '0.0'} ({trainerData.total_reviews || 0})
-                      </span>
+            {/* Profile Info Overlay */}
+            <div className="absolute bottom-0 left-0 right-0 p-8 bg-gradient-to-t from-black/60 to-transparent">
+              <div className="flex items-end gap-6">
+                {/* Profile Picture Container - Overlaps Banner */}
+                <div className="relative -mb-12 shrink-0">
+                  <div className="w-32 h-32 rounded-2xl bg-white p-1 shadow-xl rotate-3 hover:rotate-0 transition-transform duration-300">
+                    <div className="w-full h-full rounded-xl overflow-hidden bg-slate-100 relative group">
+                      {(privacySettings.showPhoto !== false && trainerData.photo_url) ? (
+                        <img
+                          src={trainerData.photo_url}
+                          alt={`${trainerData.first_name} ${trainerData.last_name}`}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-violet-100 to-indigo-100 text-violet-600 text-4xl font-bold">
+                          {trainerData.first_name?.[0]}{trainerData.last_name?.[0]}
+                        </div>
+                      )}
                     </div>
-                  )}
-                  {(privacySettings.showAvailability !== false && trainerData.availability_status) && (
-                    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${trainerData.availability_status === 'available'
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-red-100 text-red-800'
-                      }`}>
-                      {trainerData.availability_status === 'available' ? '✓ Disponible' : '✗ Non disponible'}
-                    </span>
-                  )}
+                  </div>
+                </div>
+
+                {/* Name and Basic Stats */}
+                <div className="text-white pb-2 flex-1">
+                  <h1 className="text-4xl font-bold mb-2 tracking-tight text-shadow-sm">
+                    {trainerData.first_name} {trainerData.last_name}
+                  </h1>
+                  <div className="flex flex-wrap items-center gap-4 text-sm font-medium text-white/90">
+                    {privacySettings.showRating !== false && (
+                      <div className="flex items-center gap-1.5 bg-black/20 backdrop-blur-md px-3 py-1 rounded-full border border-white/10">
+                        <span className="text-amber-400">★</span>
+                        <span>{trainerData.rating ? Number(trainerData.rating).toFixed(1) : '0.0'}</span>
+                        <span className="text-white/60">({trainerData.total_reviews || 0} avis)</span>
+                      </div>
+                    )}
+                    {(privacySettings.showAvailability !== false && trainerData.availability_status) && (
+                      <span className={`px-3 py-1 rounded-full border ${trainerData.availability_status === 'available'
+                        ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-100'
+                        : 'bg-rose-500/20 border-rose-400/30 text-rose-100'
+                        }`}>
+                        {trainerData.availability_status === 'available' ? '● Disponible' : '○ Non disponible'}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Main Content Area */}
-          <div className="overflow-y-auto flex-1">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 p-8">
+          <div className="overflow-y-auto flex-1 bg-slate-50/50">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 p-8 pt-16">
 
-              {/* Left Column - Trainer Info */}
-              <div className="lg:col-span-2 space-y-6">
+              {/* Left Column - Main Info */}
+              <div className="lg:col-span-8 space-y-8">
 
-                {/* Basic Info Card */}
-                <div className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl p-6 border border-slate-200">
-                  <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
-                    <span className="w-1 h-6 bg-purple-600 rounded"></span>
-                    Informations de contact
-                  </h3>
-                  <div className="space-y-3">
-                    {privacySettings.showEmail !== false && (
-                      <div className="flex items-center gap-3">
-                        <span className="text-2xl">📧</span>
-                        <div>
-                          <p className="text-sm text-gray-600">Email</p>
-                          <p className="text-gray-900 font-medium">{trainerData.email}</p>
-                        </div>
-                      </div>
-                    )}
-                    {(privacySettings.showPhone !== false && trainerData.phone) && (
-                      <div className="flex items-center gap-3">
-                        <span className="text-2xl">📱</span>
-                        <div>
-                          <p className="text-sm text-gray-600">Téléphone</p>
-                          <p className="text-gray-900 font-medium">{trainerData.phone}</p>
-                        </div>
-                      </div>
-                    )}
-                    {trainerData.hourly_rate && (
-                      <div className="flex items-center gap-3">
-                        <span className="text-2xl">💰</span>
-                        <div>
-                          <p className="text-sm text-gray-600">Tarif horaire</p>
-                          <p className="text-gray-900 font-medium">{trainerData.hourly_rate} DT/heure</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Documents Section */}
-                {documents && documents.filter(d => d.is_visible).length > 0 && (
-                  <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-6 border border-green-200">
-                    <h3 className="text-xl font-bold text-green-900 mb-4 flex items-center gap-2">
-                      <span className="text-2xl">📄</span>
-                      Documents
+                {/* Bio Section */}
+                {trainerData.bio && (
+                  <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
+                    <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+                      <span className="p-2 rounded-lg bg-amber-100 text-amber-600">
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                      </span>
+                      À propos
                     </h3>
-                    <div className="space-y-3">
-                      {documents.filter(d => d.is_visible).map((doc) => (
-                        <div key={doc.id} className="flex items-center justify-between bg-white p-3 rounded-lg border border-green-100">
-                          <div className="flex items-center gap-3">
-                            <span className="text-2xl">
-                              {doc.type.includes('cv') ? '📝' : doc.type.includes('badge') ? '🏅' : '🎓'}
-                            </span>
-                            <div>
-                              <p className="font-semibold text-gray-800">{doc.title || doc.type.replace(/_/g, ' ').toUpperCase()}</p>
-                            </div>
-                          </div>
-                          {doc.is_downloadable ? (
-                            <a
-                              href={doc.file_url.startsWith('http') ? doc.file_url : `http://localhost:5000${doc.file_url}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-3 py-1 bg-green-600 text-white text-sm rounded-md hover:bg-green-700 transition-colors flex items-center gap-1"
-                            >
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                              </svg>
-                              Télécharger
-                            </a>
-                          ) : (
-                            <span className="px-3 py-1 bg-gray-100 text-gray-500 text-sm rounded-md cursor-not-allowed flex items-center gap-1">
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                              </svg>
-                              Consultation sur place
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
+                    <p className="text-slate-600 leading-relaxed whitespace-pre-wrap text-lg">
+                      {trainerData.bio}
+                    </p>
                   </div>
                 )}
 
                 {/* Specialties */}
                 {trainerData.specialties && trainerData.specialties.length > 0 && (
-                  <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 border border-blue-200">
-                    <h3 className="text-xl font-bold text-blue-900 mb-4 flex items-center gap-2">
-                      🎯 Domaines d'expertise
+                  <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
+                    <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
+                      <span className="p-2 rounded-lg bg-violet-100 text-violet-600">
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                      </span>
+                      Expertise
                     </h3>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-3">
                       {trainerData.specialties.map((specialty, index) => (
                         <span
                           key={index}
-                          className="px-4 py-2 bg-white text-blue-700 rounded-full text-sm font-medium border border-blue-200 hover:bg-blue-50 transition-colors"
+                          className="px-4 py-2 bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold border border-slate-200 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 transition-colors cursor-default"
                         >
                           {specialty}
                         </span>
@@ -275,263 +231,289 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                   </div>
                 )}
 
-                {/* Socials */}
-                {(trainerData.linkedin || trainerData.facebook || trainerData.instagram || trainerData.whatsapp) && (
-                  <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-xl p-6 border border-indigo-200">
-                    <h3 className="text-xl font-bold text-indigo-900 mb-4">🔗 Réseaux sociaux</h3>
-                    <div className="flex flex-wrap gap-3">
-                      {(privacySettings.showLinkedin !== false && trainerData.linkedin) && (
-                        <a
-                          href={trainerData.linkedin}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-4 py-2 bg-white text-blue-600 rounded-lg font-medium border border-blue-300 hover:bg-blue-50 transition-colors flex items-center gap-2"
-                        >
-                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
-                          </svg>
-                          LinkedIn
-                        </a>
-                      )}
-                      {(privacySettings.showFacebook !== false && trainerData.facebook) && (
-                        <a
-                          href={trainerData.facebook}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-4 py-2 bg-white text-blue-700 rounded-lg font-medium border border-blue-300 hover:bg-blue-50 transition-colors flex items-center gap-2"
-                        >
-                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.954 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                          </svg>
-                          Facebook
-                        </a>
-                      )}
-                      {(privacySettings.showInstagram !== false && trainerData.instagram) && (
-                        <a
-                          href={trainerData.instagram.startsWith('http') ? trainerData.instagram : `https://instagram.com/${trainerData.instagram.replace('@', '')}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-4 py-2 bg-white text-pink-600 rounded-lg font-medium border border-pink-300 hover:bg-pink-50 transition-colors flex items-center gap-2"
-                        >
-                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0m5.894 3.75c.891 0 1.62.73 1.62 1.62s-.73 1.62-1.62 1.62c-.89 0-1.62-.73-1.62-1.62s.73-1.62 1.62-1.62M12 3.75c4.57 0 8.25 3.68 8.25 8.25S16.57 20.25 12 20.25 3.75 16.57 3.75 12 7.43 3.75 12 3.75m0 1.5c-3.68 0-6.75 3.07-6.75 6.75S8.32 18.75 12 18.75s6.75-3.07 6.75-6.75-3.07-6.75-6.75-6.75" />
-                          </svg>
-                          Instagram
-                        </a>
-                      )}
-                      {(privacySettings.showWhatsapp !== false && trainerData.whatsapp) && (
-                        <a
-                          href={`https://wa.me/${trainerData.whatsapp.replace(/[^\d]/g, '')}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-4 py-2 bg-white text-green-600 rounded-lg font-medium border border-green-300 hover:bg-green-50 transition-colors flex items-center gap-2"
-                        >
-                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
-                          </svg>
-                          WhatsApp
-                        </a>
-                      )}
+                {/* Documents Section */}
+                {documents && documents.filter(d => d.is_visible).length > 0 && (
+                  <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
+                    <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
+                      <span className="p-2 rounded-lg bg-emerald-100 text-emerald-600">
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                      </span>
+                      Documents & Certifications
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {documents.filter(d => d.is_visible).map((doc) => (
+                        <div key={doc.id} className="group flex items-center justify-between bg-slate-50 p-4 rounded-xl border border-slate-200 hover:border-emerald-200 hover:bg-emerald-50/30 transition-all duration-200">
+                          <div className="flex items-center gap-4 min-w-0">
+                            <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center text-xl shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
+                              {doc.type.includes('cv') ? '📝' : doc.type.includes('badge') ? '🏅' : '🎓'}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-900 truncate">{doc.title || doc.type.replace(/_/g, ' ').toUpperCase()}</p>
+                              <p className="text-xs text-slate-500 capitalize">{doc.type.replace(/_/g, ' ')}</p>
+                            </div>
+                          </div>
+                          {doc.is_downloadable ? (
+                            <a
+                              href={doc.file_url.startsWith('http') ? doc.file_url : `http://localhost:5000${doc.file_url}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-100 rounded-lg transition-colors"
+                              title="Télécharger"
+                            >
+                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                              </svg>
+                            </a>
+                          ) : (
+                            <span className="p-2 text-slate-300 cursor-not-allowed" title="Consultation sur place uniquement">
+                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                              </svg>
+                            </span>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}
 
-                {/* Bio / Bibliographie */}
-                {trainerData.bio && (
-                  <div className="bg-gradient-to-br from-amber-50 to-amber-100 rounded-xl p-6 border border-amber-200">
-                    <h3 className="text-xl font-bold text-amber-900 mb-4 flex items-center gap-2">
-                      ✍️ Biographie Professionnelle
-                    </h3>
-                    <p className="text-gray-800 leading-relaxed whitespace-pre-wrap">
-                      {trainerData.bio}
-                    </p>
-                  </div>
-                )}
-              </div>
+                {/* Reviews Section */}
+                <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
+                  <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
+                    <span className="p-2 rounded-lg bg-amber-100 text-amber-600">
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
+                    </span>
+                    Avis & Témoignages
+                    <span className="ml-2 text-sm font-normal text-slate-500">({currentReviews.length})</span>
+                  </h3>
 
-              {/* Right Column - Actions */}
-              <div className="lg:col-span-1 space-y-6">
-
-                {/* Profile Card */}
-                <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-6 border-2 border-purple-300 sticky top-8">
-                  <div className="text-center mb-4">
-                    <div className="w-24 h-24 mx-auto mb-4 bg-gradient-to-br from-purple-400 to-pink-500 rounded-full flex items-center justify-center text-white text-4xl font-bold overflow-hidden shadow-lg">
-                      {(privacySettings.showPhoto !== false && trainerData.photo_url) ? (
-                        <img
-                          src={trainerData.photo_url}
-                          alt={`${trainerData.first_name} ${trainerData.last_name}`}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <span>{trainerData.first_name?.[0]}{trainerData.last_name?.[0]}</span>
-                      )}
+                  {currentReviews && currentReviews.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {currentReviews.map(review => (
+                        <div
+                          key={review.id}
+                          className="bg-slate-50 p-5 rounded-xl border border-slate-200 hover:shadow-md transition-shadow"
+                        >
+                          <div className="flex items-start justify-between mb-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-xs">
+                                {review.first_name?.[0]}{review.last_name?.[0]}
+                              </div>
+                              <div>
+                                <p className="font-semibold text-slate-900 text-sm">
+                                  {review.first_name} {review.last_name}
+                                </p>
+                                <p className="text-xs text-slate-500">
+                                  {new Date(review.created_at).toLocaleDateString('fr-FR', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric'
+                                  })}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex gap-0.5">
+                              {renderStars(review.rating)}
+                            </div>
+                          </div>
+                          <p className="text-slate-600 text-sm leading-relaxed italic">"{review.comment}"</p>
+                        </div>
+                      ))}
                     </div>
-                    <h3 className="text-lg font-bold text-purple-900 mb-2">
-                      {trainerData.intervention_count || 0}
-                    </h3>
-                    <p className="text-sm text-purple-700">Interventions</p>
-                  </div>
-
-                  {/* Action Buttons */}
-                  {user && user.role === 'company' && (
-                    <div className="space-y-3 pt-4 border-t border-purple-200">
-                      <button
-                        onClick={() => setShowInviteForm(!showInviteForm)}
-                        className="w-full bg-purple-600 text-white py-3 px-4 rounded-lg font-semibold hover:bg-purple-700 transition-all duration-200 transform hover:scale-105 flex items-center justify-center gap-2 shadow-lg"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                        </svg>
-                        Inviter
-                      </button>
-                      <button
-                        onClick={() => setShowReviewForm(!showReviewForm)}
-                        className="w-full bg-yellow-500 text-white py-3 px-4 rounded-lg font-semibold hover:bg-yellow-600 transition-all duration-200 transform hover:scale-105 flex items-center justify-center gap-2 shadow-lg"
-                      >
-                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                        </svg>
-                        Avis
-                      </button>
+                  ) : (
+                    <div className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                      <div className="text-4xl mb-3">💬</div>
+                      <p className="text-slate-500 font-medium">Aucun avis pour le moment</p>
+                      <p className="text-slate-400 text-sm">Soyez le premier à partager votre expérience !</p>
                     </div>
                   )}
                 </div>
 
-                {/* Invite Form */}
-                {showInviteForm && (
-                  <div className="bg-purple-50 rounded-xl p-5 border-2 border-purple-200 space-y-4">
-                    <h5 className="font-bold text-purple-900 text-lg">Envoyer une invitation</h5>
-                    <textarea
-                      className="w-full px-4 py-3 border border-purple-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white"
-                      rows={4}
-                      placeholder="Votre message..."
-                      value={inviteMessage}
-                      onChange={(e) => setInviteMessage(e.target.value)}
-                      maxLength={500}
-                    />
-                    <p className="text-xs text-purple-600">{inviteMessage.length}/500 caractères</p>
-                    <div className="flex gap-2">
+              </div>
+
+              {/* Right Column - Sticky Actions & Contact */}
+              <div className="lg:col-span-4 space-y-6">
+
+                {/* Contact Card */}
+                <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                  <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
+                    <span className="p-2 rounded-lg bg-blue-100 text-blue-600">
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                    </span>
+                    Contact
+                  </h3>
+                  <div className="space-y-4">
+                    {privacySettings.showEmail !== false && (
+                      <div className="flex items-center gap-4 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-xl shadow-sm">📧</div>
+                        <div className="min-w-0">
+                          <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Email</p>
+                          <p className="text-slate-900 font-medium truncate">{trainerData.email}</p>
+                        </div>
+                      </div>
+                    )}
+                    {(privacySettings.showPhone !== false && trainerData.phone) && (
+                      <div className="flex items-center gap-4 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-xl shadow-sm">📱</div>
+                        <div className="min-w-0">
+                          <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Téléphone</p>
+                          <p className="text-slate-900 font-medium">{trainerData.phone}</p>
+                        </div>
+                      </div>
+                    )}
+                    {trainerData.hourly_rate && (
+                      <div className="flex items-center gap-4 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-xl shadow-sm">💰</div>
+                        <div className="min-w-0">
+                          <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Tarif</p>
+                          <p className="text-slate-900 font-medium">{trainerData.hourly_rate} DT/heure</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Social Links */}
+                  {(trainerData.linkedin || trainerData.facebook || trainerData.instagram || trainerData.whatsapp) && (
+                    <div className="mt-6 pt-6 border-t border-slate-100">
+                      <p className="text-xs text-slate-500 font-bold uppercase tracking-wider mb-4">Réseaux Sociaux</p>
+                      <div className="flex flex-wrap gap-2">
+                        {(privacySettings.showLinkedin !== false && trainerData.linkedin) && (
+                          <a href={trainerData.linkedin} target="_blank" rel="noopener noreferrer" className="p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors">
+                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" /></svg>
+                          </a>
+                        )}
+                        {(privacySettings.showFacebook !== false && trainerData.facebook) && (
+                          <a href={trainerData.facebook} target="_blank" rel="noopener noreferrer" className="p-2 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-100 transition-colors">
+                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.954 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" /></svg>
+                          </a>
+                        )}
+                        {(privacySettings.showInstagram !== false && trainerData.instagram) && (
+                          <a href={trainerData.instagram.startsWith('http') ? trainerData.instagram : `https://instagram.com/${trainerData.instagram.replace('@', '')}`} target="_blank" rel="noopener noreferrer" className="p-2 bg-pink-50 text-pink-600 rounded-lg hover:bg-pink-100 transition-colors">
+                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0m5.894 3.75c.891 0 1.62.73 1.62 1.62s-.73 1.62-1.62 1.62c-.89 0-1.62-.73-1.62-1.62s.73-1.62 1.62-1.62M12 3.75c4.57 0 8.25 3.68 8.25 8.25S16.57 20.25 12 20.25 3.75 16.57 3.75 12 7.43 3.75 12 3.75m0 1.5c-3.68 0-6.75 3.07-6.75 6.75S8.32 18.75 12 18.75s6.75-3.07 6.75-6.75-3.07-6.75-6.75-6.75" /></svg>
+                          </a>
+                        )}
+                        {(privacySettings.showWhatsapp !== false && trainerData.whatsapp) && (
+                          <a href={`https://wa.me/${trainerData.whatsapp.replace(/[^\d]/g, '')}`} target="_blank" rel="noopener noreferrer" className="p-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors">
+                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" /></svg>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Action Buttons */}
+                {user && user.role === 'company' && (
+                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 sticky top-8">
+                    <h3 className="text-lg font-bold text-slate-900 mb-4">Actions</h3>
+                    <div className="space-y-3">
                       <button
-                        onClick={handleSendInvitation}
-                        disabled={loading || !inviteMessage.trim()}
-                        className="flex-1 bg-purple-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-purple-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+                        onClick={() => setShowInviteForm(!showInviteForm)}
+                        className="w-full bg-gradient-to-r from-violet-600 to-indigo-600 text-white py-3.5 px-4 rounded-xl font-semibold hover:shadow-lg hover:shadow-indigo-200 transition-all duration-200 transform hover:-translate-y-0.5 flex items-center justify-center gap-2"
                       >
-                        {loading ? 'Envoi...' : 'Envoyer'}
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                        Envoyer une invitation
                       </button>
                       <button
-                        onClick={() => {
-                          setShowInviteForm(false);
-                          setInviteMessage('');
-                        }}
-                        className="px-4 py-2 rounded-lg border border-purple-300 text-purple-700 hover:bg-purple-100 transition-colors"
+                        onClick={() => setShowReviewForm(!showReviewForm)}
+                        className="w-full bg-white text-slate-700 border border-slate-200 py-3.5 px-4 rounded-xl font-semibold hover:bg-slate-50 hover:border-slate-300 transition-all duration-200 flex items-center justify-center gap-2"
                       >
-                        Annuler
+                        <svg className="w-5 h-5 text-amber-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>
+                        Laisser un avis
                       </button>
                     </div>
                   </div>
                 )}
 
-                {/* Review Form */}
-                {showReviewForm && (
-                  <div className="bg-blue-50 rounded-xl p-5 border-2 border-blue-200 space-y-4">
-                    <h5 className="font-bold text-blue-900 text-lg">Laisser un avis</h5>
-
-                    <div>
-                      <label className="block text-sm font-medium text-blue-900 mb-2">Votre note *</label>
-                      <div className="flex gap-2">
-                        {[5, 4, 3, 2, 1].map(rating => (
-                          <button
-                            key={rating}
-                            onClick={() => setReviewData({ ...reviewData, rating })}
-                            className={`flex-1 py-2 px-2 rounded-lg font-bold transition-all text-sm ${reviewData.rating === rating
-                              ? 'bg-yellow-400 text-white shadow-lg scale-110'
-                              : 'bg-white border border-yellow-300 text-yellow-600 hover:border-yellow-400'
-                              }`}
-                          >
-                            {rating}★
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-blue-900 mb-2">Commentaire *</label>
+                {/* Invite Form Overlay */}
+                {showInviteForm && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl animate-in fade-in zoom-in duration-200">
+                      <h5 className="font-bold text-slate-900 text-xl mb-4">Envoyer une invitation</h5>
                       <textarea
-                        className="w-full px-4 py-3 border border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                        className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 bg-slate-50 mb-2"
                         rows={4}
-                        placeholder="Partagez votre expérience..."
-                        value={reviewData.comment}
-                        onChange={(e) => setReviewData({ ...reviewData, comment: e.target.value })}
+                        placeholder="Bonjour, je souhaiterais vous inviter pour une mission..."
+                        value={inviteMessage}
+                        onChange={(e) => setInviteMessage(e.target.value)}
                         maxLength={500}
                       />
-                      <p className="text-xs text-blue-600 mt-1">{reviewData.comment.length}/500</p>
+                      <p className="text-xs text-slate-500 mb-4 text-right">{inviteMessage.length}/500</p>
+                      <div className="flex gap-3">
+                        <button
+                          onClick={() => setShowInviteForm(false)}
+                          className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 transition-colors"
+                        >
+                          Annuler
+                        </button>
+                        <button
+                          onClick={handleSendInvitation}
+                          disabled={loading || !inviteMessage.trim()}
+                          className="flex-1 bg-violet-600 text-white py-2.5 px-4 rounded-xl font-medium hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                          {loading ? 'Envoi...' : 'Envoyer'}
+                        </button>
+                      </div>
                     </div>
+                  </div>
+                )}
 
-                    <div className="flex gap-2">
-                      <button
-                        onClick={handleSubmitReview}
-                        disabled={loading || !reviewData.comment.trim() || !reviewData.rating}
-                        className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
-                      >
-                        {loading ? 'Publication...' : 'Publier'}
-                      </button>
-                      <button
-                        onClick={() => {
-                          setShowReviewForm(false);
-                          setReviewData({ rating: 5, comment: '' });
-                        }}
-                        className="px-4 py-2 rounded-lg border border-blue-300 text-blue-700 hover:bg-blue-100 transition-colors"
-                      >
-                        Annuler
-                      </button>
+                {/* Review Form Overlay */}
+                {showReviewForm && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl animate-in fade-in zoom-in duration-200">
+                      <h5 className="font-bold text-slate-900 text-xl mb-6">Laisser un avis</h5>
+
+                      <div className="mb-6">
+                        <label className="block text-sm font-medium text-slate-700 mb-2">Votre note</label>
+                        <div className="flex gap-2 justify-center">
+                          {[1, 2, 3, 4, 5].map(rating => (
+                            <button
+                              key={rating}
+                              onClick={() => setReviewData({ ...reviewData, rating })}
+                              className={`w-10 h-10 rounded-full text-lg font-bold transition-all ${reviewData.rating >= rating
+                                ? 'bg-amber-400 text-white scale-110 shadow-md'
+                                : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+                                }`}
+                            >
+                              ★
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="mb-6">
+                        <label className="block text-sm font-medium text-slate-700 mb-2">Commentaire</label>
+                        <textarea
+                          className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 bg-slate-50"
+                          rows={4}
+                          placeholder="Partagez votre expérience..."
+                          value={reviewData.comment}
+                          onChange={(e) => setReviewData({ ...reviewData, comment: e.target.value })}
+                          maxLength={500}
+                        />
+                      </div>
+
+                      <div className="flex gap-3">
+                        <button
+                          onClick={() => setShowReviewForm(false)}
+                          className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 transition-colors"
+                        >
+                          Annuler
+                        </button>
+                        <button
+                          onClick={handleSubmitReview}
+                          disabled={loading || !reviewData.comment.trim() || !reviewData.rating}
+                          className="flex-1 bg-violet-600 text-white py-2.5 px-4 rounded-xl font-medium hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                          {loading ? 'Publication...' : 'Publier'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
               </div>
             </div>
-
-            {/* Reviews Section */}
-            {currentReviews && currentReviews.length > 0 && (
-              <div className="px-8 pb-8">
-                <h4 className="text-2xl font-bold mb-6 flex items-center gap-2">
-                  <span className="w-1 h-8 bg-purple-600 rounded"></span>
-                  Avis ({currentReviews.length})
-                </h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {currentReviews.map(review => (
-                    <div
-                      key={review.id}
-                      className="bg-gradient-to-br from-white to-gray-50 border border-gray-200 p-5 rounded-xl shadow-sm hover:shadow-lg transition-all duration-200 transform hover:scale-105"
-                    >
-                      <div className="flex items-start justify-between mb-3">
-                        <div>
-                          <p className="font-semibold text-gray-900">
-                            {review.first_name} {review.last_name}
-                          </p>
-                          <p className="text-xs text-gray-500 mt-1">
-                            {new Date(review.created_at).toLocaleDateString('fr-FR', {
-                              year: 'numeric',
-                              month: 'short',
-                              day: 'numeric'
-                            })}
-                          </p>
-                        </div>
-                        <div className="flex gap-1">
-                          {renderStars(review.rating)}
-                        </div>
-                      </div>
-                      <p className="text-gray-700 text-sm leading-relaxed">{review.comment}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {(!currentReviews || currentReviews.length === 0) && (
-              <div className="px-8 pb-8 text-center py-12">
-                <p className="text-gray-500 text-lg">Aucun avis pour le moment. Soyez le premier!</p>
-              </div>
-            )}
           </div>
         </div>
       </div>
