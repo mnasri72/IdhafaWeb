@@ -13,6 +13,7 @@ import collaborationRoutes from './routes/collaboration.js';
 import notificationsRoutes from './routes/notifications.js';
 import missionsRoutes from './routes/missions.js';
 import usersRoutes from './routes/users.js';
+import contentRoutes from './routes/content.js';
 import runMigrations from './config/migrate.js';
 
 dotenv.config();
@@ -36,7 +37,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  origin: [process.env.CLIENT_URL || 'http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175'],
   credentials: true
 }));
 app.use(express.json({ limit: '50mb' }));
@@ -58,6 +59,7 @@ app.use('/api/collaboration', collaborationRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/missions', missionsRoutes);
 app.use('/api/users', usersRoutes);
+app.use('/api/content', contentRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -80,8 +82,5 @@ app.listen(PORT, () => {
   console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`🔗 API URL: http://localhost:${PORT}`);
 });
-
-app.get('/api/health', (_, res) => res.json({ ok: true }));
-
 
 export default app;

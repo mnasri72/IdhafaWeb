@@ -31,7 +31,15 @@ const TrainerProfile = () => {
     email: user?.email || '',
     phone: user?.phone || '',
     hourlyRate: user?.hourlyRate || '',
-    availability: 'available'
+    availability: 'available',
+    availabilityDates: [],
+    socialMedia: {
+      linkedin: '',
+      facebook: '',
+      instagram: '',
+      website: '',
+      show_social: true
+    }
   });
 
   // Specialties
@@ -43,9 +51,8 @@ const TrainerProfile = () => {
   ];
   const [specialties, setSpecialties] = useState([]);
 
-  // CV Upload
-  const [cvFile, setCvFile] = useState(null);
-  const [cvPreview, setCvPreview] = useState('CV not uploaded');
+  // Documents
+  const [documents, setDocuments] = useState([]);
 
   // MALEK
   const [malekData, setMalekData] = useState({
@@ -92,8 +99,18 @@ const TrainerProfile = () => {
           hourlyRate: trainer.hourly_rate || '',
           availability: trainer.availability || 'available'
         }));
+
         if (trainer.specialties) {
           setSpecialties(trainer.specialties);
+        }
+        if (trainer.availability_dates) {
+          setPersonalInfo(prev => ({ ...prev, availabilityDates: trainer.availability_dates }));
+        }
+        if (trainer.social_media) {
+          setPersonalInfo(prev => ({ ...prev, socialMedia: { ...prev.socialMedia, ...trainer.social_media } }));
+        }
+        if (trainer.documents) {
+          setDocuments(trainer.documents);
         }
       }
     } catch (error) {
@@ -119,7 +136,18 @@ const TrainerProfile = () => {
   };
 
   const handlePersonalInfoChange = (field, value) => {
-    setPersonalInfo(prev => ({ ...prev, [field]: value }));
+    if (field.includes('.')) {
+      const [parent, child] = field.split('.');
+      setPersonalInfo(prev => ({
+        ...prev,
+        [parent]: {
+          ...prev[parent],
+          [child]: value
+        }
+      }));
+    } else {
+      setPersonalInfo(prev => ({ ...prev, [field]: value }));
+    }
   };
 
   const handleProfileImageUpload = async (e) => {
@@ -169,20 +197,41 @@ const TrainerProfile = () => {
     );
   };
 
-  const handleCVUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
+  const handleDocumentUpload = async (e) => {
+    const files = Array.from(e.target.files);
+
+    for (const file of files) {
       if (!['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(file.type)) {
-        toast.show('Format accepté: PDF, DOC, DOCX', 'error');
-        return;
+        toast.show(`Format non supporté: ${file.name}`, 'error');
+        continue;
       }
       if (file.size > 5000000) {
-        toast.show('Le fichier doit être inférieur à 5MB', 'error');
-        return;
+        toast.show(`Fichier trop volumineux: ${file.name}`, 'error');
+        continue;
       }
-      setCvFile(file);
-      setCvPreview(`CV: ${file.name}`);
+
+      // Upload file
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        try {
+          const res = await api.post('/trainers/upload-doc', {
+            file: reader.result,
+            fileName: file.name
+          });
+
+          setDocuments(prev => [...prev, { name: file.name, url: res.data.url, date: new Date().toLocaleDateString() }]);
+          toast.show(`Document ajouté: ${file.name}`, 'success');
+        } catch (error) {
+          console.error('Upload error:', error);
+          toast.show(`Erreur upload: ${file.name}`, 'error');
+        }
+      };
+      reader.readAsDataURL(file);
     }
+  };
+
+  const removeDocument = (index) => {
+    setDocuments(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleMalekUpload = (field, e) => {
@@ -200,9 +249,14 @@ const TrainerProfile = () => {
     setLoading(true);
     try {
       await api.put('/trainers/profile', {
+        firstName: personalInfo.firstName,
+        lastName: personalInfo.lastName,
         phone: personalInfo.phone,
         hourlyRate: personalInfo.hourlyRate ? parseInt(personalInfo.hourlyRate) : null,
         availability: personalInfo.availability,
+        availabilityDates: personalInfo.availabilityDates,
+        socialMedia: personalInfo.socialMedia,
+        documents: documents,
         specialties: specialties
       });
       // Refresh user data from server
@@ -281,6 +335,71 @@ const TrainerProfile = () => {
 
   const getInitials = () => {
     return `${personalInfo.firstName?.charAt(0) || 'F'}${personalInfo.lastName?.charAt(0) || 'T'}`.toUpperCase();
+  };
+
+  // Calendar Component
+  const AvailabilityCalendar = () => {
+    const [currentDate, setCurrentDate] = useState(new Date());
+
+    const getDaysInMonth = (date) => {
+      return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    };
+
+    const getFirstDayOfMonth = (date) => {
+      return new Date(date.getFullYear(), date.getMonth(), 1).getDay();
+    };
+
+    const toggleDate = (day) => {
+      if (!editMode) return;
+      const dateStr = new Date(currentDate.getFullYear(), currentDate.getMonth(), day).toISOString().split('T')[0];
+
+      setPersonalInfo(prev => {
+        const dates = prev.availabilityDates || [];
+        if (dates.includes(dateStr)) {
+          return { ...prev, availabilityDates: dates.filter(d => d !== dateStr) };
+        } else {
+          return { ...prev, availabilityDates: [...dates, dateStr] };
+        }
+      });
+    };
+
+    const daysInMonth = getDaysInMonth(currentDate);
+    const firstDay = getFirstDayOfMonth(currentDate);
+    const days = [];
+    for (let i = 0; i < firstDay; i++) days.push(null);
+    for (let i = 1; i <= daysInMonth; i++) days.push(i);
+
+    return (
+      <div className="bg-white p-4 rounded-lg border border-gray-200">
+        <div className="flex justify-between items-center mb-4">
+          <button onClick={() => setCurrentDate(new Date(currentDate.setMonth(currentDate.getMonth() - 1)))}>&lt;</button>
+          <span className="font-semibold capitalize">{currentDate.toLocaleString('default', { month: 'long', year: 'numeric' })}</span>
+          <button onClick={() => setCurrentDate(new Date(currentDate.setMonth(currentDate.getMonth() + 1)))}>&gt;</button>
+        </div>
+        <div className="grid grid-cols-7 gap-1 text-center text-sm">
+          {['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'].map(d => <div key={d} className="font-medium text-gray-500">{d}</div>)}
+          {days.map((day, idx) => {
+            if (!day) return <div key={idx}></div>;
+            const dateStr = new Date(currentDate.getFullYear(), currentDate.getMonth(), day).toISOString().split('T')[0];
+            const isSelected = (personalInfo.availabilityDates || []).includes(dateStr);
+            return (
+              <div
+                key={idx}
+                onClick={() => toggleDate(day)}
+                className={`p-2 rounded-full cursor-pointer transition-colors ${isSelected ? 'bg-green-500 text-white' : 'hover:bg-gray-100'
+                  } ${!editMode ? 'cursor-default' : ''}`}
+              >
+                {day}
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-4 flex items-center gap-2 text-sm text-gray-600">
+          <div className="w-3 h-3 rounded-full bg-green-500"></div>
+          <span>Disponible</span>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -429,8 +548,8 @@ const TrainerProfile = () => {
                         <input
                           type="text"
                           value={personalInfo.firstName}
-                          disabled
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 cursor-not-allowed"
+                          onChange={(e) => handlePersonalInfoChange('firstName', e.target.value)}
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                         />
                       </div>
                       <div>
@@ -438,8 +557,8 @@ const TrainerProfile = () => {
                         <input
                           type="text"
                           value={personalInfo.lastName}
-                          disabled
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 cursor-not-allowed"
+                          onChange={(e) => handlePersonalInfoChange('lastName', e.target.value)}
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                         />
                       </div>
                     </div>
@@ -470,17 +589,68 @@ const TrainerProfile = () => {
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                       />
                     </div>
+
+                    {/* Social Media Section */}
+                    <div className="border-t pt-4 mt-4">
+                      <div className="flex justify-between items-center mb-4">
+                        <h3 className="font-semibold text-gray-900">Réseaux Sociaux</h3>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={personalInfo.socialMedia?.show_social}
+                            onChange={(e) => handlePersonalInfoChange('socialMedia.show_social', e.target.checked)}
+                            className="rounded text-purple-600 focus:ring-purple-500"
+                          />
+                          <span className="text-sm text-gray-600">Afficher sur le profil public</span>
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">LinkedIn</label>
+                          <input
+                            type="text"
+                            value={personalInfo.socialMedia?.linkedin || ''}
+                            onChange={(e) => handlePersonalInfoChange('socialMedia.linkedin', e.target.value)}
+                            placeholder="URL LinkedIn"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Facebook</label>
+                          <input
+                            type="text"
+                            value={personalInfo.socialMedia?.facebook || ''}
+                            onChange={(e) => handlePersonalInfoChange('socialMedia.facebook', e.target.value)}
+                            placeholder="URL Facebook"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Instagram</label>
+                          <input
+                            type="text"
+                            value={personalInfo.socialMedia?.instagram || ''}
+                            onChange={(e) => handlePersonalInfoChange('socialMedia.instagram', e.target.value)}
+                            placeholder="URL Instagram"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Site Web</label>
+                          <input
+                            type="text"
+                            value={personalInfo.socialMedia?.website || ''}
+                            onChange={(e) => handlePersonalInfoChange('socialMedia.website', e.target.value)}
+                            placeholder="URL Site Web"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">Disponibilité</label>
-                      <select
-                        value={personalInfo.availability}
-                        onChange={(e) => handlePersonalInfoChange('availability', e.target.value)}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      >
-                        <option value="available">Disponible</option>
-                        <option value="limited">Disponibilité limitée</option>
-                        <option value="unavailable">Non disponible</option>
-                      </select>
+                      <AvailabilityCalendar />
                     </div>
                   </div>
                 ) : (
@@ -509,6 +679,16 @@ const TrainerProfile = () => {
                       <p className="text-sm text-gray-600 mb-1">Disponibilité</p>
                       <p className="text-lg font-semibold text-gray-900 capitalize">{personalInfo.availability === 'available' ? 'Disponible' : 'Limité'}</p>
                     </div>
+                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg md:col-span-2">
+                      <p className="text-sm text-gray-600 mb-1">Réseaux Sociaux</p>
+                      <div className="flex gap-4 mt-2">
+                        {personalInfo.socialMedia?.linkedin && <a href={personalInfo.socialMedia.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">LinkedIn</a>}
+                        {personalInfo.socialMedia?.facebook && <a href={personalInfo.socialMedia.facebook} target="_blank" rel="noopener noreferrer" className="text-blue-800 hover:underline">Facebook</a>}
+                        {personalInfo.socialMedia?.instagram && <a href={personalInfo.socialMedia.instagram} target="_blank" rel="noopener noreferrer" className="text-pink-600 hover:underline">Instagram</a>}
+                        {personalInfo.socialMedia?.website && <a href={personalInfo.socialMedia.website} target="_blank" rel="noopener noreferrer" className="text-purple-600 hover:underline">Site Web</a>}
+                        {!personalInfo.socialMedia?.linkedin && !personalInfo.socialMedia?.facebook && !personalInfo.socialMedia?.instagram && !personalInfo.socialMedia?.website && <span className="text-gray-500 italic">Aucun réseau social ajouté</span>}
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -532,6 +712,51 @@ const TrainerProfile = () => {
                     </label>
                   ))}
                 </div>
+                {/* Autre Specialty */}
+                <div className="mt-4">
+                  <label className="flex items-center gap-2 p-3 border border-gray-200 rounded-lg hover:bg-purple-50 cursor-pointer transition-all w-full md:w-1/2">
+                    <input
+                      type="checkbox"
+                      checked={specialties.some(s => !specialtyOptions.includes(s))}
+                      onChange={() => {
+                        // Toggle "Autre" logic if needed, or just focus input
+                      }}
+                      disabled={!editMode}
+                      className="w-4 h-4 text-purple-600 rounded"
+                    />
+                    <span className="text-sm font-medium text-gray-700">Autre</span>
+                  </label>
+                  {specialties.some(s => !specialtyOptions.includes(s)) || editMode ? (
+                    <div className="mt-2 pl-8">
+                      <input
+                        type="text"
+                        placeholder="Précisez votre spécialité..."
+                        className="w-full md:w-1/2 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const val = e.target.value.trim();
+                            if (val && !specialties.includes(val)) {
+                              setSpecialties(prev => [...prev, val]);
+                              e.target.value = '';
+                            }
+                          }
+                        }}
+                        disabled={!editMode}
+                      />
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        {specialties.filter(s => !specialtyOptions.includes(s)).map(s => (
+                          <span key={s} className="bg-purple-100 text-purple-800 px-2 py-1 rounded-full text-sm flex items-center gap-1">
+                            {s}
+                            {editMode && (
+                              <button onClick={() => setSpecialties(prev => prev.filter(item => item !== s))} className="hover:text-purple-900">×</button>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
                 {editMode && (
                   <button
                     onClick={handleSavePersonalInfo}
@@ -554,16 +779,42 @@ const TrainerProfile = () => {
                     <input
                       type="file"
                       accept=".pdf,.doc,.docx"
-                      onChange={handleCVUpload}
+                      onChange={handleDocumentUpload}
                       disabled={!editMode}
+                      multiple
                       className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-purple-600 file:text-white hover:file:bg-purple-700 disabled:opacity-50"
                     />
-                    <p className="text-xs text-gray-600 mt-2">Formats acceptés: PDF, DOC, DOCX (Max 5MB)</p>
+                    <p className="text-xs text-gray-600 mt-2">Formats acceptés: PDF, DOC, DOCX (Max 5MB). Vous pouvez sélectionner plusieurs fichiers.</p>
                   </label>
-                  {cvPreview && (
-                    <div className="mt-4 p-3 bg-white rounded-lg border border-purple-200">
-                      <p className="text-sm font-medium text-gray-900">{cvPreview}</p>
+                </div>
+
+                {/* Documents List */}
+                <div className="grid grid-cols-1 gap-4">
+                  {documents.map((doc, idx) => (
+                    <div key={idx} className="flex items-center justify-between p-4 bg-white border border-gray-200 rounded-lg shadow-sm">
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl">📄</span>
+                        <div>
+                          <a href={doc.url} target="_blank" rel="noopener noreferrer" className="font-medium text-purple-600 hover:underline">
+                            {doc.name}
+                          </a>
+                          <p className="text-xs text-gray-500">{doc.date}</p>
+                        </div>
+                      </div>
+                      {editMode && (
+                        <button
+                          onClick={() => removeDocument(idx)}
+                          className="text-red-500 hover:text-red-700 p-2"
+                        >
+                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd"></path>
+                          </svg>
+                        </button>
+                      )}
                     </div>
+                  ))}
+                  {documents.length === 0 && (
+                    <p className="text-gray-500 italic text-center py-4">Aucun document ajouté</p>
                   )}
                 </div>
               </div>

@@ -6,7 +6,7 @@ All user credentials have been fixed and are now working correctly.
 
 ### Admin Account
 - **Email:** `admin@idhafa.com`
-- **Password:** `admin123`
+- **Password:** `password123`
 - **Role:** Admin
 - **Access:** Full platform administration
 

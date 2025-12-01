@@ -109,11 +109,45 @@ const runMigrations = async () => {
       console.log('Note: quotation_requests indexes already exist or skipped');
     }
 
+    // Migration 7: Create landing_page_sections table
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS landing_page_sections (
+          id SERIAL PRIMARY KEY,
+          section_key VARCHAR(50) UNIQUE NOT NULL,
+          title VARCHAR(255),
+          description TEXT,
+          image_url TEXT,
+          button_text VARCHAR(100),
+          button_link VARCHAR(255),
+          is_visible BOOLEAN DEFAULT TRUE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created landing_page_sections table');
+
+      // Seed default data if empty
+      const countResult = await pool.query('SELECT COUNT(*) FROM landing_page_sections');
+      if (parseInt(countResult.rows[0].count) === 0) {
+        await pool.query(`
+          INSERT INTO landing_page_sections (section_key, title, description, button_text, button_link)
+          VALUES 
+            ('organisme', 'Organisme de Formation', 'Les formateurs sont notre ressource essentielle !', 'Rechercher des formateurs', '/formateurs'),
+            ('trainer', 'Vous êtes Formateur ?', 'Rejoignez notre réseau national', 'Rejoindre le réseau', '/register'),
+            ('tenders', 'Découvrez les opportunités', 'Accédez à un large éventail d''appels d''offres', 'Explorer les Appels d''Offres', '/appels-offres')
+        `);
+        console.log('✓ Seeded landing_page_sections table');
+      }
+    } catch (err) {
+      console.log('Note: landing_page_sections table check:', err.message.substring(0, 100));
+    }
+
     console.log('✓ Database migrations completed!');
 
     // Run collaboration system migrations
     await runCollaborationMigrations();
-    
+
     // Run notifications system migrations
     await runNotificationsMigrations();
   } catch (error) {

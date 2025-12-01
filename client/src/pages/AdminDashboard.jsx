@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import api, { trainingsAPI, tendersAPI, trainersAPI, adminAPI } from '../services/api';
+import api, { trainingsAPI, tendersAPI, trainersAPI, adminAPI, contentAPI } from '../services/api';
 import { useTrainings } from '../context/TrainingsContext';
 import TrainerProfileModal from '../components/TrainerProfileModal';
 import EditUserRoleModal from '../components/EditUserRoleModal';
@@ -47,6 +47,8 @@ const AdminDashboard = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showCreateTenderModal, setShowCreateTenderModal] = useState(false);
   const [editingUserRole, setEditingUserRole] = useState(null);
+  const [contentSections, setContentSections] = useState([]);
+  const [editingSection, setEditingSection] = useState(null);
 
   // per-row loading for users actions
   const [rowLoadingId, setRowLoadingId] = useState(null);
@@ -58,6 +60,7 @@ const AdminDashboard = () => {
     else if (activeTab === 'trainers') fetchTrainersPage(1, '');
     else if (activeTab === 'orders') fetchOrders();
     else if (activeTab === 'quotation-requests') fetchQuotationRequests();
+    else if (activeTab === 'content') fetchContent();
   }, [activeTab]);
 
   /* ---------------- Users ---------------- */
@@ -249,12 +252,12 @@ const AdminDashboard = () => {
     if (!users || users.length === 0) return toast.show('Aucun utilisateur à exporter', 'info');
     const headers = ['id', 'first_name', 'last_name', 'email', 'role', 'is_approved', 'subscription_status', 'created_at'];
     const rows = users.map(u => [u.id, u.first_name || '', u.last_name || '', u.email || '', u.role || '', u.is_approved || false, u.subscription_status || '', u.created_at || '']);
-    const csv = [headers.join(','), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(','))].join('\n');
+    const csv = [headers.join(','), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `users_export_${new Date().toISOString().slice(0,10)}.csv`;
+    a.download = `users_export_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -358,13 +361,13 @@ const AdminDashboard = () => {
       const params = { page, limit: quotationRequestsLimit };
       if (search) params.search = search;
       if (status) params.status = status;
-      
+
       const { data } = await adminAPI.listQuotationRequests(params);
       setQuotationRequests(data.quotationRequests || []);
       const pagination = data.pagination || { page: 1, totalPages: 1 };
       setQuotationRequestsPage(pagination.page || 1);
       setQuotationRequestsTotalPages(pagination.totalPages || 1);
-      
+
       // Fetch stats
       const statsData = await adminAPI.getQuotationStats();
       setQuotationStats(statsData.data);
@@ -391,6 +394,60 @@ const AdminDashboard = () => {
     }
   };
 
+  /* ---------------- Content Management ---------------- */
+  const fetchContent = async () => {
+    setLoading(true);
+    try {
+      const { data } = await contentAPI.getLandingPage();
+      setContentSections(data.sections || []);
+    } catch (error) {
+      console.error('Failed to fetch content:', error);
+      toast.show('Échec du chargement du contenu', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleContentUpdate = async (e) => {
+    e.preventDefault();
+    if (!editingSection) return;
+
+    try {
+      setLoading(true);
+      await contentAPI.updateSection(editingSection.section_key, editingSection);
+      toast.show('Section mise à jour avec succès', 'success');
+      setEditingSection(null);
+      fetchContent();
+    } catch (error) {
+      console.error('Failed to update section:', error);
+      toast.show('Échec de la mise à jour', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.show('L\'image ne doit pas dépasser 5MB', 'error');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        const { data } = await contentAPI.uploadImage(reader.result);
+        setEditingSection(prev => ({ ...prev, image_url: data.url }));
+      } catch (error) {
+        console.error('Failed to upload image:', error);
+        toast.show('Échec du téléchargement de l\'image', 'error');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const tabs = [
     { id: 'users', label: 'Utilisateurs', icon: '👥', desc: 'Gérer les utilisateurs' },
     { id: 'trainings', label: 'Formations', icon: '📚', desc: 'Gérer les formations' },
@@ -400,6 +457,7 @@ const AdminDashboard = () => {
     { id: 'orders', label: 'Commandes', icon: '🧾', desc: 'Commandes virement' },
     { id: 'quotation-requests', label: 'Demandes de Devis', icon: '📄', desc: 'Suivi des demandes de devis' },
     { id: 'stats', label: 'Statistiques', icon: '📊', desc: 'Vue d\'ensemble' },
+    { id: 'content', label: 'Contenu', icon: '🖼️', desc: 'Page d\'accueil' },
     { id: 'settings', label: 'Paramètres', icon: '⚙️', desc: 'Configuration' }
   ];
 
@@ -463,11 +521,10 @@ const AdminDashboard = () => {
                   // Close sidebar on mobile after selection
                   if (window.innerWidth < 1024) setSidebarOpen(false);
                 }}
-                className={`w-full px-6 py-4 flex items-center gap-4 transition-all ${
-                  activeTab === tab.id
-                    ? 'bg-gradient-to-r from-slate-800 to-slate-700 text-white border-l-4 border-blue-500'
-                    : 'text-slate-700 hover:bg-slate-50 border-l-4 border-transparent hover:border-slate-300'
-                }`}
+                className={`w-full px-6 py-4 flex items-center gap-4 transition-all ${activeTab === tab.id
+                  ? 'bg-gradient-to-r from-slate-800 to-slate-700 text-white border-l-4 border-blue-500'
+                  : 'text-slate-700 hover:bg-slate-50 border-l-4 border-transparent hover:border-slate-300'
+                  }`}
               >
                 <span className="text-2xl">{tab.icon}</span>
                 <div className="text-left flex-1">
@@ -496,707 +553,871 @@ const AdminDashboard = () => {
           {/* Tab Content Container */}
           <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
             <div className="p-8">
-          {/* Users Tab */}
-          {activeTab === 'users' && (
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-semibold">Gestion des Utilisateurs</h2>
-                <div className="flex gap-2">
-                  <button
-                    className="btn-secondary"
-                    onClick={() => exportUsersCSV()}
-                  >Exporter CSV</button>
-                  <button
-                    className="btn-primary"
-                    onClick={() => setShowAddUserModal(true)}
-                  >+ Ajouter Utilisateur</button>
-                </div>
-              </div>
-
-              <div className="mb-4 flex gap-4">
-                <input
-                  type="text"
-                  placeholder="Rechercher un utilisateur..."
-                  className="input-field flex-1"
-                  value={usersSearch}
-                  onChange={(e) => setUsersSearch(e.target.value)}
-                />
-                <div style={{ width: 240 }}>
-                  <SearchableSelect
-                    options={[
-                      { value: '', label: 'Tous les rôles' },
-                      { value: 'student', label: 'Étudiants' },
-                      { value: 'company', label: 'Entreprises' },
-                      { value: 'trainer', label: 'Formateurs' },
-                      { value: 'admin', label: 'Administrateurs' }
-                    ]}
-                    value={usersRoleFilter}
-                    onChange={(v) => { setUsersRoleFilter(v); setUsersPage(1); }}
-                    placeholder="Rôle..."
-                  />
-                </div>
-                <div style={{ width: 240 }}>
-                  <SearchableSelect
-                    options={[
-                      { value: '', label: 'Tous les statuts' },
-                      { value: 'approved', label: 'Approuvés' },
-                      { value: 'pending', label: 'En attente' },
-                      { value: 'rejected', label: 'Rejetés' }
-                    ]}
-                    value={usersStatusFilter}
-                    onChange={(v) => { setUsersStatusFilter(v); setUsersPage(1); }}
-                    placeholder="Statut..."
-                  />
-                </div>
-              </div>
-
-              {loading ? (
-                <div className="text-center py-12">Chargement...</div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">ID</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Nom</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Rôle</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Abonnement</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {users.map(user => (
-                        <tr key={user.id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 text-sm">{user.id}</td>
-                          <td className="px-4 py-3 text-sm">{user.first_name} {user.last_name}</td>
-                          <td className="px-4 py-3 text-sm">{user.email}</td>
-                          <td className="px-4 py-3 text-sm">
-                            <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
-                              {user.role}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-sm">
-                            {statusPill(user.approval_status, user.is_approved)}
-                          </td>
-                          <td className="px-4 py-3 text-sm capitalize">{user.subscription_status}</td>
-                          <td className="px-4 py-3 text-sm">
-                            <div className="flex gap-2 items-center flex-wrap">
-                              <button
-                                className="text-blue-600 hover:text-blue-700 disabled:opacity-50 text-xs px-2 py-1 rounded hover:bg-blue-50"
-                                disabled={rowLoadingId === user.id}
-                                onClick={() => onEditUserRole(user)}
-                              >
-                                ✏️ Rôle
-                              </button>
-                              {(user.approval_status === 'approved' || user.is_approved) ? (
-                                <>
-                                  <button
-                                    className="text-amber-600 hover:text-amber-700 disabled:opacity-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onUnapproveToPending(user.id)}
-                                  >
-                                    Désapprouver
-                                  </button>
-                                  <button
-                                    className="text-red-600 hover:text-red-700 disabled:opacity-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onRejectSoft(user.id)}
-                                  >
-                                    Rejeter
-                                  </button>
-                                </>
-                              ) : user.approval_status === 'rejected' ? (
-                                <>
-                                  <button
-                                    className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onApprove(user.id)}
-                                  >
-                                    Ré-approuver
-                                  </button>
-                                  <button
-                                    className="text-red-600 hover:text-red-700 disabled:opacity-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onDeleteUser(user.id)}
-                                  >
-                                    Supprimer
-                                  </button>
-                                </>
-                              ) : (
-                                <>
-                                  <button
-                                    className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onApprove(user.id)}
-                                  >
-                                    Approuver
-                                  </button>
-                                  <button
-                                    className="text-red-600 hover:text-red-700 disabled:opacity-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onRejectSoft(user.id)}
-                                  >
-                                    Rejeter
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {/* Pagination controls for users (server-side) */}
-              <div className="flex items-center justify-between mt-4">
+              {/* Users Tab */}
+              {activeTab === 'users' && (
                 <div>
-                  Page {usersPage} / {usersTotalPages}
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    className="btn-secondary"
-                    onClick={() => fetchUsersPage(Math.max(1, usersPage - 1), usersSearch, usersRoleFilter, usersStatusFilter)}
-                    disabled={usersPage <= 1}
-                  >Précédent</button>
-                  <button
-                    className="btn-secondary"
-                    onClick={() => fetchUsersPage(Math.min(usersTotalPages, usersPage + 1), usersSearch, usersRoleFilter, usersStatusFilter)}
-                    disabled={usersPage >= usersTotalPages}
-                  >Suivant</button>
-                </div>
-              </div>
-              {/* Add User Modal */}
-              {showAddUserModal && (
-                <AddUserModal
-                  onClose={() => setShowAddUserModal(false)}
-                  onSuccess={() => { setShowAddUserModal(false); fetchUsersPage(1, usersSearch, usersRoleFilter, usersStatusFilter); }}
-                />
-              )}
-              {/* Edit User Role Modal */}
-              {editingUserRole && (
-                <EditUserRoleModal
-                  user={editingUserRole}
-                  onClose={() => setEditingUserRole(null)}
-                  onSuccess={onUserRoleUpdateSuccess}
-                />
-              )}
-            </div>
-          )}
-
-          {/* Trainings Tab */}
-          {activeTab === 'trainings' && (
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-semibold">Gestion des Formations</h2>
-                <button
-                  onClick={() => setShowCreateModal(true)}
-                  className="btn-primary"
-                >
-                  + Ajouter Formation
-                </button>
-              </div>
-
-              {loading ? (
-                <div className="text-center py-12">Chargement...</div>
-              ) : (
-                <div className="grid gap-4">
-                  {trainings.map(training => (
-                    <div key={training.id} className="bg-gray-50 p-4 rounded-lg">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <h3 className="text-lg font-semibold mb-1">{training.title}</h3>
-                          <p className="text-sm text-gray-600 mb-2 line-clamp-2">{training.description}</p>
-                          <div className="flex flex-wrap gap-2 text-sm">
-                            <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded">
-                              {training.category_name}
-                            </span>
-                            <span className="px-2 py-1 bg-gray-200 rounded">
-                              {training.level}
-                            </span>
-                            <span className="px-2 py-1 bg-gray-200 rounded">
-                              {training.price ? `${training.price} DT` : 'Gratuit'}
-                            </span>
-                            <span className="px-2 py-1 bg-gray-200 rounded">
-                              {training.views} vues
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex gap-2 ml-4">
-                          <button
-                            onClick={() => setEditingItem(training)}
-                            className="btn-secondary text-sm"
-                          >
-                            Modifier
-                          </button>
-                          <button
-                            onClick={() => handleDeleteTraining(training.id)}
-                            className="bg-red-100 text-red-700 px-3 py-1 rounded hover:bg-red-200 text-sm"
-                          >
-                            Supprimer
-                          </button>
-                        </div>
-                      </div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Gestion des Utilisateurs</h2>
+                    <div className="flex gap-2">
+                      <button
+                        className="btn-secondary"
+                        onClick={() => exportUsersCSV()}
+                      >Exporter CSV</button>
+                      <button
+                        className="btn-primary"
+                        onClick={() => setShowAddUserModal(true)}
+                      >+ Ajouter Utilisateur</button>
                     </div>
-                  ))}
-                </div>
-              )}
+                  </div>
 
-              {(showCreateModal || editingItem) && (
-                <TrainingFormModal
-                  training={editingItem}
-                  categories={categories}
-                  onClose={() => {
-                    setShowCreateModal(false);
-                    setEditingItem(null);
-                  }}
-                  onSuccess={() => {
-                    setShowCreateModal(false);
-                    setEditingItem(null);
-                    fetchTrainings();
-                  }}
-                />
-              )}
-            </div>
-          )}
-
-          {/* Tenders Tab */}
-          {activeTab === 'tenders' && (
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-semibold">Gestion des Appels d'Offres</h2>
-                <button
-                  onClick={() => setShowCreateTenderModal(true)}
-                  className="btn-primary"
-                >
-                  + Ajouter Appel d'Offre
-                </button>
-              </div>
-
-              {loading ? (
-                <div className="text-center py-12">Chargement...</div>
-              ) : (
-                <div className="grid gap-4">
-                  {tenders.map(tender => (
-                    <div key={tender.id} className="bg-gray-50 p-4 rounded-lg">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <h3 className="text-lg font-semibold mb-1">{tender.title}</h3>
-                          <p className="text-sm text-gray-600 mb-2">{tender.company_name}</p>
-                          <div className="flex gap-4 text-sm">
-                            <span>📍 {tender.location}</span>
-                            <span>📅 {new Date(tender.deadline).toLocaleDateString('fr-FR')}</span>
-                            <span>👁️ {tender.views} vues</span>
-                          </div>
-                        </div>
-                        <div className="flex gap-2 ml-4">
-                          <button 
-                            onClick={() => setEditingTender(tender)}
-                            className="btn-secondary text-sm"
-                          >
-                            Modifier
-                          </button>
-                          <button
-                            onClick={() => handleDeleteTender(tender.id)}
-                            className="bg-red-100 text-red-700 px-3 py-1 rounded hover:bg-red-200 text-sm"
-                          >
-                            Supprimer
-                          </button>
-                        </div>
-                      </div>
+                  <div className="mb-4 flex gap-4">
+                    <input
+                      type="text"
+                      placeholder="Rechercher un utilisateur..."
+                      className="input-field flex-1"
+                      value={usersSearch}
+                      onChange={(e) => setUsersSearch(e.target.value)}
+                    />
+                    <div style={{ width: 240 }}>
+                      <SearchableSelect
+                        options={[
+                          { value: '', label: 'Tous les rôles' },
+                          { value: 'student', label: 'Étudiants' },
+                          { value: 'company', label: 'Entreprises' },
+                          { value: 'trainer', label: 'Formateurs' },
+                          { value: 'admin', label: 'Administrateurs' }
+                        ]}
+                        value={usersRoleFilter}
+                        onChange={(v) => { setUsersRoleFilter(v); setUsersPage(1); }}
+                        placeholder="Rôle..."
+                      />
                     </div>
-                  ))}
-                </div>
-              )}
+                    <div style={{ width: 240 }}>
+                      <SearchableSelect
+                        options={[
+                          { value: '', label: 'Tous les statuts' },
+                          { value: 'approved', label: 'Approuvés' },
+                          { value: 'pending', label: 'En attente' },
+                          { value: 'rejected', label: 'Rejetés' }
+                        ]}
+                        value={usersStatusFilter}
+                        onChange={(v) => { setUsersStatusFilter(v); setUsersPage(1); }}
+                        placeholder="Statut..."
+                      />
+                    </div>
+                  </div>
 
-              {(showCreateTenderModal || editingTender) && (
-                <TenderFormModal
-                  tender={editingTender}
-                  categories={tenderCategories}
-                  onClose={() => {
-                    setShowCreateTenderModal(false);
-                    setEditingTender(null);
-                  }}
-                  onSuccess={() => {
-                    setShowCreateTenderModal(false);
-                    setEditingTender(null);
-                    fetchTenders();
-                  }}
-                />
-              )}
-            </div>
-          )}
-
-          {/* Trainers Tab */}
-          {activeTab === 'trainers' && (
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-semibold">Gestion des Formateurs</h2>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Rechercher un formateur..."
-                    className="input-field"
-                    value={trainerSearch}
-                    onChange={(e) => setTrainerSearch(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') fetchTrainersPage(1, trainerSearch); }}
-                  />
-                  <button onClick={() => fetchTrainersPage(1, trainerSearch)} className="btn-secondary">Rechercher</button>
-                  <button onClick={() => { setTrainerSearch(''); setTrainerPage(1); fetchTrainersPage(1, ''); }} className="btn-secondary">Réinitialiser</button>
-                  <button onClick={() => fetchTrainersPage(1, trainerSearch)} className="btn-secondary">Actualiser</button>
-                </div>
-              </div>
-
-              {loading ? (
-                <div className="text-center py-12">Chargement...</div>
-              ) : (
-                <div className="grid gap-4">
-                  {trainers.length === 0 ? (
-                    <div className="text-gray-600">Aucun formateur trouvé.</div>
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
                   ) : (
-                    trainers.map(trainer => (
-                      <div key={trainer.id} className="bg-gray-50 p-4 rounded-lg">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <h3 className="text-lg font-semibold mb-1">{trainer.first_name} {trainer.last_name}</h3>
-                            <p className="text-sm text-gray-600 mb-2">{trainer.email}</p>
-                            <div className="flex flex-wrap gap-2 text-sm mb-2">
-                              {Array.isArray(trainer.specialties) ? (
-                                trainer.specialties.slice(0,4).map((s, i) => (
-                                  <span key={i} className="px-2 py-1 bg-blue-100 text-blue-800 rounded">{s}</span>
-                                ))
-                              ) : null}
-                            </div>
-                            <div className="flex gap-4 text-sm">
-                              <span>⭐ {trainer.rating || 0}</span>
-                              <span>🛠️ {trainer.intervention_count || 0} interventions</span>
-                              <span>👁️ {trainer.views || 0} vues</span>
-                            </div>
-                          </div>
-                          <div className="flex gap-2 ml-4">
-                            <button
-                              className="btn-secondary text-sm"
-                              onClick={() => openTrainerProfile(trainer)}
-                            >
-                              Voir Profil
-                            </button>
-                            <button
-                              className="px-3 py-1 rounded bg-green-100 text-green-800 text-sm"
-                              onClick={() => onApproveTrainer(trainer)}
-                              disabled={rowLoadingId === trainer.user_id}
-                            >
-                              {rowLoadingId === trainer.user_id ? '...' : 'Approuver'}
-                            </button>
-                            <button
-                              className="px-3 py-1 rounded bg-yellow-100 text-yellow-800 text-sm"
-                              onClick={() => onRejectTrainer(trainer)}
-                              disabled={rowLoadingId === trainer.user_id}
-                            >
-                              {rowLoadingId === trainer.user_id ? '...' : 'Rejeter'}
-                            </button>
-                            <button
-                              className="px-3 py-1 rounded bg-red-100 text-red-700 text-sm"
-                              onClick={() => onDeleteTrainer(trainer)}
-                              disabled={rowLoadingId === trainer.user_id}
-                            >
-                              {rowLoadingId === trainer.user_id ? '...' : 'Supprimer'}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">ID</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Nom</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Rôle</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Abonnement</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {users.map(user => (
+                            <tr key={user.id} className="hover:bg-gray-50">
+                              <td className="px-4 py-3 text-sm">{user.id}</td>
+                              <td className="px-4 py-3 text-sm">{user.first_name} {user.last_name}</td>
+                              <td className="px-4 py-3 text-sm">{user.email}</td>
+                              <td className="px-4 py-3 text-sm">
+                                <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
+                                  {user.role}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-sm">
+                                {statusPill(user.approval_status, user.is_approved)}
+                              </td>
+                              <td className="px-4 py-3 text-sm capitalize">{user.subscription_status}</td>
+                              <td className="px-4 py-3 text-sm">
+                                <div className="flex gap-2 items-center flex-wrap">
+                                  <button
+                                    className="text-blue-600 hover:text-blue-700 disabled:opacity-50 text-xs px-2 py-1 rounded hover:bg-blue-50"
+                                    disabled={rowLoadingId === user.id}
+                                    onClick={() => onEditUserRole(user)}
+                                  >
+                                    ✏️ Rôle
+                                  </button>
+                                  {(user.approval_status === 'approved' || user.is_approved) ? (
+                                    <>
+                                      <button
+                                        className="text-amber-600 hover:text-amber-700 disabled:opacity-50"
+                                        disabled={rowLoadingId === user.id}
+                                        onClick={() => onUnapproveToPending(user.id)}
+                                      >
+                                        Désapprouver
+                                      </button>
+                                      <button
+                                        className="text-red-600 hover:text-red-700 disabled:opacity-50"
+                                        disabled={rowLoadingId === user.id}
+                                        onClick={() => onRejectSoft(user.id)}
+                                      >
+                                        Rejeter
+                                      </button>
+                                    </>
+                                  ) : user.approval_status === 'rejected' ? (
+                                    <>
+                                      <button
+                                        className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
+                                        disabled={rowLoadingId === user.id}
+                                        onClick={() => onApprove(user.id)}
+                                      >
+                                        Ré-approuver
+                                      </button>
+                                      <button
+                                        className="text-red-600 hover:text-red-700 disabled:opacity-50"
+                                        disabled={rowLoadingId === user.id}
+                                        onClick={() => onDeleteUser(user.id)}
+                                      >
+                                        Supprimer
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <button
+                                        className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
+                                        disabled={rowLoadingId === user.id}
+                                        onClick={() => onApprove(user.id)}
+                                      >
+                                        Approuver
+                                      </button>
+                                      <button
+                                        className="text-red-600 hover:text-red-700 disabled:opacity-50"
+                                        disabled={rowLoadingId === user.id}
+                                        onClick={() => onRejectSoft(user.id)}
+                                      >
+                                        Rejeter
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
-
-                  {/* Pagination controls */}
+                  {/* Pagination controls for users (server-side) */}
                   <div className="flex items-center justify-between mt-4">
                     <div>
-                      Page {trainerPage} / {trainerTotalPages}
+                      Page {usersPage} / {usersTotalPages}
                     </div>
                     <div className="flex gap-2">
                       <button
                         className="btn-secondary"
-                        onClick={() => fetchTrainersPage(Math.max(1, trainerPage - 1), trainerSearch)}
-                        disabled={trainerPage <= 1}
+                        onClick={() => fetchUsersPage(Math.max(1, usersPage - 1), usersSearch, usersRoleFilter, usersStatusFilter)}
+                        disabled={usersPage <= 1}
                       >Précédent</button>
                       <button
                         className="btn-secondary"
-                        onClick={() => fetchTrainersPage(Math.min(trainerTotalPages, trainerPage + 1), trainerSearch)}
-                        disabled={trainerPage >= trainerTotalPages}
+                        onClick={() => fetchUsersPage(Math.min(usersTotalPages, usersPage + 1), usersSearch, usersRoleFilter, usersStatusFilter)}
+                        disabled={usersPage >= usersTotalPages}
                       >Suivant</button>
+                    </div>
+                  </div>
+                  {/* Add User Modal */}
+                  {showAddUserModal && (
+                    <AddUserModal
+                      onClose={() => setShowAddUserModal(false)}
+                      onSuccess={() => { setShowAddUserModal(false); fetchUsersPage(1, usersSearch, usersRoleFilter, usersStatusFilter); }}
+                    />
+                  )}
+                  {/* Edit User Role Modal */}
+                  {editingUserRole && (
+                    <EditUserRoleModal
+                      user={editingUserRole}
+                      onClose={() => setEditingUserRole(null)}
+                      onSuccess={onUserRoleUpdateSuccess}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Trainings Tab */}
+              {activeTab === 'trainings' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Gestion des Formations</h2>
+                    <button
+                      onClick={() => setShowCreateModal(true)}
+                      className="btn-primary"
+                    >
+                      + Ajouter Formation
+                    </button>
+                  </div>
+
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="grid gap-4">
+                      {trainings.map(training => (
+                        <div key={training.id} className="bg-gray-50 p-4 rounded-lg">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <h3 className="text-lg font-semibold mb-1">{training.title}</h3>
+                              <p className="text-sm text-gray-600 mb-2 line-clamp-2">{training.description}</p>
+                              <div className="flex flex-wrap gap-2 text-sm">
+                                <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded">
+                                  {training.category_name}
+                                </span>
+                                <span className="px-2 py-1 bg-gray-200 rounded">
+                                  {training.level}
+                                </span>
+                                <span className="px-2 py-1 bg-gray-200 rounded">
+                                  {training.price ? `${training.price} DT` : 'Gratuit'}
+                                </span>
+                                <span className="px-2 py-1 bg-gray-200 rounded">
+                                  {training.views} vues
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex gap-2 ml-4">
+                              <button
+                                onClick={() => setEditingItem(training)}
+                                className="btn-secondary text-sm"
+                              >
+                                Modifier
+                              </button>
+                              <button
+                                onClick={() => handleDeleteTraining(training.id)}
+                                className="bg-red-100 text-red-700 px-3 py-1 rounded hover:bg-red-200 text-sm"
+                              >
+                                Supprimer
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(showCreateModal || editingItem) && (
+                    <TrainingFormModal
+                      training={editingItem}
+                      categories={categories}
+                      onClose={() => {
+                        setShowCreateModal(false);
+                        setEditingItem(null);
+                      }}
+                      onSuccess={() => {
+                        setShowCreateModal(false);
+                        setEditingItem(null);
+                        fetchTrainings();
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Tenders Tab */}
+              {activeTab === 'tenders' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Gestion des Appels d'Offres</h2>
+                    <button
+                      onClick={() => setShowCreateTenderModal(true)}
+                      className="btn-primary"
+                    >
+                      + Ajouter Appel d'Offre
+                    </button>
+                  </div>
+
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="grid gap-4">
+                      {tenders.map(tender => (
+                        <div key={tender.id} className="bg-gray-50 p-4 rounded-lg">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <h3 className="text-lg font-semibold mb-1">{tender.title}</h3>
+                              <p className="text-sm text-gray-600 mb-2">{tender.company_name}</p>
+                              <div className="flex gap-4 text-sm">
+                                <span>📍 {tender.location}</span>
+                                <span>📅 {new Date(tender.deadline).toLocaleDateString('fr-FR')}</span>
+                                <span>👁️ {tender.views} vues</span>
+                              </div>
+                            </div>
+                            <div className="flex gap-2 ml-4">
+                              <button
+                                onClick={() => setEditingTender(tender)}
+                                className="btn-secondary text-sm"
+                              >
+                                Modifier
+                              </button>
+                              <button
+                                onClick={() => handleDeleteTender(tender.id)}
+                                className="bg-red-100 text-red-700 px-3 py-1 rounded hover:bg-red-200 text-sm"
+                              >
+                                Supprimer
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(showCreateTenderModal || editingTender) && (
+                    <TenderFormModal
+                      tender={editingTender}
+                      categories={tenderCategories}
+                      onClose={() => {
+                        setShowCreateTenderModal(false);
+                        setEditingTender(null);
+                      }}
+                      onSuccess={() => {
+                        setShowCreateTenderModal(false);
+                        setEditingTender(null);
+                        fetchTenders();
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Trainers Tab */}
+              {activeTab === 'trainers' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Gestion des Formateurs</h2>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="Rechercher un formateur..."
+                        className="input-field"
+                        value={trainerSearch}
+                        onChange={(e) => setTrainerSearch(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') fetchTrainersPage(1, trainerSearch); }}
+                      />
+                      <button onClick={() => fetchTrainersPage(1, trainerSearch)} className="btn-secondary">Rechercher</button>
+                      <button onClick={() => { setTrainerSearch(''); setTrainerPage(1); fetchTrainersPage(1, ''); }} className="btn-secondary">Réinitialiser</button>
+                      <button onClick={() => fetchTrainersPage(1, trainerSearch)} className="btn-secondary">Actualiser</button>
+                    </div>
+                  </div>
+
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="grid gap-4">
+                      {trainers.length === 0 ? (
+                        <div className="text-gray-600">Aucun formateur trouvé.</div>
+                      ) : (
+                        trainers.map(trainer => (
+                          <div key={trainer.id} className="bg-gray-50 p-4 rounded-lg">
+                            <div className="flex items-start justify-between">
+                              <div className="flex-1">
+                                <h3 className="text-lg font-semibold mb-1">{trainer.first_name} {trainer.last_name}</h3>
+                                <p className="text-sm text-gray-600 mb-2">{trainer.email}</p>
+                                <div className="flex flex-wrap gap-2 text-sm mb-2">
+                                  {Array.isArray(trainer.specialties) ? (
+                                    trainer.specialties.slice(0, 4).map((s, i) => (
+                                      <span key={i} className="px-2 py-1 bg-blue-100 text-blue-800 rounded">{s}</span>
+                                    ))
+                                  ) : null}
+                                </div>
+                                <div className="flex gap-4 text-sm">
+                                  <span>⭐ {trainer.rating || 0}</span>
+                                  <span>🛠️ {trainer.intervention_count || 0} interventions</span>
+                                  <span>👁️ {trainer.views || 0} vues</span>
+                                </div>
+                              </div>
+                              <div className="flex gap-2 ml-4">
+                                <button
+                                  className="btn-secondary text-sm"
+                                  onClick={() => openTrainerProfile(trainer)}
+                                >
+                                  Voir Profil
+                                </button>
+                                <button
+                                  className="px-3 py-1 rounded bg-green-100 text-green-800 text-sm"
+                                  onClick={() => onApproveTrainer(trainer)}
+                                  disabled={rowLoadingId === trainer.user_id}
+                                >
+                                  {rowLoadingId === trainer.user_id ? '...' : 'Approuver'}
+                                </button>
+                                <button
+                                  className="px-3 py-1 rounded bg-yellow-100 text-yellow-800 text-sm"
+                                  onClick={() => onRejectTrainer(trainer)}
+                                  disabled={rowLoadingId === trainer.user_id}
+                                >
+                                  {rowLoadingId === trainer.user_id ? '...' : 'Rejeter'}
+                                </button>
+                                <button
+                                  className="px-3 py-1 rounded bg-red-100 text-red-700 text-sm"
+                                  onClick={() => onDeleteTrainer(trainer)}
+                                  disabled={rowLoadingId === trainer.user_id}
+                                >
+                                  {rowLoadingId === trainer.user_id ? '...' : 'Supprimer'}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
+
+                      {/* Pagination controls */}
+                      <div className="flex items-center justify-between mt-4">
+                        <div>
+                          Page {trainerPage} / {trainerTotalPages}
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            className="btn-secondary"
+                            onClick={() => fetchTrainersPage(Math.max(1, trainerPage - 1), trainerSearch)}
+                            disabled={trainerPage <= 1}
+                          >Précédent</button>
+                          <button
+                            className="btn-secondary"
+                            onClick={() => fetchTrainersPage(Math.min(trainerTotalPages, trainerPage + 1), trainerSearch)}
+                            disabled={trainerPage >= trainerTotalPages}
+                          >Suivant</button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {showTrainerModal && selectedTrainer && (
+                    <TrainerProfileModal
+                      trainer={selectedTrainer}
+                      reviews={selectedTrainerReviews}
+                      onClose={() => { setShowTrainerModal(false); setSelectedTrainer(null); setSelectedTrainerReviews([]); }}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Payments Tab */}
+              {activeTab === 'payments' && (
+                <PaymentsTab />
+              )}
+
+              {/* Orders Tab */}
+              {activeTab === 'orders' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Commandes Virement</h2>
+                    <div className="flex gap-2">
+                      <button className="btn-secondary" onClick={() => fetchOrders(1)}>Actualiser</button>
+                    </div>
+                  </div>
+
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">ID</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Société</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Référence</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Pack</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Montant</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Créée le</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {orders.length === 0 ? (
+                            <tr><td className="px-4 py-6 text-center" colSpan={8}>Aucune commande trouvée.</td></tr>
+                          ) : orders.map(order => (
+                            <tr key={order.id} className="hover:bg-gray-50">
+                              <td className="px-4 py-3 text-sm">{order.id}</td>
+                              <td className="px-4 py-3 text-sm">{order.company_name || order.company?.name || order.company_domain || '—'}</td>
+                              <td className="px-4 py-3 text-sm">{order.order_reference}</td>
+                              <td className="px-4 py-3 text-sm">{order.pack_name}</td>
+                              <td className="px-4 py-3 text-sm">{order.amount ? `${order.amount} DT` : '—'}</td>
+                              <td className="px-4 py-3 text-sm capitalize">{order.status || 'pending'}</td>
+                              <td className="px-4 py-3 text-sm">{order.created_at ? new Date(order.created_at).toLocaleString('fr-FR') : '—'}</td>
+                              <td className="px-4 py-3 text-sm">
+                                <div className="flex gap-2">
+                                  <button
+                                    className="btn-primary text-sm"
+                                    disabled={rowLoadingId === order.id || order.status === 'paid'}
+                                    onClick={() => onActivateOrder(order.id)}
+                                  >
+                                    {rowLoadingId === order.id ? '...' : (order.status === 'paid' ? 'Activé' : 'Activer')}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Quotation Requests Tab */}
+              {activeTab === 'quotation-requests' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <div>
+                      <h2 className="text-2xl font-semibold">Demandes de Devis</h2>
+                      {quotationStats && (
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+                          <div className="bg-blue-50 p-3 rounded">
+                            <p className="text-xs text-gray-600">Total</p>
+                            <p className="text-xl font-bold text-blue-600">{quotationStats.total_requests || 0}</p>
+                          </div>
+                          <div className="bg-yellow-50 p-3 rounded">
+                            <p className="text-xs text-gray-600">En attente</p>
+                            <p className="text-xl font-bold text-yellow-600">{quotationStats.pending_count || 0}</p>
+                          </div>
+                          <div className="bg-green-50 p-3 rounded">
+                            <p className="text-xs text-gray-600">Acceptées</p>
+                            <p className="text-xl font-bold text-green-600">{quotationStats.accepted_count || 0}</p>
+                          </div>
+                          <div className="bg-red-50 p-3 rounded">
+                            <p className="text-xs text-gray-600">Rejetées</p>
+                            <p className="text-xl font-bold text-red-600">{quotationStats.rejected_count || 0}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    <button className="btn-secondary" onClick={() => fetchQuotationRequests(1, quotationRequestsSearch, quotationRequestsStatus)}>Actualiser</button>
+                  </div>
+
+                  <div className="mb-6 flex gap-4 flex-wrap">
+                    <input
+                      type="text"
+                      placeholder="Rechercher par email ou nom..."
+                      className="flex-1 px-4 py-2 border rounded"
+                      value={quotationRequestsSearch}
+                      onChange={(e) => {
+                        setQuotationRequestsSearch(e.target.value);
+                        setQuotationRequestsPage(1);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') fetchQuotationRequests(1, e.target.value, quotationRequestsStatus);
+                      }}
+                    />
+                    <select
+                      className="px-4 py-2 border rounded"
+                      value={quotationRequestsStatus}
+                      onChange={(e) => {
+                        setQuotationRequestsStatus(e.target.value);
+                        setQuotationRequestsPage(1);
+                        fetchQuotationRequests(1, quotationRequestsSearch, e.target.value);
+                      }}
+                    >
+                      <option value="">Tous les statuts</option>
+                      <option value="pending">En attente</option>
+                      <option value="accepted">Acceptée</option>
+                      <option value="rejected">Rejetée</option>
+                    </select>
+                  </div>
+
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Nom</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Formation</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Participants</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Total (DT)</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Date</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {quotationRequests.length === 0 ? (
+                            <tr><td className="px-4 py-6 text-center" colSpan={8}>Aucune demande de devis trouvée.</td></tr>
+                          ) : quotationRequests.map(req => (
+                            <tr key={req.id} className="hover:bg-gray-50">
+                              <td className="px-4 py-3 text-sm">{req.user_email}</td>
+                              <td className="px-4 py-3 text-sm">{req.user_first_name} {req.user_last_name}</td>
+                              <td className="px-4 py-3 text-sm">{req.training_title}</td>
+                              <td className="px-4 py-3 text-sm">{req.num_participants}</td>
+                              <td className="px-4 py-3 text-sm font-semibold">{req.total}</td>
+                              <td className="px-4 py-3 text-sm">
+                                <span className={`px-3 py-1 rounded-full text-xs font-medium ${req.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                                  req.status === 'accepted' ? 'bg-green-100 text-green-800' :
+                                    'bg-red-100 text-red-800'
+                                  }`}>
+                                  {req.status === 'pending' ? 'En attente' : req.status === 'accepted' ? 'Acceptée' : 'Rejetée'}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-sm">{new Date(req.created_at).toLocaleString('fr-FR')}</td>
+                              <td className="px-4 py-3 text-sm">
+                                <div className="flex gap-2">
+                                  {req.status === 'pending' && (
+                                    <>
+                                      <button
+                                        className="btn-primary text-xs"
+                                        disabled={rowLoadingId === req.id}
+                                        onClick={() => handleQuotationStatusChange(req.id, 'accepted')}
+                                      >
+                                        {rowLoadingId === req.id ? '...' : 'Accepter'}
+                                      </button>
+                                      <button
+                                        className="btn-danger text-xs"
+                                        disabled={rowLoadingId === req.id}
+                                        onClick={() => handleQuotationStatusChange(req.id, 'rejected')}
+                                      >
+                                        Rejeter
+                                      </button>
+                                    </>
+                                  )}
+                                  {req.status !== 'pending' && (
+                                    <button
+                                      className="btn-secondary text-xs"
+                                      disabled={rowLoadingId === req.id}
+                                      onClick={() => handleQuotationStatusChange(req.id, 'pending')}
+                                    >
+                                      Réinitialiser
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {quotationRequestsTotalPages > 1 && (
+                    <div className="mt-6 flex justify-between items-center">
+                      <button
+                        className="btn-secondary"
+                        disabled={quotationRequestsPage === 1}
+                        onClick={() => {
+                          setQuotationRequestsPage(quotationRequestsPage - 1);
+                          fetchQuotationRequests(quotationRequestsPage - 1, quotationRequestsSearch, quotationRequestsStatus);
+                        }}
+                      >
+                        Précédent
+                      </button>
+                      <span className="text-sm">Page {quotationRequestsPage} sur {quotationRequestsTotalPages}</span>
+                      <button
+                        className="btn-secondary"
+                        disabled={quotationRequestsPage >= quotationRequestsTotalPages}
+                        onClick={() => {
+                          setQuotationRequestsPage(quotationRequestsPage + 1);
+                          fetchQuotationRequests(quotationRequestsPage + 1, quotationRequestsSearch, quotationRequestsStatus);
+                        }}
+                      >
+                        Suivant
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Stats Tab */}
+              {activeTab === 'stats' && (
+                <div>
+                  <h2 className="text-2xl font-semibold mb-6">Statistiques de la Plateforme</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div className="card bg-blue-50">
+                      <p className="text-sm text-gray-600 mb-1">Utilisateurs Total</p>
+                      <p className="text-3xl font-bold text-blue-600">{users.length}</p>
+                    </div>
+                    <div className="card bg-green-50">
+                      <p className="text-sm text-gray-600 mb-1">Formations</p>
+                      <p className="text-3xl font-bold text-green-600">{trainings.length}</p>
+                    </div>
+                    <div className="card bg-purple-50">
+                      <p className="text-sm text-gray-600 mb-1">Appels d'Offres</p>
+                      <p className="text-3xl font-bold text-purple-600">{tenders.length}</p>
+                    </div>
+                    <div className="card bg-orange-50">
+                      <p className="text-sm text-gray-600 mb-1">Abonnements Actifs</p>
+                      <p className="text-3xl font-bold text-orange-600">
+                        {users.filter(u => u.subscription_status === 'active').length}
+                      </p>
                     </div>
                   </div>
                 </div>
               )}
 
-              {showTrainerModal && selectedTrainer && (
-                <TrainerProfileModal
-                  trainer={selectedTrainer}
-                  reviews={selectedTrainerReviews}
-                  onClose={() => { setShowTrainerModal(false); setSelectedTrainer(null); setSelectedTrainerReviews([]); }}
-                />
-              )}
-            </div>
-          )}
-
-          {/* Payments Tab */}
-          {activeTab === 'payments' && (
-            <PaymentsTab />
-          )}
-
-          {/* Orders Tab */}
-          {activeTab === 'orders' && (
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-semibold">Commandes Virement</h2>
-                <div className="flex gap-2">
-                  <button className="btn-secondary" onClick={() => fetchOrders(1)}>Actualiser</button>
-                </div>
-              </div>
-
-              {loading ? (
-                <div className="text-center py-12">Chargement...</div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">ID</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Société</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Référence</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Pack</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Montant</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Créée le</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {orders.length === 0 ? (
-                        <tr><td className="px-4 py-6 text-center" colSpan={8}>Aucune commande trouvée.</td></tr>
-                      ) : orders.map(order => (
-                        <tr key={order.id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 text-sm">{order.id}</td>
-                          <td className="px-4 py-3 text-sm">{order.company_name || order.company?.name || order.company_domain || '—'}</td>
-                          <td className="px-4 py-3 text-sm">{order.order_reference}</td>
-                          <td className="px-4 py-3 text-sm">{order.pack_name}</td>
-                          <td className="px-4 py-3 text-sm">{order.amount ? `${order.amount} DT` : '—'}</td>
-                          <td className="px-4 py-3 text-sm capitalize">{order.status || 'pending'}</td>
-                          <td className="px-4 py-3 text-sm">{order.created_at ? new Date(order.created_at).toLocaleString('fr-FR') : '—'}</td>
-                          <td className="px-4 py-3 text-sm">
-                            <div className="flex gap-2">
-                              <button
-                                className="btn-primary text-sm"
-                                disabled={rowLoadingId === order.id || order.status === 'paid'}
-                                onClick={() => onActivateOrder(order.id)}
-                              >
-                                {rowLoadingId === order.id ? '...' : (order.status === 'paid' ? 'Activé' : 'Activer')}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Quotation Requests Tab */}
-          {activeTab === 'quotation-requests' && (
-            <div>
-              <div className="flex items-center justify-between mb-6">
+              {/* Content Tab */}
+              {activeTab === 'content' && (
                 <div>
-                  <h2 className="text-2xl font-semibold">Demandes de Devis</h2>
-                  {quotationStats && (
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
-                      <div className="bg-blue-50 p-3 rounded">
-                        <p className="text-xs text-gray-600">Total</p>
-                        <p className="text-xl font-bold text-blue-600">{quotationStats.total_requests || 0}</p>
-                      </div>
-                      <div className="bg-yellow-50 p-3 rounded">
-                        <p className="text-xs text-gray-600">En attente</p>
-                        <p className="text-xl font-bold text-yellow-600">{quotationStats.pending_count || 0}</p>
-                      </div>
-                      <div className="bg-green-50 p-3 rounded">
-                        <p className="text-xs text-gray-600">Acceptées</p>
-                        <p className="text-xl font-bold text-green-600">{quotationStats.accepted_count || 0}</p>
-                      </div>
-                      <div className="bg-red-50 p-3 rounded">
-                        <p className="text-xs text-gray-600">Rejetées</p>
-                        <p className="text-xl font-bold text-red-600">{quotationStats.rejected_count || 0}</p>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Gestion du Contenu (Page d'Accueil)</h2>
+                    <button className="btn-secondary" onClick={fetchContent}>Actualiser</button>
+                  </div>
+
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="grid gap-6">
+                      {contentSections.map(section => (
+                        <div key={section.id} className="bg-gray-50 p-6 rounded-lg border border-gray-200">
+                          <div className="flex justify-between items-start mb-4">
+                            <h3 className="text-xl font-bold text-gray-800">{section.title}</h3>
+                            <button
+                              className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                              onClick={() => setEditingSection(section)}
+                            >
+                              Modifier
+                            </button>
+                          </div>
+
+                          <div className="grid md:grid-cols-3 gap-6">
+                            <div className="md:col-span-1">
+                              {section.image_url ? (
+                                <img
+                                  src={section.image_url}
+                                  alt={section.title}
+                                  className="w-full h-48 object-cover rounded-lg shadow-sm"
+                                />
+                              ) : (
+                                <div className="w-full h-48 bg-gray-200 rounded-lg flex items-center justify-center text-gray-400">
+                                  Pas d'image
+                                </div>
+                              )}
+                            </div>
+                            <div className="md:col-span-2 space-y-3">
+                              <div>
+                                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Description</span>
+                                <p className="text-gray-700 mt-1">{section.description}</p>
+                              </div>
+                              <div className="flex gap-4">
+                                <div>
+                                  <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Bouton</span>
+                                  <p className="text-gray-700 mt-1">{section.button_text}</p>
+                                </div>
+                                <div>
+                                  <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Lien</span>
+                                  <p className="text-blue-600 mt-1">{section.button_link}</p>
+                                </div>
+                              </div>
+                              <div>
+                                <span className={`px-2 py-1 rounded text-xs ${section.is_visible ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                  {section.is_visible ? 'Visible' : 'Masqué'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Edit Section Modal */}
+                  {editingSection && (
+                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                      <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                        <div className="flex justify-between items-center p-6 border-b">
+                          <h3 className="text-xl font-bold">Modifier la section</h3>
+                          <button onClick={() => setEditingSection(null)} className="text-gray-500 hover:text-gray-700">✕</button>
+                        </div>
+
+                        <form onSubmit={handleContentUpdate} className="p-6 space-y-4">
+                          <div>
+                            <label className="block text-sm font-medium mb-2">Titre</label>
+                            <input
+                              type="text"
+                              className="input-field"
+                              value={editingSection.title}
+                              onChange={(e) => setEditingSection({ ...editingSection, title: e.target.value })}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium mb-2">Description</label>
+                            <textarea
+                              rows={4}
+                              className="input-field"
+                              value={editingSection.description}
+                              onChange={(e) => setEditingSection({ ...editingSection, description: e.target.value })}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium mb-2">Image</label>
+                            <div className="flex items-center gap-4">
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={handleImageUpload}
+                                className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                              />
+                              {editingSection.image_url && (
+                                <img src={editingSection.image_url} alt="Preview" className="h-12 w-12 object-cover rounded" />
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-sm font-medium mb-2">Texte du bouton</label>
+                              <input
+                                type="text"
+                                className="input-field"
+                                value={editingSection.button_text}
+                                onChange={(e) => setEditingSection({ ...editingSection, button_text: e.target.value })}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium mb-2">Lien du bouton</label>
+                              <input
+                                type="text"
+                                className="input-field"
+                                value={editingSection.button_link}
+                                onChange={(e) => setEditingSection({ ...editingSection, button_link: e.target.value })}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              id="isVisible"
+                              checked={editingSection.is_visible}
+                              onChange={(e) => setEditingSection({ ...editingSection, is_visible: e.target.checked })}
+                              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            />
+                            <label htmlFor="isVisible" className="text-sm font-medium text-gray-700">Section visible</label>
+                          </div>
+
+                          <div className="flex justify-end gap-3 pt-4 border-t mt-4">
+                            <button
+                              type="button"
+                              onClick={() => setEditingSection(null)}
+                              className="btn-secondary"
+                            >
+                              Annuler
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={loading}
+                              className="btn-primary"
+                            >
+                              {loading ? 'Enregistrement...' : 'Enregistrer'}
+                            </button>
+                          </div>
+                        </form>
                       </div>
                     </div>
                   )}
                 </div>
-                <button className="btn-secondary" onClick={() => fetchQuotationRequests(1, quotationRequestsSearch, quotationRequestsStatus)}>Actualiser</button>
-              </div>
-
-              <div className="mb-6 flex gap-4 flex-wrap">
-                <input
-                  type="text"
-                  placeholder="Rechercher par email ou nom..."
-                  className="flex-1 px-4 py-2 border rounded"
-                  value={quotationRequestsSearch}
-                  onChange={(e) => {
-                    setQuotationRequestsSearch(e.target.value);
-                    setQuotationRequestsPage(1);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') fetchQuotationRequests(1, e.target.value, quotationRequestsStatus);
-                  }}
-                />
-                <select
-                  className="px-4 py-2 border rounded"
-                  value={quotationRequestsStatus}
-                  onChange={(e) => {
-                    setQuotationRequestsStatus(e.target.value);
-                    setQuotationRequestsPage(1);
-                    fetchQuotationRequests(1, quotationRequestsSearch, e.target.value);
-                  }}
-                >
-                  <option value="">Tous les statuts</option>
-                  <option value="pending">En attente</option>
-                  <option value="accepted">Acceptée</option>
-                  <option value="rejected">Rejetée</option>
-                </select>
-              </div>
-
-              {loading ? (
-                <div className="text-center py-12">Chargement...</div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Nom</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Formation</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Participants</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Total (DT)</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Date</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {quotationRequests.length === 0 ? (
-                        <tr><td className="px-4 py-6 text-center" colSpan={8}>Aucune demande de devis trouvée.</td></tr>
-                      ) : quotationRequests.map(req => (
-                        <tr key={req.id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 text-sm">{req.user_email}</td>
-                          <td className="px-4 py-3 text-sm">{req.user_first_name} {req.user_last_name}</td>
-                          <td className="px-4 py-3 text-sm">{req.training_title}</td>
-                          <td className="px-4 py-3 text-sm">{req.num_participants}</td>
-                          <td className="px-4 py-3 text-sm font-semibold">{req.total}</td>
-                          <td className="px-4 py-3 text-sm">
-                            <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                              req.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                              req.status === 'accepted' ? 'bg-green-100 text-green-800' :
-                              'bg-red-100 text-red-800'
-                            }`}>
-                              {req.status === 'pending' ? 'En attente' : req.status === 'accepted' ? 'Acceptée' : 'Rejetée'}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-sm">{new Date(req.created_at).toLocaleString('fr-FR')}</td>
-                          <td className="px-4 py-3 text-sm">
-                            <div className="flex gap-2">
-                              {req.status === 'pending' && (
-                                <>
-                                  <button
-                                    className="btn-primary text-xs"
-                                    disabled={rowLoadingId === req.id}
-                                    onClick={() => handleQuotationStatusChange(req.id, 'accepted')}
-                                  >
-                                    {rowLoadingId === req.id ? '...' : 'Accepter'}
-                                  </button>
-                                  <button
-                                    className="btn-danger text-xs"
-                                    disabled={rowLoadingId === req.id}
-                                    onClick={() => handleQuotationStatusChange(req.id, 'rejected')}
-                                  >
-                                    Rejeter
-                                  </button>
-                                </>
-                              )}
-                              {req.status !== 'pending' && (
-                                <button
-                                  className="btn-secondary text-xs"
-                                  disabled={rowLoadingId === req.id}
-                                  onClick={() => handleQuotationStatusChange(req.id, 'pending')}
-                                >
-                                  Réinitialiser
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
               )}
 
-              {quotationRequestsTotalPages > 1 && (
-                <div className="mt-6 flex justify-between items-center">
-                  <button
-                    className="btn-secondary"
-                    disabled={quotationRequestsPage === 1}
-                    onClick={() => {
-                      setQuotationRequestsPage(quotationRequestsPage - 1);
-                      fetchQuotationRequests(quotationRequestsPage - 1, quotationRequestsSearch, quotationRequestsStatus);
-                    }}
-                  >
-                    Précédent
-                  </button>
-                  <span className="text-sm">Page {quotationRequestsPage} sur {quotationRequestsTotalPages}</span>
-                  <button
-                    className="btn-secondary"
-                    disabled={quotationRequestsPage >= quotationRequestsTotalPages}
-                    onClick={() => {
-                      setQuotationRequestsPage(quotationRequestsPage + 1);
-                      fetchQuotationRequests(quotationRequestsPage + 1, quotationRequestsSearch, quotationRequestsStatus);
-                    }}
-                  >
-                    Suivant
-                  </button>
-                </div>
-              )}
+              {/* Settings Tab (unchanged) */}
             </div>
-          )}
-
-          {/* Stats Tab */}
-          {activeTab === 'stats' && (
-            <div>
-              <h2 className="text-2xl font-semibold mb-6">Statistiques de la Plateforme</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div className="card bg-blue-50">
-                  <p className="text-sm text-gray-600 mb-1">Utilisateurs Total</p>
-                  <p className="text-3xl font-bold text-blue-600">{users.length}</p>
-                </div>
-                <div className="card bg-green-50">
-                  <p className="text-sm text-gray-600 mb-1">Formations</p>
-                  <p className="text-3xl font-bold text-green-600">{trainings.length}</p>
-                </div>
-                <div className="card bg-purple-50">
-                  <p className="text-sm text-gray-600 mb-1">Appels d'Offres</p>
-                  <p className="text-3xl font-bold text-purple-600">{tenders.length}</p>
-                </div>
-                <div className="card bg-orange-50">
-                  <p className="text-sm text-gray-600 mb-1">Abonnements Actifs</p>
-                  <p className="text-3xl font-bold text-orange-600">
-                    {users.filter(u => u.subscription_status === 'active').length}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Settings Tab (unchanged) */}
           </div>
-        </div>
         </div>
       </div>
     </div>
@@ -1269,13 +1490,13 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
       const reader = new FileReader();
       reader.onloadend = () => {
         const base64 = reader.result;
-        
+
         // Validate base64 size (max 650KB to account for encoding overhead)
         if (base64.length > 650000) {
           toastShow('L\'image encodée est trop grande', 'error');
           return;
         }
-        
+
         console.log(`Image loaded: ${file.size} bytes, base64: ${base64.length} bytes`);
         setFormData({ ...formData, image_url: base64 });
       };
@@ -1287,7 +1508,7 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    
+
     try {
       // Prepare base object with all fields
       const submitData = {

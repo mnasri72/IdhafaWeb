@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = 'http://localhost:5001/api';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -78,7 +78,7 @@ export const collaborationAPI = {
   getReceivedRequests: () => api.get('/collaboration/requests/received'),
   getSentRequests: () => api.get('/collaboration/requests/sent'),
   updateRequestStatus: (id, status, visibility) => api.patch(`/collaboration/requests/${id}/status`, { status, visibility }),
-  
+
   // Trainer Documents
   uploadDocument: (formData) => api.post('/collaboration/documents', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
@@ -86,7 +86,7 @@ export const collaborationAPI = {
   getOwnDocuments: () => api.get('/collaboration/documents'),
   getTrainerDocuments: (trainerId) => api.get(`/collaboration/documents/trainer/${trainerId}`),
   deleteDocument: (id) => api.delete(`/collaboration/documents/${id}`),
-  
+
   // Trainer Availability
   addAvailability: (data) => api.post('/collaboration/availability', data),
   getOwnAvailability: () => api.get('/collaboration/availability'),
@@ -101,6 +101,13 @@ export const notificationsAPI = {
   markAsRead: (id) => api.patch(`/notifications/${id}/read`),
   markAllAsRead: () => api.patch('/notifications/mark-all-read'),
   delete: (id) => api.delete(`/notifications/${id}`)
+};
+
+// Content API
+export const contentAPI = {
+  getLandingPage: () => api.get('/content/landing-page'),
+  updateSection: (key, data) => api.put(`/content/landing-page/${key}`, data),
+  uploadImage: (image) => api.post('/content/upload-image', { image })
 };
 
 export default api;

@@ -8,7 +8,7 @@ const router = express.Router();
 router.get('/', optionalAuthenticate, async (req, res) => {
   try {
     const { specialty, region, search, page = 1, limit = 12 } = req.query;
-    
+
     // Determine user type and access level
     const isGuest = !req.user;
     let hasActivePaidSubscription = false;
@@ -17,27 +17,27 @@ router.get('/', optionalAuthenticate, async (req, res) => {
     let freeViewsRemaining = 0;
     let unlockedTrainerIds = [];
     let companyId = null;
-    
+
     // Check if user is a company and determine their subscription status
     if (!isGuest && req.user.role === 'company') {
       try {
         const compRow = await pool.query(
           `SELECT id, statut_abonnement, awaiting_activation, free_profile_views_used 
-           FROM companies WHERE user_id = $1`, 
+           FROM companies WHERE user_id = $1`,
           [req.user.id]
         );
-        
+
         if (compRow.rows.length > 0) {
           const company = compRow.rows[0];
           companyId = company.id;
           freeViewsUsed = company.free_profile_views_used || 0;
-          
+
           // Check if company has active PAID subscription
           // Pack Gratuit is NOT a paid subscription
           const paidPacks = ['Pack Standard Annuel', 'Pack Premium', 'Pack Enterprise'];
-          hasActivePaidSubscription = paidPacks.includes(company.statut_abonnement) && 
-                                      company.awaiting_activation === false;
-          
+          hasActivePaidSubscription = paidPacks.includes(company.statut_abonnement) &&
+            company.awaiting_activation === false;
+
           if (hasActivePaidSubscription) {
             // Paid subscription: unlimited access
             clearVisibleCount = 9999;
@@ -45,7 +45,7 @@ router.get('/', optionalAuthenticate, async (req, res) => {
             // Free pack or no pack: 10 total views (5 guest + 5 free pack)
             clearVisibleCount = 10;
             freeViewsRemaining = Math.max(0, 10 - freeViewsUsed);
-            
+
             // Get list of trainers this company has already unlocked
             const unlockedResult = await pool.query(
               'SELECT trainer_id FROM company_trainer_views WHERE company_id = $1',
@@ -53,14 +53,14 @@ router.get('/', optionalAuthenticate, async (req, res) => {
             );
             unlockedTrainerIds = unlockedResult.rows.map(row => row.trainer_id);
           }
-          
+
           console.log(`[trainers] company=${companyId} pack=${company.statut_abonnement} paid=${hasActivePaidSubscription} freeUsed=${freeViewsUsed} remaining=${freeViewsRemaining} unlocked=${unlockedTrainerIds.length}`);
         }
       } catch (err) {
         console.warn('[trainers] failed to fetch company info:', err?.message || err);
       }
     }
-    
+
     const pageNum = parseInt(page) || 1;
     const limitNum = parseInt(limit) || 12;
     const offset = (pageNum - 1) * limitNum;
@@ -104,7 +104,7 @@ router.get('/', optionalAuthenticate, async (req, res) => {
       const rowNum = trainer.row_num;
       let isBlurred = false;
       let canUnlock = false;
-      
+
       if (hasActivePaidSubscription) {
         // Paid subscription: no blur, full access
         isBlurred = false;
@@ -114,7 +114,7 @@ router.get('/', optionalAuthenticate, async (req, res) => {
       } else if (req.user.role === 'company') {
         // Company with free pack
         const isUnlocked = unlockedTrainerIds.includes(trainer.id);
-        
+
         if (isUnlocked) {
           // Already unlocked by this company
           isBlurred = false;
@@ -134,7 +134,7 @@ router.get('/', optionalAuthenticate, async (req, res) => {
         // Other user types (students, trainers, etc.)
         isBlurred = rowNum > 10;
       }
-      
+
       const trainerData = {
         ...trainer,
         isBlurred,
@@ -197,7 +197,7 @@ router.get('/profile', authenticate, async (req, res) => {
 
     // Return trainer data with proper formatting
     const trainer = result.rows[0];
-    res.json({ 
+    res.json({
       trainer: {
         ...trainer,
         firstName: trainer.first_name,
@@ -270,8 +270,8 @@ router.put('/profile', authenticate, async (req, res) => {
           user_id, civilite, date_of_birth, address, city, mobile_phone,
           website, vehicled, professional_address, social_status, hourly_rate,
           availability_status, competencies, keywords, show_competencies,
-          show_keywords, social_media, mobility
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+          show_keywords, social_media, mobility, availability_dates, documents
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
         [
           req.user.id,
           civilite,
@@ -290,7 +290,9 @@ router.put('/profile', authenticate, async (req, res) => {
           showCompetencies !== false,
           showKeywords !== false,
           JSON.stringify(socialMediaData),
-          JSON.stringify(mobilityData)
+          JSON.stringify(mobilityData),
+          JSON.stringify(req.body.availabilityDates || []),
+          JSON.stringify(req.body.documents || [])
         ]
       );
     } else {
@@ -301,7 +303,8 @@ router.put('/profile', authenticate, async (req, res) => {
              mobile_phone = $6, website = $7, vehicled = $8, professional_address = $9,
              social_status = $10, hourly_rate = $11, availability_status = $12,
              competencies = $13, keywords = $14, show_competencies = $15,
-             show_keywords = $16, social_media = $17, mobility = $18
+             show_keywords = $16, social_media = $17, mobility = $18,
+             availability_dates = $19, documents = $20
          WHERE user_id = $1`,
         [
           req.user.id,
@@ -321,8 +324,18 @@ router.put('/profile', authenticate, async (req, res) => {
           showCompetencies !== false,
           showKeywords !== false,
           JSON.stringify(socialMediaData),
-          JSON.stringify(mobilityData)
+          JSON.stringify(mobilityData),
+          JSON.stringify(req.body.availabilityDates || []),
+          JSON.stringify(req.body.documents || [])
         ]
+      );
+    }
+
+    // Update User table for Name/Surname changes
+    if (firstName || lastName) {
+      await pool.query(
+        `UPDATE users SET first_name = COALESCE($1, first_name), last_name = COALESCE($2, last_name) WHERE id = $3`,
+        [firstName, lastName, req.user.id]
       );
     }
 
@@ -335,7 +348,7 @@ router.put('/profile', authenticate, async (req, res) => {
       [req.user.id]
     );
 
-    res.json({ 
+    res.json({
       trainer: result.rows[0],
       message: 'Trainer profile updated successfully'
     });
@@ -406,21 +419,86 @@ router.put('/profile/photo', authenticate, async (req, res) => {
       console.log('Trainer profile created with photo');
     }
 
-    return res.json({ 
-      success: true, 
-      trainer: result.rows[0], 
-      message: 'Photo updated successfully' 
+    return res.json({
+      success: true,
+      trainer: result.rows[0],
+      message: 'Photo updated successfully'
     });
 
   } catch (error) {
     console.error('ERROR in PUT /profile/photo:', error);
     console.error('Error message:', error.message);
     console.error('Error code:', error.code);
-    
-    return res.status(500).json({ 
+
+    return res.status(500).json({
       error: 'Failed to update photo',
       message: error.message
     });
+  }
+});
+
+// Upload document (PDF, DOC, DOCX)
+router.post('/upload-doc', authenticate, async (req, res) => {
+  try {
+    const { file, fileName } = req.body; // file is base64
+
+    if (!file) {
+      return res.status(400).json({ error: 'File is required' });
+    }
+
+    // Basic validation (size check usually handled by express limit, but good to have)
+    // 5MB = 5 * 1024 * 1024 * 1.33 (base64 overhead) approx 7MB string length
+    if (file.length > 7000000) {
+      return res.status(400).json({ error: 'File is too large (max 5MB)' });
+    }
+
+    // In a real app, we would upload to S3 or similar. 
+    // Here we'll just return the base64 as the "url" for simplicity, 
+    // or save to disk if we had a proper file upload middleware.
+    // Since we are using base64 in body, we can just return it or save it.
+    // For this implementation, let's assume we just return it to be stored in the JSONB column.
+    // Ideally, we should save to disk and return a URL.
+
+    // Let's try to save to disk using a helper if available, or just echo back for now 
+    // as the frontend seems to handle base64 for images. 
+    // However, for documents, storing 5MB strings in DB JSONB is bad practice.
+    // Let's check if we can use the existing /uploads logic.
+
+    // Since we don't have a file write helper exposed easily here without fs, 
+    // and to keep it simple and consistent with the image upload pattern seen in users.js (which updates DB directly),
+    // we will return the base64 string. 
+    // BUT, the user asked for "multi upload". Storing many 5MB files in a JSONB column will bloat the DB.
+    // A better approach for this environment is to assume the client sends the file, we save it to `uploads/` and return the URL.
+
+    const fs = await import('fs');
+    const path = await import('path');
+    const crypto = await import('crypto');
+
+    const buffer = Buffer.from(file.split(',')[1], 'base64');
+    const randomName = crypto.randomBytes(16).toString('hex');
+    const extension = fileName.split('.').pop();
+    const newFileName = `${randomName}.${extension}`;
+    const uploadDir = 'uploads/documents';
+
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+
+    const filePath = path.join(uploadDir, newFileName);
+
+    fs.writeFileSync(filePath, buffer);
+
+    const fileUrl = `/uploads/documents/${newFileName}`;
+
+    res.json({
+      success: true,
+      url: fileUrl,
+      name: fileName
+    });
+
+  } catch (error) {
+    console.error('Upload doc error:', error);
+    res.status(500).json({ error: 'Failed to upload document' });
   }
 });
 
@@ -440,7 +518,7 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
 
     if (isGuest) {
       // Guests cannot access individual trainer profiles
-      return res.status(403).json({ 
+      return res.status(403).json({
         error: 'Access denied',
         message: 'Please create an account to view trainer profiles',
         requiresAuth: true
@@ -457,20 +535,20 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
       try {
         const compRow = await pool.query(
           `SELECT id, statut_abonnement, awaiting_activation, free_profile_views_used 
-           FROM companies WHERE user_id = $1`, 
+           FROM companies WHERE user_id = $1`,
           [req.user.id]
         );
-        
+
         if (compRow.rows.length > 0) {
           const company = compRow.rows[0];
           const companyId = company.id;
           const freeViewsUsed = company.free_profile_views_used || 0;
-          
+
           // Check if company has active PAID subscription
           const paidPacks = ['Pack Standard Annuel', 'Pack Premium', 'Pack Enterprise'];
-          hasActivePaidSubscription = paidPacks.includes(company.statut_abonnement) && 
-                                      company.awaiting_activation === false;
-          
+          hasActivePaidSubscription = paidPacks.includes(company.statut_abonnement) &&
+            company.awaiting_activation === false;
+
           if (hasActivePaidSubscription) {
             // Paid subscription: full access
             hasAccess = true;
@@ -480,19 +558,19 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
               'SELECT id FROM company_trainer_views WHERE company_id = $1 AND trainer_id = $2',
               [companyId, trainerId]
             );
-            
+
             if (viewCheck.rows.length > 0) {
               // Already unlocked
               hasAccess = true;
             } else {
               // Check if free views remaining
               freeViewsRemaining = Math.max(0, 10 - freeViewsUsed);
-              
+
               if (freeViewsRemaining > 0) {
                 // Can unlock with free view
                 hasAccess = true;
                 canUnlockWithFreeView = true;
-                
+
                 // Record the view and increment counter
                 await pool.query(
                   'INSERT INTO company_trainer_views (company_id, trainer_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
@@ -502,7 +580,7 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
                   'UPDATE companies SET free_profile_views_used = free_profile_views_used + 1 WHERE id = $1',
                   [companyId]
                 );
-                
+
                 console.log(`[trainer-profile] company=${companyId} unlocked trainer=${trainerId} with free view (${freeViewsUsed + 1}/10)`);
               } else {
                 // No free views remaining
@@ -524,7 +602,7 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
 
     // If access denied, return error
     if (!hasAccess) {
-      return res.status(403).json({ 
+      return res.status(403).json({
         error: 'Access denied',
         message: accessDeniedReason || 'You do not have permission to view this profile',
         requiresSubscription: true,
@@ -754,7 +832,7 @@ router.post('/:id/review', authenticate, async (req, res) => {
       RETURNING rating, total_reviews
     `, [reviewee_id]);
 
-    res.status(201).json({ 
+    res.status(201).json({
       success: true,
       message: 'Avis ajouté avec succès',
       review: {
@@ -792,7 +870,9 @@ const ensureTrainerProfileColumns = async () => {
       ADD COLUMN IF NOT EXISTS show_competencies BOOLEAN DEFAULT TRUE,
       ADD COLUMN IF NOT EXISTS show_keywords BOOLEAN DEFAULT TRUE,
       ADD COLUMN IF NOT EXISTS social_media JSONB DEFAULT '{}',
-      ADD COLUMN IF NOT EXISTS mobility JSONB DEFAULT '{}'
+      ADD COLUMN IF NOT EXISTS mobility JSONB DEFAULT '{}',
+      ADD COLUMN IF NOT EXISTS availability_dates JSONB DEFAULT '[]',
+      ADD COLUMN IF NOT EXISTS documents JSONB DEFAULT '[]'
     `);
   } catch (error) {
     console.warn('Trainer profile columns check failed:', error.message);

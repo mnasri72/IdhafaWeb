@@ -596,11 +596,26 @@ const CompanyProfile = () => {
                     {favoriteTrainers.map(trainer => (
                       <div key={trainer.id} className="border rounded-lg p-4">
                         <div className="flex justify-between items-start mb-3">
-                          <div>
-                            <h3 className="font-semibold">{trainer.first_name} {trainer.last_name}</h3>
-                            <p className="text-sm text-gray-600">
-                              {(trainer.competencies || trainer.specialties || []).join(', ')}
-                            </p>
+                          <div className="flex items-center gap-3">
+                            <div className="w-12 h-12 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden flex-shrink-0 border border-gray-300">
+                              {trainer.photo_url ? (
+                                <img
+                                  src={trainer.photo_url}
+                                  alt={`${trainer.first_name} ${trainer.last_name}`}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <span className="text-gray-600 font-bold text-lg">
+                                  {trainer.first_name?.[0]}{trainer.last_name?.[0]}
+                                </span>
+                              )}
+                            </div>
+                            <div>
+                              <h3 className="font-semibold text-lg">{trainer.first_name} {trainer.last_name}</h3>
+                              <p className="text-sm text-gray-600">
+                                {(trainer.competencies || trainer.specialties || []).join(', ')}
+                              </p>
+                            </div>
                           </div>
                           <button
                             onClick={() => handleRemoveFavoriteTrainer(trainer.id)}

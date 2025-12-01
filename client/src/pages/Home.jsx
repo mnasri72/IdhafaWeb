@@ -1,17 +1,27 @@
 import { useNavigate, Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import { trainingsAPI, trainersAPI, tendersAPI } from '../services/api';
+import { trainingsAPI, trainersAPI, tendersAPI, contentAPI } from '../services/api';
 
 const Home = () => {
   const navigate = useNavigate();
   const [formations, setFormations] = useState([]);
   const [formateurs, setFormateurs] = useState([]);
   const [tenders, setTenders] = useState([]);
+  const [content, setContent] = useState({});
 
   useEffect(() => {
     trainingsAPI.getAll({ limit: 3 }).then(res => setFormations(res.data.trainings || [])).catch(err => console.error('Failed to fetch trainings:', err));
     trainersAPI.getAll({ limit: 3 }).then(res => setFormateurs(res.data.trainers || [])).catch(err => console.error('Failed to fetch trainers:', err));
     tendersAPI.getPublic({ limit: 3 }).then(res => setTenders(res.data.tenders || [])).catch(err => console.error('Failed to fetch tenders:', err));
+
+    contentAPI.getLandingPage().then(res => {
+      const sections = res.data.sections || [];
+      const contentMap = sections.reduce((acc, section) => {
+        acc[section.section_key] = section;
+        return acc;
+      }, {});
+      setContent(contentMap);
+    }).catch(err => console.error('Failed to fetch content:', err));
   }, []);
 
   const stats = [
@@ -37,24 +47,42 @@ const Home = () => {
               </span>
             </h1>
             <p className="text-2xl md:text-3xl text-gray-600 mb-10 leading-relaxed">
-              Accélérez la compétitivité de vos équipes et développez les capacités de formation 
+              Accélérez la compétitivité de vos équipes et développez les capacités de formation
               dans la nouvelle économie avec des programmes sur-mesure.
             </p>
-            
+
             {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row gap-6 justify-center mb-16">
-              <button 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl mx-auto mb-16">
+              <button
                 onClick={() => navigate('/formations')}
-                className="group relative px-12 py-6 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
+                className="flex items-center justify-center gap-3 px-8 py-5 bg-[#6366f1] text-white rounded-xl font-semibold text-lg shadow-lg hover:bg-[#4f46e5] transition-all duration-300 transform hover:-translate-y-1"
               >
-                <span className="relative z-10">🎓 Trouver une formation</span>
-                <div className="absolute inset-0 bg-gradient-to-r from-indigo-700 to-purple-700 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                <span className="text-2xl">🔔</span>
+                <span>Explorer nos formations</span>
               </button>
-              <button 
+
+              <button
                 onClick={() => navigate('/formateurs')}
-                className="px-12 py-6 bg-white text-indigo-600 rounded-full font-semibold text-xl border-2 border-indigo-600 hover:bg-indigo-50 transform hover:-translate-y-1 transition-all duration-300 shadow-lg"
+                className="flex items-center justify-center gap-3 px-8 py-5 bg-[#8b5cf6] text-white rounded-xl font-semibold text-lg shadow-lg hover:bg-[#7c3aed] transition-all duration-300 transform hover:-translate-y-1"
               >
-                👨‍🏫 Rechercher des formateurs
+                <span className="text-2xl">👤</span>
+                <span>Trouver des formateurs</span>
+              </button>
+
+              <button
+                onClick={() => navigate('/missions')}
+                className="flex items-center justify-center gap-3 px-8 py-5 bg-white text-gray-700 border border-gray-200 rounded-xl font-semibold text-lg shadow-sm hover:bg-gray-50 transition-all duration-300 transform hover:-translate-y-1"
+              >
+                <span className="text-2xl">🔍</span>
+                <span>Rechercher une mission</span>
+              </button>
+
+              <button
+                onClick={() => navigate('/register')}
+                className="flex items-center justify-center gap-3 px-8 py-5 bg-[#eff0ff] text-[#6366f1] border border-[#e0e7ff] rounded-xl font-semibold text-lg shadow-sm hover:bg-[#e0e7ff] transition-all duration-300 transform hover:-translate-y-1"
+              >
+                <span className="text-2xl">🖊️</span>
+                <span>Déposer votre CV</span>
               </button>
             </div>
 
@@ -77,85 +105,106 @@ const Home = () => {
       </section>
 
       {/* Organisme de Formation Section */}
-      <section className="py-20 bg-gradient-to-br from-gray-50 to-indigo-50">
-        <div className="container mx-auto px-8 sm:px-12 lg:px-16">
-          <div className="grid md:grid-cols-2 gap-12 items-center">
-            <div className="relative">
-              <div className="absolute -inset-4 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-3xl opacity-20 blur-2xl"></div>
-              <div className="relative bg-white rounded-3xl p-16 shadow-2xl">
-                <div className="text-8xl mb-8">🏢</div>
-                <h3 className="text-4xl font-bold text-gray-900 mb-6">Organisme de Formation</h3>
-                <p className="text-gray-600 text-xl leading-relaxed">
-                  Les formateurs sont notre ressource essentielle !
+      {(content.organisme?.is_visible !== false) && (
+        <section className="py-20 bg-gradient-to-br from-gray-50 to-indigo-50">
+          <div className="container mx-auto px-8 sm:px-12 lg:px-16">
+            <div className="grid md:grid-cols-2 gap-12 items-center">
+              <div className="relative">
+                <div className="absolute -inset-4 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-3xl opacity-20 blur-2xl"></div>
+                <div className="relative bg-white rounded-3xl p-16 shadow-2xl overflow-hidden">
+                  {content.organisme?.image_url ? (
+                    <img
+                      src={content.organisme.image_url}
+                      alt="Organisme de Formation"
+                      className="absolute inset-0 w-full h-full object-cover opacity-20"
+                    />
+                  ) : null}
+                  <div className="relative z-10">
+                    <div className="text-8xl mb-8">🏢</div>
+                    <h3 className="text-4xl font-bold text-gray-900 mb-6">Organisme de Formation</h3>
+                    <p className="text-gray-600 text-xl leading-relaxed">
+                      {content.organisme?.description || 'Les formateurs sont notre ressource essentielle !'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h2 className="text-5xl font-bold text-gray-900 mb-8">
+                  {content.organisme?.title || 'Vous êtes un Organisme de Formation ?'}
+                </h2>
+                <p className="text-2xl text-indigo-600 font-semibold mb-8">
+                  Trouvez des Formateurs Expert
                 </p>
+                <ul className="space-y-6 mb-10">
+                  <li className="flex items-start">
+                    <span className="text-3xl mr-4">✓</span>
+                    <span className="text-gray-700 text-xl">Les formateurs sont notre ressource essentielle !</span>
+                  </li>
+                  <li className="flex items-start">
+                    <span className="text-3xl mr-4">✓</span>
+                    <span className="text-gray-700 text-xl">Accès à un réseau de formateurs qualifiés</span>
+                  </li>
+                </ul>
+                <button
+                  onClick={() => navigate(content.organisme?.button_link || '/formateurs')}
+                  className="px-12 py-5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
+                >
+                  🔍 {content.organisme?.button_text || 'Rechercher des formateurs'}
+                </button>
               </div>
             </div>
-            <div>
-              <h2 className="text-5xl font-bold text-gray-900 mb-8">
-                Vous êtes un Organisme de Formation ?
-              </h2>
-              <p className="text-2xl text-indigo-600 font-semibold mb-8">
-                Trouvez des Formateurs Expert
-              </p>
-              <ul className="space-y-6 mb-10">
-                <li className="flex items-start">
-                  <span className="text-3xl mr-4">✓</span>
-                  <span className="text-gray-700 text-xl">Les formateurs sont notre ressource essentielle !</span>
-                </li>
-                <li className="flex items-start">
-                  <span className="text-3xl mr-4">✓</span>
-                  <span className="text-gray-700 text-xl">Accès à un réseau de formateurs qualifiés</span>
-                </li>
-              </ul>
-              <button 
-                onClick={() => navigate('/formateurs')}
-                className="px-12 py-5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
-              >
-                🔍 Rechercher des formateurs
-              </button>
-            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Formateur Section */}
-      <section className="py-20 bg-white">
-        <div className="container mx-auto px-8 sm:px-12 lg:px-16">
-          <div className="grid md:grid-cols-2 gap-12 items-center">
-            <div className="order-2 md:order-1">
-              <h2 className="text-5xl font-bold text-gray-900 mb-8">
-                Vous êtes Formateur ?
-              </h2>
-              <p className="text-2xl text-indigo-600 font-semibold mb-8">
-                Rejoignez notre réseau national
-              </p>
-              <p className="text-gray-600 text-xl mb-10 leading-relaxed">
-                Inscrivez-vous et rejoignez notre réseau de formateurs experts pour accéder à des 
-                opportunités exclusives et développer votre activité.
-              </p>
-              <div className="space-y-6 mb-10">
-                <p className="text-gray-700 text-xl font-medium">Nous avons des milliers pour vous !</p>
-              </div>
-              <button 
-                onClick={() => navigate('/register')}
-                className="px-12 py-5 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-full font-semibold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
-              >
-                📝 Rejoindre le réseau
-              </button>
-            </div>
-            <div className="order-1 md:order-2 relative">
-              <div className="absolute -inset-4 bg-gradient-to-r from-purple-500 to-pink-500 rounded-3xl opacity-20 blur-2xl"></div>
-              <div className="relative bg-gradient-to-br from-purple-50 to-pink-50 rounded-3xl p-16 shadow-2xl">
-                <div className="text-8xl mb-8">👨‍🏫</div>
-                <h3 className="text-4xl font-bold text-gray-900 mb-6">Formateurs Experts</h3>
-                <p className="text-gray-600 text-xl leading-relaxed">
-                  Partagez votre expertise et développez votre réseau professionnel.
+      {(content.trainer?.is_visible !== false) && (
+        <section className="py-20 bg-white">
+          <div className="container mx-auto px-8 sm:px-12 lg:px-16">
+            <div className="grid md:grid-cols-2 gap-12 items-center">
+              <div className="order-2 md:order-1">
+                <h2 className="text-5xl font-bold text-gray-900 mb-8">
+                  {content.trainer?.title || 'Vous êtes Formateur ?'}
+                </h2>
+                <p className="text-2xl text-indigo-600 font-semibold mb-8">
+                  Rejoignez notre réseau national
                 </p>
+                <p className="text-gray-600 text-xl mb-10 leading-relaxed">
+                  {content.trainer?.description || 'Inscrivez-vous et rejoignez notre réseau de formateurs experts pour accéder à des opportunités exclusives et développer votre activité.'}
+                </p>
+                <div className="space-y-6 mb-10">
+                  <p className="text-gray-700 text-xl font-medium">Nous avons des milliers pour vous !</p>
+                </div>
+                <button
+                  onClick={() => navigate(content.trainer?.button_link || '/register')}
+                  className="px-12 py-5 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-full font-semibold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
+                >
+                  📝 {content.trainer?.button_text || 'Rejoindre le réseau'}
+                </button>
+              </div>
+              <div className="order-1 md:order-2 relative">
+                <div className="absolute -inset-4 bg-gradient-to-r from-purple-500 to-pink-500 rounded-3xl opacity-20 blur-2xl"></div>
+                <div className="relative bg-gradient-to-br from-purple-50 to-pink-50 rounded-3xl p-16 shadow-2xl overflow-hidden">
+                  {content.trainer?.image_url ? (
+                    <img
+                      src={content.trainer.image_url}
+                      alt="Formateur"
+                      className="absolute inset-0 w-full h-full object-cover opacity-20"
+                    />
+                  ) : null}
+                  <div className="relative z-10">
+                    <div className="text-8xl mb-8">👨‍🏫</div>
+                    <h3 className="text-4xl font-bold text-gray-900 mb-6">Formateurs Experts</h3>
+                    <p className="text-gray-600 text-xl leading-relaxed">
+                      Partagez votre expertise et développez votre réseau professionnel.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Browse Formations Section */}
       <section className="py-20 bg-gradient-to-br from-indigo-50 to-purple-50">
@@ -168,14 +217,14 @@ const Home = () => {
               Parcourir Nos Formations
             </p>
           </div>
-          
+
           <div className="grid md:grid-cols-3 gap-10 mb-16">
             {formations.map((formation, idx) => (
               <div key={formation.id} className="group bg-white rounded-3xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2">
                 <div className="h-64 bg-gradient-to-br from-indigo-400 to-purple-500 relative overflow-hidden">
                   {formation.cover_image ? (
-                    <img 
-                      src={formation.cover_image} 
+                    <img
+                      src={formation.cover_image}
                       alt={formation.title}
                       className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
                       onError={e => { e.target.style.display = 'none'; }}
@@ -195,7 +244,7 @@ const Home = () => {
                   </p>
                   <div className="flex items-center justify-between">
                     <span className="text-base text-gray-500">Formation {idx + 1}</span>
-                    <button 
+                    <button
                       onClick={() => navigate('/formations')}
                       className="px-8 py-3 bg-indigo-600 text-white rounded-full font-semibold text-lg hover:bg-indigo-700 transition-colors"
                     >
@@ -208,7 +257,7 @@ const Home = () => {
           </div>
 
           <div className="text-center">
-            <button 
+            <button
               onClick={() => navigate('/formations')}
               className="px-14 py-6 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-bold text-2xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
             >
@@ -219,45 +268,53 @@ const Home = () => {
       </section>
 
       {/* Appels d'Offres Section */}
-      <section className="py-20 bg-white">
-        <div className="container mx-auto px-8 sm:px-12 lg:px-16">
-          <div className="text-center mb-16">
-            <h2 className="text-5xl font-bold text-gray-900 mb-6">
-              Appel d'Offres
-            </h2>
-            <p className="text-2xl text-gray-600">
-              Explorez les opportunités et publiez vos offres de formation, de recrutement, et de collaboration.
-            </p>
-          </div>
+      {(content.tenders?.is_visible !== false) && (
+        <section className="py-20 bg-white">
+          <div className="container mx-auto px-8 sm:px-12 lg:px-16">
+            <div className="text-center mb-16">
+              <h2 className="text-5xl font-bold text-gray-900 mb-6">
+                {content.tenders?.title || 'Appel d\'Offres'}
+              </h2>
+              <p className="text-2xl text-gray-600">
+                Explorez les opportunités et publiez vos offres de formation, de recrutement, et de collaboration.
+              </p>
+            </div>
 
-          <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-3xl p-16 mb-12 shadow-xl">
-            <div className="grid md:grid-cols-2 gap-12 items-center">
-              <div>
-                <h3 className="text-4xl font-bold text-gray-900 mb-6">
-                  Découvrez les opportunités
-                </h3>
-                <p className="text-gray-600 text-xl mb-8 leading-relaxed">
-                  Accédez à un large éventail d'appels d'offres et de consultations, et publiez 
-                  vos propres offres pour trouver les meilleurs talents et partenaires.
-                </p>
-                <button 
-                  onClick={() => navigate('/appels-offres')}
-                  className="px-12 py-5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
-                >
-                  📢 Explorer les Appels d'Offres
-                </button>
-              </div>
-              <div className="relative">
-                <div className="bg-white rounded-3xl p-12 shadow-lg">
-                  <div className="text-7xl mb-6">📋</div>
-                  <h4 className="text-2xl font-bold text-gray-900 mb-4">Opportunités disponibles</h4>
-                  <p className="text-gray-600 text-lg">Consultez et répondez aux appels d'offres en temps réel</p>
+            <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-3xl p-16 mb-12 shadow-xl overflow-hidden relative">
+              {content.tenders?.image_url ? (
+                <img
+                  src={content.tenders.image_url}
+                  alt="Appels d'Offres"
+                  className="absolute inset-0 w-full h-full object-cover opacity-10"
+                />
+              ) : null}
+              <div className="grid md:grid-cols-2 gap-12 items-center relative z-10">
+                <div>
+                  <h3 className="text-4xl font-bold text-gray-900 mb-6">
+                    Découvrez les opportunités
+                  </h3>
+                  <p className="text-gray-600 text-xl mb-8 leading-relaxed">
+                    {content.tenders?.description || 'Accédez à un large éventail d\'appels d\'offres et de consultations, et publiez vos propres offres pour trouver les meilleurs talents et partenaires.'}
+                  </p>
+                  <button
+                    onClick={() => navigate(content.tenders?.button_link || '/appels-offres')}
+                    className="px-12 py-5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
+                  >
+                    📢 {content.tenders?.button_text || 'Explorer les Appels d\'Offres'}
+                  </button>
+                </div>
+                <div className="relative">
+                  <div className="bg-white rounded-3xl p-12 shadow-lg">
+                    <div className="text-7xl mb-6">📋</div>
+                    <h4 className="text-2xl font-bold text-gray-900 mb-4">Opportunités disponibles</h4>
+                    <p className="text-gray-600 text-lg">Consultez et répondez aux appels d'offres en temps réel</p>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Popular Formations Section */}
       <section className="py-20 bg-gradient-to-br from-gray-50 to-indigo-50">
@@ -284,7 +341,7 @@ const Home = () => {
                   <span className="text-4xl font-bold text-indigo-600">{item.price}</span>
                   <span className="text-gray-600 text-lg">{item.duration}</span>
                 </div>
-                <button 
+                <button
                   onClick={() => navigate('/formations')}
                   className="w-full px-8 py-4 bg-indigo-600 text-white rounded-full font-semibold text-lg hover:bg-indigo-700 transition-colors"
                 >
@@ -306,8 +363,8 @@ const Home = () => {
             Contactez-nous pour créer un programme adapté à vos besoins spécifiques
           </p>
           <div className="flex flex-col sm:flex-row gap-6 justify-center max-w-3xl mx-auto">
-            <input 
-              type="email" 
+            <input
+              type="email"
               placeholder="Votre email professionnel"
               className="flex-1 px-8 py-5 rounded-full text-lg text-gray-900 focus:outline-none focus:ring-4 focus:ring-white/50"
             />
