@@ -225,6 +225,21 @@ const AdminDashboard = () => {
     setLoading(true);
     try {
       const response = await trainersAPI.getAll({ page, limit: trainerLimit, search });
+      // Note: The public API might not return 'can_create_trainings'. We need to fetch it separately or update the public API.
+      // Better approach: Let's fetch the full trainer details including permissions for the admin view.
+      // But for now, let's assume we need to update the admin-specific fetch if it exists, or rely on the public one and maybe extend it for admins?
+      // Actually, the AdminDashboard uses `trainersAPI.getAll` which calls `GET /api/trainers`.
+      // Let's check `GET /api/trainers` in `server/src/routes/trainers.js`.
+      // It filters fields.
+
+      // Instead of modifying the public `GET /api/trainers`, let's add a specific admin route or modify `GET /api/admin/users` to include trainer info?
+      // `GET /api/admin/users` returns users, not trainer specific fields easily.
+
+      // Let's add a new route `GET /api/admin/trainers` to get full trainer details for admin.
+      // OR, let's modify `GET /api/trainers` to return `can_create_trainings` ONLY if the requester is admin.
+
+      // Let's modify `server/src/routes/trainers.js` first to include the field if admin.
+
       setTrainers(response.data.trainers || []);
       const pagination = response.data.pagination || { totalPages: 1 };
       setTrainerTotalPages(pagination.totalPages || 1);
@@ -266,13 +281,19 @@ const AdminDashboard = () => {
 
   /* ---------------- Trainer admin actions ---------------- */
   const onApproveTrainer = async (trainer) => {
-    if (!trainer?.user_id) return toast.show('Impossible: user id manquant', 'error');
+    console.log('onApproveTrainer called for:', trainer);
+    if (!trainer?.user_id) {
+      console.error('Missing user_id for trainer:', trainer);
+      return toast.show('Impossible: user id manquant', 'error');
+    }
     try {
       setRowLoadingId(trainer.user_id);
+      console.log('Calling adminAPI.approveUser with:', trainer.user_id);
       await adminAPI.approveUser(trainer.user_id);
+      console.log('Approve success, refreshing...');
       await fetchTrainersPage();
     } catch (e) {
-      console.error(e);
+      console.error('Approve failed:', e);
       toast.show("Échec de l'approbation", 'error');
     } finally {
       setRowLoadingId(null);
@@ -280,6 +301,7 @@ const AdminDashboard = () => {
   };
 
   const onRejectTrainer = async (trainer) => {
+    console.log('onRejectTrainer called for:', trainer);
     if (!trainer?.user_id) return toast.show('Impossible: user id manquant', 'error');
     try {
       setRowLoadingId(trainer.user_id);
@@ -294,6 +316,7 @@ const AdminDashboard = () => {
   };
 
   const onDeleteTrainer = async (trainer) => {
+    console.log('onDeleteTrainer called for:', trainer);
     if (!trainer?.user_id) return toast.show('Impossible: user id manquant', 'error');
     if (!confirm('Supprimer ce formateur (utilisateur) ? Cette action supprimera aussi ses données.')) return;
     try {
@@ -947,6 +970,26 @@ const AdminDashboard = () => {
                                   {rowLoadingId === trainer.user_id ? '...' : 'Approuver'}
                                 </button>
                                 <button
+                                  className={`px-3 py-1 rounded text-sm ${trainer.can_create_trainings !== false ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-600'}`}
+                                  onClick={async () => {
+                                    try {
+                                      setRowLoadingId(trainer.user_id);
+                                      const newPermission = !(trainer.can_create_trainings !== false);
+                                      await adminAPI.updateTrainerPermissions(trainer.id, { can_create_trainings: newPermission });
+                                      toast.show(`Permission ${newPermission ? 'accordée' : 'révoquée'}`, 'success');
+                                      fetchTrainersPage();
+                                    } catch (e) {
+                                      console.error(e);
+                                      toast.show('Erreur lors de la mise à jour', 'error');
+                                    } finally {
+                                      setRowLoadingId(null);
+                                    }
+                                  }}
+                                  disabled={rowLoadingId === trainer.user_id}
+                                >
+                                  {trainer.can_create_trainings !== false ? '✅ Création active' : '🚫 Création bloquée'}
+                                </button>
+                                <button
                                   className="px-3 py-1 rounded bg-yellow-100 text-yellow-800 text-sm"
                                   onClick={() => onRejectTrainer(trainer)}
                                   disabled={rowLoadingId === trainer.user_id}
@@ -998,432 +1041,452 @@ const AdminDashboard = () => {
               )}
 
               {/* Payments Tab */}
-              {activeTab === 'payments' && (
-                <PaymentsTab />
-              )}
+              {
+                activeTab === 'payments' && (
+                  <PaymentsTab />
+                )
+              }
 
               {/* Orders Tab */}
-              {activeTab === 'orders' && (
-                <div>
-                  <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-2xl font-semibold">Commandes Virement</h2>
-                    <div className="flex gap-2">
-                      <button className="btn-secondary" onClick={() => fetchOrders(1)}>Actualiser</button>
-                    </div>
-                  </div>
-
-                  {loading ? (
-                    <div className="text-center py-12">Chargement...</div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full">
-                        <thead className="bg-gray-50">
-                          <tr>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">ID</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Société</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Référence</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Pack</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Montant</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Créée le</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                          {orders.length === 0 ? (
-                            <tr><td className="px-4 py-6 text-center" colSpan={8}>Aucune commande trouvée.</td></tr>
-                          ) : orders.map(order => (
-                            <tr key={order.id} className="hover:bg-gray-50">
-                              <td className="px-4 py-3 text-sm">{order.id}</td>
-                              <td className="px-4 py-3 text-sm">{order.company_name || order.company?.name || order.company_domain || '—'}</td>
-                              <td className="px-4 py-3 text-sm">{order.order_reference}</td>
-                              <td className="px-4 py-3 text-sm">{order.pack_name}</td>
-                              <td className="px-4 py-3 text-sm">{order.amount ? `${order.amount} DT` : '—'}</td>
-                              <td className="px-4 py-3 text-sm capitalize">{order.status || 'pending'}</td>
-                              <td className="px-4 py-3 text-sm">{order.created_at ? new Date(order.created_at).toLocaleString('fr-FR') : '—'}</td>
-                              <td className="px-4 py-3 text-sm">
-                                <div className="flex gap-2">
-                                  <button
-                                    className="btn-primary text-sm"
-                                    disabled={rowLoadingId === order.id || order.status === 'paid'}
-                                    onClick={() => onActivateOrder(order.id)}
-                                  >
-                                    {rowLoadingId === order.id ? '...' : (order.status === 'paid' ? 'Activé' : 'Activer')}
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Quotation Requests Tab */}
-              {activeTab === 'quotation-requests' && (
-                <div>
-                  <div className="flex items-center justify-between mb-6">
-                    <div>
-                      <h2 className="text-2xl font-semibold">Demandes de Devis</h2>
-                      {quotationStats && (
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
-                          <div className="bg-blue-50 p-3 rounded">
-                            <p className="text-xs text-gray-600">Total</p>
-                            <p className="text-xl font-bold text-blue-600">{quotationStats.total_requests || 0}</p>
-                          </div>
-                          <div className="bg-yellow-50 p-3 rounded">
-                            <p className="text-xs text-gray-600">En attente</p>
-                            <p className="text-xl font-bold text-yellow-600">{quotationStats.pending_count || 0}</p>
-                          </div>
-                          <div className="bg-green-50 p-3 rounded">
-                            <p className="text-xs text-gray-600">Acceptées</p>
-                            <p className="text-xl font-bold text-green-600">{quotationStats.accepted_count || 0}</p>
-                          </div>
-                          <div className="bg-red-50 p-3 rounded">
-                            <p className="text-xs text-gray-600">Rejetées</p>
-                            <p className="text-xl font-bold text-red-600">{quotationStats.rejected_count || 0}</p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                    <button className="btn-secondary" onClick={() => fetchQuotationRequests(1, quotationRequestsSearch, quotationRequestsStatus)}>Actualiser</button>
-                  </div>
-
-                  <div className="mb-6 flex gap-4 flex-wrap">
-                    <input
-                      type="text"
-                      placeholder="Rechercher par email ou nom..."
-                      className="flex-1 px-4 py-2 border rounded"
-                      value={quotationRequestsSearch}
-                      onChange={(e) => {
-                        setQuotationRequestsSearch(e.target.value);
-                        setQuotationRequestsPage(1);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') fetchQuotationRequests(1, e.target.value, quotationRequestsStatus);
-                      }}
-                    />
-                    <select
-                      className="px-4 py-2 border rounded"
-                      value={quotationRequestsStatus}
-                      onChange={(e) => {
-                        setQuotationRequestsStatus(e.target.value);
-                        setQuotationRequestsPage(1);
-                        fetchQuotationRequests(1, quotationRequestsSearch, e.target.value);
-                      }}
-                    >
-                      <option value="">Tous les statuts</option>
-                      <option value="pending">En attente</option>
-                      <option value="accepted">Acceptée</option>
-                      <option value="rejected">Rejetée</option>
-                    </select>
-                  </div>
-
-                  {loading ? (
-                    <div className="text-center py-12">Chargement...</div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full">
-                        <thead className="bg-gray-50">
-                          <tr>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Nom</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Formation</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Participants</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Total (DT)</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Date</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                          {quotationRequests.length === 0 ? (
-                            <tr><td className="px-4 py-6 text-center" colSpan={8}>Aucune demande de devis trouvée.</td></tr>
-                          ) : quotationRequests.map(req => (
-                            <tr key={req.id} className="hover:bg-gray-50">
-                              <td className="px-4 py-3 text-sm">{req.user_email}</td>
-                              <td className="px-4 py-3 text-sm">{req.user_first_name} {req.user_last_name}</td>
-                              <td className="px-4 py-3 text-sm">{req.training_title}</td>
-                              <td className="px-4 py-3 text-sm">{req.num_participants}</td>
-                              <td className="px-4 py-3 text-sm font-semibold">{req.total}</td>
-                              <td className="px-4 py-3 text-sm">
-                                <span className={`px-3 py-1 rounded-full text-xs font-medium ${req.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                                  req.status === 'accepted' ? 'bg-green-100 text-green-800' :
-                                    'bg-red-100 text-red-800'
-                                  }`}>
-                                  {req.status === 'pending' ? 'En attente' : req.status === 'accepted' ? 'Acceptée' : 'Rejetée'}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-sm">{new Date(req.created_at).toLocaleString('fr-FR')}</td>
-                              <td className="px-4 py-3 text-sm">
-                                <div className="flex gap-2">
-                                  {req.status === 'pending' && (
-                                    <>
-                                      <button
-                                        className="btn-primary text-xs"
-                                        disabled={rowLoadingId === req.id}
-                                        onClick={() => handleQuotationStatusChange(req.id, 'accepted')}
-                                      >
-                                        {rowLoadingId === req.id ? '...' : 'Accepter'}
-                                      </button>
-                                      <button
-                                        className="btn-danger text-xs"
-                                        disabled={rowLoadingId === req.id}
-                                        onClick={() => handleQuotationStatusChange(req.id, 'rejected')}
-                                      >
-                                        Rejeter
-                                      </button>
-                                    </>
-                                  )}
-                                  {req.status !== 'pending' && (
-                                    <button
-                                      className="btn-secondary text-xs"
-                                      disabled={rowLoadingId === req.id}
-                                      onClick={() => handleQuotationStatusChange(req.id, 'pending')}
-                                    >
-                                      Réinitialiser
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  {quotationRequestsTotalPages > 1 && (
-                    <div className="mt-6 flex justify-between items-center">
-                      <button
-                        className="btn-secondary"
-                        disabled={quotationRequestsPage === 1}
-                        onClick={() => {
-                          setQuotationRequestsPage(quotationRequestsPage - 1);
-                          fetchQuotationRequests(quotationRequestsPage - 1, quotationRequestsSearch, quotationRequestsStatus);
-                        }}
-                      >
-                        Précédent
-                      </button>
-                      <span className="text-sm">Page {quotationRequestsPage} sur {quotationRequestsTotalPages}</span>
-                      <button
-                        className="btn-secondary"
-                        disabled={quotationRequestsPage >= quotationRequestsTotalPages}
-                        onClick={() => {
-                          setQuotationRequestsPage(quotationRequestsPage + 1);
-                          fetchQuotationRequests(quotationRequestsPage + 1, quotationRequestsSearch, quotationRequestsStatus);
-                        }}
-                      >
-                        Suivant
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Stats Tab */}
-              {activeTab === 'stats' && (
-                <div>
-                  <h2 className="text-2xl font-semibold mb-6">Statistiques de la Plateforme</h2>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    <div className="card bg-blue-50">
-                      <p className="text-sm text-gray-600 mb-1">Utilisateurs Total</p>
-                      <p className="text-3xl font-bold text-blue-600">{users.length}</p>
-                    </div>
-                    <div className="card bg-green-50">
-                      <p className="text-sm text-gray-600 mb-1">Formations</p>
-                      <p className="text-3xl font-bold text-green-600">{trainings.length}</p>
-                    </div>
-                    <div className="card bg-purple-50">
-                      <p className="text-sm text-gray-600 mb-1">Appels d'Offres</p>
-                      <p className="text-3xl font-bold text-purple-600">{tenders.length}</p>
-                    </div>
-                    <div className="card bg-orange-50">
-                      <p className="text-sm text-gray-600 mb-1">Abonnements Actifs</p>
-                      <p className="text-3xl font-bold text-orange-600">
-                        {users.filter(u => u.subscription_status === 'active').length}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Content Tab */}
-              {activeTab === 'content' && (
-                <div>
-                  <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-2xl font-semibold">Gestion du Contenu (Page d'Accueil)</h2>
-                    <button className="btn-secondary" onClick={fetchContent}>Actualiser</button>
-                  </div>
-
-                  {loading ? (
-                    <div className="text-center py-12">Chargement...</div>
-                  ) : (
-                    <div className="grid gap-6">
-                      {contentSections.map(section => (
-                        <div key={section.id} className="bg-gray-50 p-6 rounded-lg border border-gray-200">
-                          <div className="flex justify-between items-start mb-4">
-                            <h3 className="text-xl font-bold text-gray-800">{section.title}</h3>
-                            <button
-                              className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                              onClick={() => setEditingSection(section)}
-                            >
-                              Modifier
-                            </button>
-                          </div>
-
-                          <div className="grid md:grid-cols-3 gap-6">
-                            <div className="md:col-span-1">
-                              {section.image_url ? (
-                                <img
-                                  src={section.image_url}
-                                  alt={section.title}
-                                  className="w-full h-48 object-cover rounded-lg shadow-sm"
-                                />
-                              ) : (
-                                <div className="w-full h-48 bg-gray-200 rounded-lg flex items-center justify-center text-gray-400">
-                                  Pas d'image
-                                </div>
-                              )}
-                            </div>
-                            <div className="md:col-span-2 space-y-3">
-                              <div>
-                                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Description</span>
-                                <p className="text-gray-700 mt-1">{section.description}</p>
-                              </div>
-                              <div className="flex gap-4">
-                                <div>
-                                  <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Bouton</span>
-                                  <p className="text-gray-700 mt-1">{section.button_text}</p>
-                                </div>
-                                <div>
-                                  <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Lien</span>
-                                  <p className="text-blue-600 mt-1">{section.button_link}</p>
-                                </div>
-                              </div>
-                              <div>
-                                <span className={`px-2 py-1 rounded text-xs ${section.is_visible ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                                  {section.is_visible ? 'Visible' : 'Masqué'}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Edit Section Modal */}
-                  {editingSection && (
-                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                      <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-                        <div className="flex justify-between items-center p-6 border-b">
-                          <h3 className="text-xl font-bold">Modifier la section</h3>
-                          <button onClick={() => setEditingSection(null)} className="text-gray-500 hover:text-gray-700">✕</button>
-                        </div>
-
-                        <form onSubmit={handleContentUpdate} className="p-6 space-y-4">
-                          <div>
-                            <label className="block text-sm font-medium mb-2">Titre</label>
-                            <input
-                              type="text"
-                              className="input-field"
-                              value={editingSection.title}
-                              onChange={(e) => setEditingSection({ ...editingSection, title: e.target.value })}
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-sm font-medium mb-2">Description</label>
-                            <textarea
-                              rows={4}
-                              className="input-field"
-                              value={editingSection.description}
-                              onChange={(e) => setEditingSection({ ...editingSection, description: e.target.value })}
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-sm font-medium mb-2">Image</label>
-                            <div className="flex items-center gap-4">
-                              <input
-                                type="file"
-                                accept="image/*"
-                                onChange={handleImageUpload}
-                                className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                              />
-                              {editingSection.image_url && (
-                                <img src={editingSection.image_url} alt="Preview" className="h-12 w-12 object-cover rounded" />
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-4">
-                            <div>
-                              <label className="block text-sm font-medium mb-2">Texte du bouton</label>
-                              <input
-                                type="text"
-                                className="input-field"
-                                value={editingSection.button_text}
-                                onChange={(e) => setEditingSection({ ...editingSection, button_text: e.target.value })}
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-sm font-medium mb-2">Lien du bouton</label>
-                              <input
-                                type="text"
-                                className="input-field"
-                                value={editingSection.button_link}
-                                onChange={(e) => setEditingSection({ ...editingSection, button_link: e.target.value })}
-                              />
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              id="isVisible"
-                              checked={editingSection.is_visible}
-                              onChange={(e) => setEditingSection({ ...editingSection, is_visible: e.target.checked })}
-                              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                            />
-                            <label htmlFor="isVisible" className="text-sm font-medium text-gray-700">Section visible</label>
-                          </div>
-
-                          <div className="flex justify-end gap-3 pt-4 border-t mt-4">
-                            <button
-                              type="button"
-                              onClick={() => setEditingSection(null)}
-                              className="btn-secondary"
-                            >
-                              Annuler
-                            </button>
-                            <button
-                              type="submit"
-                              disabled={loading}
-                              className="btn-primary"
-                            >
-                              {loading ? 'Enregistrement...' : 'Enregistrer'}
-                            </button>
-                          </div>
-                        </form>
+              {
+                activeTab === 'orders' && (
+                  <div>
+                    <div className="flex items-center justify-between mb-6">
+                      <h2 className="text-2xl font-semibold">Commandes Virement</h2>
+                      <div className="flex gap-2">
+                        <button className="btn-secondary" onClick={() => fetchOrders(1)}>Actualiser</button>
                       </div>
                     </div>
-                  )}
-                </div>
-              )}
 
-              {/* Settings Tab (unchanged) */}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+                    {loading ? (
+                      <div className="text-center py-12">Chargement...</div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full">
+                          <thead className="bg-gray-50">
+                            <tr>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">ID</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Société</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Référence</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Pack</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Montant</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Créée le</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y">
+                            {orders.length === 0 ? (
+                              <tr><td className="px-4 py-6 text-center" colSpan={8}>Aucune commande trouvée.</td></tr>
+                            ) : orders.map(order => (
+                              <tr key={order.id} className="hover:bg-gray-50">
+                                <td className="px-4 py-3 text-sm">{order.id}</td>
+                                <td className="px-4 py-3 text-sm">{order.company_name || order.company?.name || order.company_domain || '—'}</td>
+                                <td className="px-4 py-3 text-sm">{order.order_reference}</td>
+                                <td className="px-4 py-3 text-sm">{order.pack_name}</td>
+                                <td className="px-4 py-3 text-sm">{order.amount ? `${order.amount} DT` : '—'}</td>
+                                <td className="px-4 py-3 text-sm capitalize">{order.status || 'pending'}</td>
+                                <td className="px-4 py-3 text-sm">{order.created_at ? new Date(order.created_at).toLocaleString('fr-FR') : '—'}</td>
+                                <td className="px-4 py-3 text-sm">
+                                  <div className="flex gap-2">
+                                    <button
+                                      className="btn-primary text-sm"
+                                      disabled={rowLoadingId === order.id || order.status === 'paid'}
+                                      onClick={() => onActivateOrder(order.id)}
+                                    >
+                                      {rowLoadingId === order.id ? '...' : (order.status === 'paid' ? 'Activé' : 'Activer')}
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )
+              }
+
+              {/* Quotation Requests Tab */}
+              {
+                activeTab === 'quotation-requests' && (
+                  <div>
+                    <div className="flex items-center justify-between mb-6">
+                      <div>
+                        <h2 className="text-2xl font-semibold">Demandes de Devis</h2>
+                        {quotationStats && (
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+                            <div className="bg-blue-50 p-3 rounded">
+                              <p className="text-xs text-gray-600">Total</p>
+                              <p className="text-xl font-bold text-blue-600">{quotationStats.total_requests || 0}</p>
+                            </div>
+                            <div className="bg-yellow-50 p-3 rounded">
+                              <p className="text-xs text-gray-600">En attente</p>
+                              <p className="text-xl font-bold text-yellow-600">{quotationStats.pending_count || 0}</p>
+                            </div>
+                            <div className="bg-green-50 p-3 rounded">
+                              <p className="text-xs text-gray-600">Acceptées</p>
+                              <p className="text-xl font-bold text-green-600">{quotationStats.accepted_count || 0}</p>
+                            </div>
+                            <div className="bg-red-50 p-3 rounded">
+                              <p className="text-xs text-gray-600">Rejetées</p>
+                              <p className="text-xl font-bold text-red-600">{quotationStats.rejected_count || 0}</p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                      <button className="btn-secondary" onClick={() => fetchQuotationRequests(1, quotationRequestsSearch, quotationRequestsStatus)}>Actualiser</button>
+                    </div>
+
+                    <div className="mb-6 flex gap-4 flex-wrap">
+                      <input
+                        type="text"
+                        placeholder="Rechercher par email ou nom..."
+                        className="flex-1 px-4 py-2 border rounded"
+                        value={quotationRequestsSearch}
+                        onChange={(e) => {
+                          setQuotationRequestsSearch(e.target.value);
+                          setQuotationRequestsPage(1);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') fetchQuotationRequests(1, e.target.value, quotationRequestsStatus);
+                        }}
+                      />
+                      <select
+                        className="px-4 py-2 border rounded"
+                        value={quotationRequestsStatus}
+                        onChange={(e) => {
+                          setQuotationRequestsStatus(e.target.value);
+                          setQuotationRequestsPage(1);
+                          fetchQuotationRequests(1, quotationRequestsSearch, e.target.value);
+                        }}
+                      >
+                        <option value="">Tous les statuts</option>
+                        <option value="pending">En attente</option>
+                        <option value="accepted">Acceptée</option>
+                        <option value="rejected">Rejetée</option>
+                      </select>
+                    </div>
+
+                    {loading ? (
+                      <div className="text-center py-12">Chargement...</div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full">
+                          <thead className="bg-gray-50">
+                            <tr>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Nom</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Formation</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Participants</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Total (DT)</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Date</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y">
+                            {quotationRequests.length === 0 ? (
+                              <tr><td className="px-4 py-6 text-center" colSpan={8}>Aucune demande de devis trouvée.</td></tr>
+                            ) : quotationRequests.map(req => (
+                              <tr key={req.id} className="hover:bg-gray-50">
+                                <td className="px-4 py-3 text-sm">{req.user_email}</td>
+                                <td className="px-4 py-3 text-sm">{req.user_first_name} {req.user_last_name}</td>
+                                <td className="px-4 py-3 text-sm">{req.training_title}</td>
+                                <td className="px-4 py-3 text-sm">{req.num_participants}</td>
+                                <td className="px-4 py-3 text-sm font-semibold">{req.total}</td>
+                                <td className="px-4 py-3 text-sm">
+                                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${req.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                                    req.status === 'accepted' ? 'bg-green-100 text-green-800' :
+                                      'bg-red-100 text-red-800'
+                                    }`}>
+                                    {req.status === 'pending' ? 'En attente' : req.status === 'accepted' ? 'Acceptée' : 'Rejetée'}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-sm">{new Date(req.created_at).toLocaleString('fr-FR')}</td>
+                                <td className="px-4 py-3 text-sm">
+                                  <div className="flex gap-2">
+                                    {req.status === 'pending' && (
+                                      <>
+                                        <button
+                                          className="btn-primary text-xs"
+                                          disabled={rowLoadingId === req.id}
+                                          onClick={() => handleQuotationStatusChange(req.id, 'accepted')}
+                                        >
+                                          {rowLoadingId === req.id ? '...' : 'Accepter'}
+                                        </button>
+                                        <button
+                                          className="btn-danger text-xs"
+                                          disabled={rowLoadingId === req.id}
+                                          onClick={() => handleQuotationStatusChange(req.id, 'rejected')}
+                                        >
+                                          Rejeter
+                                        </button>
+                                      </>
+                                    )}
+                                    {req.status !== 'pending' && (
+                                      <button
+                                        className="btn-secondary text-xs"
+                                        disabled={rowLoadingId === req.id}
+                                        onClick={() => handleQuotationStatusChange(req.id, 'pending')}
+                                      >
+                                        Réinitialiser
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    {quotationRequestsTotalPages > 1 && (
+                      <div className="mt-6 flex justify-between items-center">
+                        <button
+                          className="btn-secondary"
+                          disabled={quotationRequestsPage === 1}
+                          onClick={() => {
+                            setQuotationRequestsPage(quotationRequestsPage - 1);
+                            fetchQuotationRequests(quotationRequestsPage - 1, quotationRequestsSearch, quotationRequestsStatus);
+                          }}
+                        >
+                          Précédent
+                        </button>
+                        <span className="text-sm">Page {quotationRequestsPage} sur {quotationRequestsTotalPages}</span>
+                        <button
+                          className="btn-secondary"
+                          disabled={quotationRequestsPage >= quotationRequestsTotalPages}
+                          onClick={() => {
+                            setQuotationRequestsPage(quotationRequestsPage + 1);
+                            fetchQuotationRequests(quotationRequestsPage + 1, quotationRequestsSearch, quotationRequestsStatus);
+                          }}
+                        >
+                          Suivant
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )
+              }
+
+
+              {/* Stats Tab */}
+              {
+                activeTab === 'stats' && (
+                  <div>
+                    <h2 className="text-2xl font-semibold mb-6">Statistiques de la Plateforme</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                      <div className="card bg-blue-50">
+                        <p className="text-sm text-gray-600 mb-1">Utilisateurs Total</p>
+                        <p className="text-3xl font-bold text-blue-600">{users.length}</p>
+                      </div>
+                      <div className="card bg-green-50">
+                        <p className="text-sm text-gray-600 mb-1">Formations</p>
+                        <p className="text-3xl font-bold text-green-600">{trainings.length}</p>
+                      </div>
+                      <div className="card bg-purple-50">
+                        <p className="text-sm text-gray-600 mb-1">Appels d'Offres</p>
+                        <p className="text-3xl font-bold text-purple-600">{tenders.length}</p>
+                      </div>
+                      <div className="card bg-orange-50">
+                        <p className="text-sm text-gray-600 mb-1">Abonnements Actifs</p>
+                        <p className="text-3xl font-bold text-orange-600">
+                          {users.filter(u => u.subscription_status === 'active').length}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )
+              }
+
+              {/* Content Tab */}
+              {
+                activeTab === 'content' && (
+                  <div>
+                    <div className="flex items-center justify-between mb-6">
+                      <h2 className="text-2xl font-semibold">Gestion du Contenu (Page d'Accueil)</h2>
+                      <button className="btn-secondary" onClick={fetchContent}>Actualiser</button>
+                    </div>
+
+                    {loading ? (
+                      <div className="text-center py-12">Chargement...</div>
+                    ) : (
+                      <div className="grid gap-6">
+                        {contentSections.map(section => (
+                          <div key={section.id} className="bg-gray-50 p-6 rounded-lg border border-gray-200">
+                            <div className="flex justify-between items-start mb-4">
+                              <h3 className="text-xl font-bold text-gray-800">{section.title}</h3>
+                              <button
+                                className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                                onClick={() => setEditingSection(section)}
+                              >
+                                Modifier
+                              </button>
+                            </div>
+
+                            <div className="grid md:grid-cols-3 gap-6">
+                              <div className="md:col-span-1">
+                                {section.image_url ? (
+                                  <img
+                                    src={section.image_url}
+                                    alt={section.title}
+                                    className="w-full h-48 object-cover rounded-lg shadow-sm"
+                                  />
+                                ) : (
+                                  <div className="w-full h-48 bg-gray-200 rounded-lg flex items-center justify-center text-gray-400">
+                                    Pas d'image
+                                  </div>
+                                )}
+                              </div>
+                              <div className="md:col-span-2 space-y-3">
+                                <div>
+                                  <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Description</span>
+                                  <p className="text-gray-700 mt-1">{section.description}</p>
+                                </div>
+                                <div className="flex gap-4">
+                                  <div>
+                                    <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Bouton</span>
+                                    <p className="text-gray-700 mt-1">{section.button_text}</p>
+                                  </div>
+                                  <div>
+                                    <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Lien</span>
+                                    <p className="text-blue-600 mt-1">{section.button_link}</p>
+                                  </div>
+                                </div>
+                                <div>
+                                  <span className={`px-2 py-1 rounded text-xs ${section.is_visible ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                    {section.is_visible ? 'Visible' : 'Masqué'}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Edit Section Modal */}
+                    {editingSection && (
+                      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                        <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                          <div className="flex justify-between items-center p-6 border-b">
+                            <h3 className="text-xl font-bold">Modifier la section</h3>
+                            <button onClick={() => setEditingSection(null)} className="text-gray-500 hover:text-gray-700">✕</button>
+                          </div>
+
+                          <form onSubmit={handleContentUpdate} className="p-6 space-y-4">
+                            <div>
+                              <label className="block text-sm font-medium mb-2">Titre</label>
+                              <input
+                                type="text"
+                                className="input-field"
+                                value={editingSection.title}
+                                onChange={(e) => setEditingSection({ ...editingSection, title: e.target.value })}
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-sm font-medium mb-2">Description</label>
+                              <textarea
+                                rows={4}
+                                className="input-field"
+                                value={editingSection.description}
+                                onChange={(e) => setEditingSection({ ...editingSection, description: e.target.value })}
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-sm font-medium mb-2">Image</label>
+                              <div className="flex items-center gap-4">
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={handleImageUpload}
+                                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                                />
+                                {editingSection.image_url && (
+                                  <img src={editingSection.image_url} alt="Preview" className="h-12 w-12 object-cover rounded" />
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <label className="block text-sm font-medium mb-2">Texte du bouton</label>
+                                <input
+                                  type="text"
+                                  className="input-field"
+                                  value={editingSection.button_text}
+                                  onChange={(e) => setEditingSection({ ...editingSection, button_text: e.target.value })}
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium mb-2">Lien du bouton</label>
+                                <input
+                                  type="text"
+                                  className="input-field"
+                                  value={editingSection.button_link}
+                                  onChange={(e) => setEditingSection({ ...editingSection, button_link: e.target.value })}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                id="isVisible"
+                                checked={editingSection.is_visible}
+                                onChange={(e) => setEditingSection({ ...editingSection, is_visible: e.target.checked })}
+                                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                              />
+                              <label htmlFor="isVisible" className="text-sm font-medium text-gray-700">Section visible</label>
+                            </div>
+
+                            <div className="flex justify-end gap-3 pt-4 border-t mt-4">
+                              <button
+                                type="button"
+                                onClick={() => setEditingSection(null)}
+                                className="btn-secondary"
+                              >
+                                Annuler
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={loading}
+                                className="btn-primary"
+                              >
+                                {loading ? 'Enregistrement...' : 'Enregistrer'}
+                              </button>
+                            </div>
+                          </form>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              }
+
+              {/* Settings Tab */}
+              {
+                activeTab === 'settings' && (
+                  <div>
+                    <h2 className="text-2xl font-semibold mb-6">Paramètres</h2>
+                    <p>Paramètres en développement...</p>
+                  </div>
+                )
+              }
+            </div >
+          </div >
+        </div >
+      </div >
+    </div >
   );
 };
 
+<<<<<<< HEAD
 /* ---------------- Training Form Modal ---------------- */
 const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
   const { show: toastShow } = useToast();
@@ -1721,13 +1784,15 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
     </div>
   );
 };
+/* -------- Training Form Modal (stub) -------- */
+const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => null;
 
 /* ---------------- Add User Modal ---------------- */
 const AddUserModal = ({ onClose, onSuccess }) => {
   // Use server-expected field names: firstName, lastName
   const [form, setForm] = useState({ email: '', password: '', firstName: '', lastName: '', role: 'student', companyName: '', fiscalId: '', domain: '' });
   const [loading, setLoading] = useState(false);
-  const { show: toastShow } = useToast();
+  const toast = useToast();
 
   const handleCreate = async () => {
     setLoading(true);
@@ -1750,16 +1815,16 @@ const AddUserModal = ({ onClose, onSuccess }) => {
       }
 
       await api.post('/auth/register', payload);
-      toastShow('Utilisateur créé', 'success');
+      toast.show('Utilisateur créé', 'success');
       onSuccess && onSuccess();
     } catch (err) {
       console.error('Create user failed', err);
       // surface validation errors if present
       const serverErr = err.response?.data;
       if (serverErr?.errors) {
-        toastShow(serverErr.errors.map(e => e.msg).join('; '), 'error');
+        toast.show(serverErr.errors.map(e => e.msg).join('; '), 'error');
       } else {
-        toastShow(serverErr?.error || 'Échec de la création', 'error');
+        toast.show(serverErr?.error || 'Échec de la création', 'error');
       }
     } finally {
       setLoading(false);
@@ -1814,7 +1879,7 @@ const TenderFormModal = ({ tender, categories, onClose, onSuccess }) => {
     status: 'active'
   });
   const [loading, setLoading] = useState(false);
-  const { show: toastShow } = useToast();
+  const toast = useToast();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -1834,7 +1899,7 @@ const TenderFormModal = ({ tender, categories, onClose, onSuccess }) => {
     } catch (error) {
       console.error('Form submission error:', error);
       const errorMsg = error.response?.data?.detail || error.response?.data?.error || "Échec de l'opération";
-      toastShow(errorMsg, 'error');
+      toast.show(errorMsg, 'error');
     } finally {
       setLoading(false);
     }

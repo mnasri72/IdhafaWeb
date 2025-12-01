@@ -54,60 +54,43 @@ export const trainersAPI = {
 export const adminAPI = {
   listUsers: (params) => api.get('/admin/users', { params }),
   approveUser: (id) => api.put(`/admin/users/${id}/approve`),
-  rejectUser: (id) => api.put(`/admin/users/${id}/reject`),
-  updateUser: (id, data) => api.put(`/admin/users/${id}`, data), // e.g. { role: 'trainer' }
-  deleteUser: (id) => api.delete(`/admin/users/${id}`),
-  listOrders: (params) => api.get('/admin/orders', { params }),
-  activateOrder: (id) => api.put(`/admin/orders/${id}/activate`),
-  listPayments: (params) => api.get('/admin/payments', { params }),
-  listQuotationRequests: (params) => api.get('/admin/quotation-requests', { params }),
-  getQuotationStats: () => api.get('/admin/quotation-requests/stats'),
-  updateQuotationStatus: (id, status) => api.put(`/admin/quotation-requests/${id}/status`, { status })
-};
+  // Collaboration API
+  export const collaborationAPI = {
+    // Collaboration Requests
+    sendRequest: (data) => api.post('/collaboration/requests', data),
+    getReceivedRequests: () => api.get('/collaboration/requests/received'),
+    getSentRequests: () => api.get('/collaboration/requests/sent'),
+    updateRequestStatus: (id, status, visibility) => api.patch(`/collaboration/requests/${id}/status`, { status, visibility }),
 
-// Abonnement API (after api is initialized)
-export const abonnementAPI = {
-  finalizeOffline: () => api.post('/companies/abonnement/finaliser')
-};
-abonnementAPI.getInfo = () => api.get('/companies/abonnement/info');
+    // Trainer Documents
+    uploadDocument: (formData) => api.post('/collaboration/documents', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    }),
+    getOwnDocuments: () => api.get('/collaboration/documents'),
+    getTrainerDocuments: (trainerId) => api.get(`/collaboration/documents/trainer/${trainerId}`),
+    deleteDocument: (id) => api.delete(`/collaboration/documents/${id}`),
 
-// Collaboration API
-export const collaborationAPI = {
-  // Collaboration Requests
-  sendRequest: (data) => api.post('/collaboration/requests', data),
-  getReceivedRequests: () => api.get('/collaboration/requests/received'),
-  getSentRequests: () => api.get('/collaboration/requests/sent'),
-  updateRequestStatus: (id, status, visibility) => api.patch(`/collaboration/requests/${id}/status`, { status, visibility }),
+    // Trainer Availability
+    addAvailability: (data) => api.post('/collaboration/availability', data),
+    getOwnAvailability: () => api.get('/collaboration/availability'),
+    getTrainerAvailability: (trainerId) => api.get(`/collaboration/availability/trainer/${trainerId}`),
+    deleteAvailability: (id) => api.delete(`/collaboration/availability/${id}`)
+  };
 
-  // Trainer Documents
-  uploadDocument: (formData) => api.post('/collaboration/documents', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
-  }),
-  getOwnDocuments: () => api.get('/collaboration/documents'),
-  getTrainerDocuments: (trainerId) => api.get(`/collaboration/documents/trainer/${trainerId}`),
-  deleteDocument: (id) => api.delete(`/collaboration/documents/${id}`),
+  // Notifications API
+  export const notificationsAPI = {
+    getAll: () => api.get('/notifications'),
+    getUnreadCount: () => api.get('/notifications/unread-count'),
+    markAsRead: (id) => api.patch(`/notifications/${id}/read`),
+    markAllAsRead: () => api.patch('/notifications/mark-all-read'),
+    delete: (id) => api.delete(`/notifications/${id}`)
+  };
 
-  // Trainer Availability
-  addAvailability: (data) => api.post('/collaboration/availability', data),
-  getOwnAvailability: () => api.get('/collaboration/availability'),
-  getTrainerAvailability: (trainerId) => api.get(`/collaboration/availability/trainer/${trainerId}`),
-  deleteAvailability: (id) => api.delete(`/collaboration/availability/${id}`)
-};
+  // Content API
+  export const contentAPI = {
+    getLandingPage: () => api.get('/content/landing-page'),
+    updateSection: (key, data) => api.put(`/content/landing-page/${key}`, data),
+    uploadImage: (image) => api.post('/content/upload-image', { image })
+  };
 
-// Notifications API
-export const notificationsAPI = {
-  getAll: () => api.get('/notifications'),
-  getUnreadCount: () => api.get('/notifications/unread-count'),
-  markAsRead: (id) => api.patch(`/notifications/${id}/read`),
-  markAllAsRead: () => api.patch('/notifications/mark-all-read'),
-  delete: (id) => api.delete(`/notifications/${id}`)
-};
-
-// Content API
-export const contentAPI = {
-  getLandingPage: () => api.get('/content/landing-page'),
-  updateSection: (key, data) => api.put(`/content/landing-page/${key}`, data),
-  uploadImage: (image) => api.post('/content/upload-image', { image })
-};
-
-export default api;
+  export default api;

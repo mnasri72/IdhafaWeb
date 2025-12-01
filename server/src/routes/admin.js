@@ -630,6 +630,49 @@ router.put('/quotation-requests/:id/status', authenticate, requireAdmin, async (
 
 export default router;
 
+/* -------------------- TRAINER PERMISSIONS -------------------- */
+// PUT /api/admin/trainers/:id/permissions
+router.put('/trainers/:id/permissions', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params; // This is the trainer ID, not user ID
+    const { can_create_trainings } = req.body;
+
+    if (typeof can_create_trainings !== 'boolean') {
+      return res.status(400).json({ error: 'Invalid permission value' });
+    }
+
+    const result = await pool.query(
+      `UPDATE trainers SET can_create_trainings = $1 WHERE id = $2 RETURNING *`,
+      [can_create_trainings, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer not found' });
+    }
+
+    res.json({ trainer: result.rows[0] });
+  } catch (err) {
+    console.error('Admin update trainer permissions error:', err);
+    try {
+      const fs = await import('fs');
+      const path = await import('path');
+      const logPath = path.join(process.cwd(), 'error_log.txt');
+      const logContent = `
+Timestamp: ${new Date().toISOString()}
+Route: PUT /admin/trainers/:id/permissions
+Error: ${err.message}
+Stack: ${err.stack}
+Params: ${JSON.stringify(req.params)}
+Body: ${JSON.stringify(req.body)}
+`;
+      fs.writeFileSync(logPath, logContent, { flag: 'a' });
+    } catch (e) {
+      console.error('Failed to write error log:', e);
+    }
+    res.status(500).json({ error: 'Failed to update permissions', details: err.message });
+  }
+});
+
 /* -------------------- ORDERS (Admin) -------------------- */
 // GET /api/admin/orders - list offline orders
 router.get('/orders', authenticate, requireAdmin, async (req, res) => {

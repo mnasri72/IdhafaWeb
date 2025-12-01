@@ -1,0 +1,63 @@
+
+Timestamp: 2025-11-29T14:56:41.831Z
+Error: could not determine data type of parameter $4
+Stack: error: could not determine data type of parameter $4
+    at C:\Users\noure\OneDrive\Documents\10000 designs  project\have to do\Extract me\Extract me\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async file:///C:/Users/noure/OneDrive/Documents/10000%20designs%20%20project/have%20to%20do/Extract%20me/Extract%20me/server/src/routes/trainers_profile.js:243:16
+Request Body: {
+  "phone": "+216 20 123 456",
+  "phone2": "+21629624014",
+  "address": "50 نهج بيت الحكمة حي السلام 2",
+  "cin": "12345678",
+  "username": "",
+  "hourlyRate": 37,
+  "availability": "available",
+  "availability_date": "2025-10-31",
+  "yearsExperience": 5,
+  "domainFocus": "web",
+  "certifications": "pmp",
+  "bio": "dnfngngknkgfkjgfkgfkjgfkjgfkjgfkfgkffjfgjk",
+  "instagram": "https://www.instagram.com/printyfive_pod25/",
+  "facebook": "https://www.facebook.com/reel/1422505719295170",
+  "linkedin": "https://www.linkedin.com/in/abdellaoui-nourelhouda/",
+  "whatsapp": "25631478",
+  "specialties": []
+}
+
+Timestamp: 2025-11-29T21:08:46.813Z
+Error: column t.can_create_trainings does not exist
+Stack: error: column t.can_create_trainings does not exist
+    at C:\Users\noure\OneDrive\Documents\10000 designs  project\have to do\Extract me\Extract me\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async file:///C:/Users/noure/OneDrive/Documents/10000%20designs%20%20project/have%20to%20do/Extract%20me/Extract%20me/server/src/routes/trainers.js:57:20
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"page":"1","limit":"12","search":"fatma"}
+
+Timestamp: 2025-11-29T21:08:52.632Z
+Error: column t.can_create_trainings does not exist
+Stack: error: column t.can_create_trainings does not exist
+    at C:\Users\noure\OneDrive\Documents\10000 designs  project\have to do\Extract me\Extract me\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async file:///C:/Users/noure/OneDrive/Documents/10000%20designs%20%20project/have%20to%20do/Extract%20me/Extract%20me/server/src/routes/trainers.js:57:20
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"page":"1","limit":"12","search":"fatma"}
+
+Timestamp: 2025-11-29T21:08:53.864Z
+Route: PUT /admin/trainers/:id/permissions
+Error: column "can_create_trainings" of relation "trainers" does not exist
+Stack: error: column "can_create_trainings" of relation "trainers" does not exist
+    at C:\Users\noure\OneDrive\Documents\10000 designs  project\have to do\Extract me\Extract me\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async file:///C:/Users/noure/OneDrive/Documents/10000%20designs%20%20project/have%20to%20do/Extract%20me/Extract%20me/server/src/routes/admin.js:383:20
+Params: {"id":"2"}
+Body: {"can_create_trainings":false}
+
+Timestamp: 2025-11-29T21:08:58.399Z
+Error: column t.can_create_trainings does not exist
+Stack: error: column t.can_create_trainings does not exist
+    at C:\Users\noure\OneDrive\Documents\10000 designs  project\have to do\Extract me\Extract me\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async file:///C:/Users/noure/OneDrive/Documents/10000%20designs%20%20project/have%20to%20do/Extract%20me/Extract%20me/server/src/routes/trainers.js:57:20
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"page":"1","limit":"12","search":"fatma"}

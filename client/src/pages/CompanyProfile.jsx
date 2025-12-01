@@ -330,33 +330,34 @@ const CompanyProfile = () => {
         </div>
       </div>
 
-      {/* Main Content */}
+      {/* Main Content: Sidebar layout */}
       <div className="container mx-auto px-4 py-12">
-        <div className="max-w-5xl mx-auto">
-          {/* Tabs */}
-          <div className="flex gap-2 mb-8 flex-wrap border-b border-gray-200">
-            {[
-              { id: 'company', label: 'Informations', icon: '🏢' },
-              { id: 'trainers', label: 'Formateurs', icon: '👨‍🏫' },
-              { id: 'trainings', label: 'Formations', icon: '📚' },
-              { id: 'consultation', label: 'Consultation', icon: '💼' },
-              { id: 'history', label: 'Historique', icon: '📜' }
-            ].map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-6 py-3 font-medium transition-all rounded-t-lg ${activeTab === tab.id
-                  ? 'text-indigo-600 border-b-2 border-indigo-600 bg-white'
-                  : 'text-gray-600 hover:text-gray-900'
-                  }`}
-              >
-                <span className="mr-2">{tab.icon}</span>{tab.label}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-col lg:flex-row gap-8">
+          {/* Sidebar (left) */}
+          <aside className="w-full lg:w-64 bg-white rounded-lg shadow p-4">
+            <nav className="space-y-2">
+              {[
+                { id: 'company', label: 'Informations', icon: '🏢' },
+                { id: 'trainers', label: 'Formateurs', icon: '👨‍🏫' },
+                { id: 'trainings', label: 'Formations', icon: '📚' },
+                { id: 'consultation', label: 'Consultation', icon: '💼' },
+                { id: 'history', label: 'Historique', icon: '📜' }
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${activeTab === tab.id ? 'bg-indigo-50 text-indigo-700 font-semibold' : 'text-gray-700 hover:bg-gray-50'
+                    }`}
+                >
+                  <span className="text-lg">{tab.icon}</span>
+                  <span>{tab.label}</span>
+                </button>
+              ))}
+            </nav>
+          </aside>
 
-          {/* Tab Contents */}
-          <div className="bg-white rounded-lg shadow-md p-8">
+          {/* Content (right) */}
+          <section className="flex-1 bg-white rounded-lg shadow-md p-8">
             {/* Company Information Tab */}
             {activeTab === 'company' && (
               <div className="space-y-6">
@@ -879,25 +880,37 @@ const CompanyProfile = () => {
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      </div>
+            {/* Training Modal */}
+            <div>
+              {showTrainingModal && selectedTraining && (
+                <TrainingModal
+                  training={selectedTraining}
+                  onClose={() => {
+                    setShowTrainingModal(false);
+                    setSelectedTraining(null);
+                  }}
+                />
+              )}
+            </div>
+          </section>
+        </div >
+      </div >
 
-      {showTrainingModal && selectedTraining && (
-        <TrainingModal training={selectedTraining} onClose={() => setShowTrainingModal(false)} />
-      )}
 
-      {showTrainerModal && selectedTrainer && (
-        <TrainerProfileModal
-          trainer={selectedTrainer}
-          reviews={selectedTrainer.reviews || []}
-          onClose={() => {
-            setShowTrainerModal(false);
-            setSelectedTrainer(null);
-          }}
-        />
-      )}
-    </div>
+
+      {
+        showTrainerModal && selectedTrainer && (
+          <TrainerProfileModal
+            trainer={selectedTrainer}
+            reviews={selectedTrainer.reviews || []}
+            onClose={() => {
+              setShowTrainerModal(false);
+              setSelectedTrainer(null);
+            }}
+          />
+        )
+      }
+    </div >
   );
 };
 

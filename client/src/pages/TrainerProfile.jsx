@@ -4,13 +4,25 @@ import { useToast } from '../components/ToastContext';
 import api, { trainersAPI } from '../services/api';
 import TrainingModal from '../components/TrainingModal';
 import TrainerProfileModal from '../components/TrainerProfileModal';
+import TrainerTrainings from '../components/TrainerTrainings';
+import TrainerProfileInfoComp from '../components/TrainerProfileInfo';
+import ProfilePrivacySettings from '../components/ProfilePrivacySettings';
+import Portfolio from '../components/Portfolio';
+import ReviewsCard from '../components/ReviewsCard';
+import PricingCard from '../components/PricingCard';
+import TrainerDashboard from '../components/TrainerDashboard';
+import AvailabilityManager from '../components/AvailabilityManager';
+import Interactions from './Interactions';
 
 const TrainerProfile = () => {
   const { user, refreshUser } = useAuth();
   const toast = useToast();
-  const [activeTab, setActiveTab] = useState('personal');
+  const [activeTab, setActiveTab] = useState('dashboard');
   const [loading, setLoading] = useState(false);
   const [editMode, setEditMode] = useState(false);
+  const [trainerData, setTrainerData] = useState(null);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
 
   // Favorites State
   const [favorites, setFavorites] = useState([]);
@@ -21,27 +33,6 @@ const TrainerProfile = () => {
   const [showTrainerModal, setShowTrainerModal] = useState(false);
   const [selectedTrainer, setSelectedTrainer] = useState(null);
 
-  // Profile Image
-  const [profileImagePreview, setProfileImagePreview] = useState(null);
-
-  // Personal Info
-  const [personalInfo, setPersonalInfo] = useState({
-    firstName: user?.first_name || '',
-    lastName: user?.last_name || '',
-    email: user?.email || '',
-    phone: user?.phone || '',
-    hourlyRate: user?.hourlyRate || '',
-    availability: 'available',
-    availabilityDates: [],
-    socialMedia: {
-      linkedin: '',
-      facebook: '',
-      instagram: '',
-      website: '',
-      show_social: true
-    }
-  });
-
   // Specialties
   const specialtyOptions = [
     'React', 'Python', 'Node.js', 'JavaScript', 'TypeScript', 'Vue.js',
@@ -49,39 +40,46 @@ const TrainerProfile = () => {
     'Laravel', 'Django', 'Flask', 'SQL', 'MongoDB', 'PostgreSQL',
     'DevOps', 'Docker', 'Kubernetes', 'AWS', 'Azure', 'Git'
   ];
-  const [specialties, setSpecialties] = useState([]);
+  const [specialties, setSpecialties] = useState([]); // Array of { name, visible }
+  const [customSpecialty, setCustomSpecialty] = useState('');
 
   // Documents
   const [documents, setDocuments] = useState([]);
-
-  // MALEK
-  const [malekData, setMalekData] = useState({
-    cv: null,
-    badge: null,
-    proof: ''
-  });
-  const [malekStatus, setMalekStatus] = useState('pending');
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [showDiplomaModal, setShowDiplomaModal] = useState(false);
+  const [newDiploma, setNewDiploma] = useState({ title: '', file: null });
 
   // Domains
   const [domainSuggestion, setDomainSuggestion] = useState('');
   const [submittedDomains, setSubmittedDomains] = useState([]);
 
+  // Privacy Settings
+  const [privacySettings, setPrivacySettings] = useState({
+    showPhone: true,
+    showEmail: true,
+    showPhoto: true,
+    showRating: true,
+    showAvailability: true,
+    showInstagram: true,
+    showFacebook: true,
+    showLinkedin: true,
+    showWhatsapp: true
+  });
+
   useEffect(() => {
-    // Initialize profile image and personal info from user data
-    if (user) {
-      if (user.photo_url) {
-        setProfileImagePreview(user.photo_url);
-      }
-      setPersonalInfo(prev => ({
-        ...prev,
-        firstName: user.first_name || '',
-        lastName: user.last_name || '',
-        email: user.email || '',
-        phone: user.phone || ''
-      }));
-    }
     loadTrainerData();
-  }, [user]);
+    loadPrivacySettings();
+
+    // Listen for tab change events (e.g., from availability info)
+    const handleTabChange = (event) => {
+      setActiveTab(event.detail);
+    };
+    window.addEventListener('change-tab', handleTabChange);
+
+    return () => {
+      window.removeEventListener('change-tab', handleTabChange);
+    };
+  }, []);
 
   useEffect(() => {
     if (activeTab === 'favorites') {
@@ -89,29 +87,46 @@ const TrainerProfile = () => {
     }
   }, [activeTab]);
 
+  const loadPrivacySettings = async () => {
+    try {
+      const response = await api.get('/trainers-profile/settings/privacy');
+      if (response.data.privacy) {
+        setPrivacySettings(response.data.privacy);
+      }
+    } catch (error) {
+      console.error('Failed to load privacy settings:', error);
+    }
+  };
+
+  const handlePrivacyToggle = async (field) => {
+    const newSettings = { ...privacySettings, [field]: !privacySettings[field] };
+    setPrivacySettings(newSettings);
+    try {
+      await api.put('/trainers-profile/settings/privacy', newSettings);
+      toast.show('Paramètre de confidentialité mis à jour', 'success');
+    } catch (error) {
+      console.error('Failed to update privacy setting:', error);
+      toast.show('Erreur lors de la mise à jour', 'error');
+      // Revert on error
+      setPrivacySettings(prev => ({ ...prev, [field]: !prev[field] }));
+    }
+  };
+
   const loadTrainerData = async () => {
     try {
-      const response = await api.get('/trainers/profile');
+      const response = await api.get('/trainers-profile/profile');
       if (response.data.trainer) {
         const trainer = response.data.trainer;
-        setPersonalInfo(prev => ({
-          ...prev,
-          hourlyRate: trainer.hourly_rate || '',
-          availability: trainer.availability || 'available'
-        }));
+        setTrainerData(trainer);
 
-        if (trainer.specialties) {
-          setSpecialties(trainer.specialties);
+        // Load specialties (support both new and legacy formats)
+        if (trainer.specialties_details && Array.isArray(trainer.specialties_details)) {
+          setSpecialties(trainer.specialties_details);
+        } else if (trainer.specialties) {
+          setSpecialties(trainer.specialties.map(s => ({ name: s, visible: true })));
         }
-        if (trainer.availability_dates) {
-          setPersonalInfo(prev => ({ ...prev, availabilityDates: trainer.availability_dates }));
-        }
-        if (trainer.social_media) {
-          setPersonalInfo(prev => ({ ...prev, socialMedia: { ...prev.socialMedia, ...trainer.social_media } }));
-        }
-        if (trainer.documents) {
-          setDocuments(trainer.documents);
-        }
+
+        loadDocuments();
       }
     } catch (error) {
       console.error('Failed to load trainer data:', error);
@@ -135,133 +150,145 @@ const TrainerProfile = () => {
     }
   };
 
-  const handlePersonalInfoChange = (field, value) => {
-    if (field.includes('.')) {
-      const [parent, child] = field.split('.');
-      setPersonalInfo(prev => ({
-        ...prev,
-        [parent]: {
-          ...prev[parent],
-          [child]: value
-        }
-      }));
+  const toggleEditMode = (next) => {
+    if (typeof next === 'boolean') setEditMode(next);
+    else setEditMode(prev => !prev);
+  };
+
+  const handleSpecialtyToggle = (specialtyName) => {
+    setSpecialties(prev => {
+      const exists = prev.find(s => s.name === specialtyName);
+      if (exists) {
+        return prev.filter(s => s.name !== specialtyName);
+      } else {
+        return [...prev, { name: specialtyName, visible: true }];
+      }
+    });
+  };
+
+  const handleVisibilityToggle = (specialtyName) => {
+    setSpecialties(prev => prev.map(s =>
+      s.name === specialtyName ? { ...s, visible: !s.visible } : s
+    ));
+  };
+
+  const handleAddCustomSpecialty = () => {
+    if (customSpecialty.trim()) {
+      const name = customSpecialty.trim();
+      // Check if already exists
+      if (specialties.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+        toast.show('Cette spécialité est déjà ajoutée', 'warning');
+        return;
+      }
+      setSpecialties(prev => [...prev, { name, visible: true }]);
+      setCustomSpecialty('');
+      toast.show('Spécialité ajoutée', 'success');
+    }
+  };
+
+  const loadDocuments = async () => {
+    try {
+      const response = await api.get('/trainers-profile/profile/documents-list');
+      if (response.data.success) {
+        setDocuments(response.data.documents);
+      }
+    } catch (error) {
+      console.error('Failed to load documents:', error);
+    }
+  };
+
+  const handleDocumentUpload = async (type, file, title = null) => {
+    if (!file) return;
+
+    // Validate file type
+    if (type === 'badge_malek') {
+      if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+        toast.show('Format accepté: Image ou PDF', 'error');
+        return;
+      }
     } else {
-      setPersonalInfo(prev => ({ ...prev, [field]: value }));
-    }
-  };
-
-  const handleProfileImageUpload = async (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        toast.show('Veuillez sélectionner une image valide', 'error');
+      if (file.type !== 'application/pdf') {
+        toast.show('Seul le format PDF est accepté', 'error');
         return;
       }
-      if (file.size > 5000000) {
-        toast.show('L\'image doit être inférieure à 5MB', 'error');
-        return;
+    }
+
+    if (file.size > 5000000) {
+      toast.show('Le fichier doit être inférieur à 5MB', 'error');
+      return;
+    }
+
+    setUploadingDoc(true);
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('type', type);
+    if (title) formData.append('title', title);
+    formData.append('is_visible', 'true');
+    formData.append('is_downloadable', 'true');
+
+    try {
+      await api.post('/trainers-profile/profile/documents/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      toast.show('Document téléchargé avec succès', 'success');
+      loadDocuments();
+      if (type === 'diploma') {
+        setShowDiplomaModal(false);
+        setNewDiploma({ title: '', file: null });
       }
-      setLoading(true);
-      try {
-        // Convert file to base64
-        const reader = new FileReader();
-        reader.onloadend = async () => {
-          try {
-            const res = await api.post('/users/upload-photo', { photo: reader.result });
-            setProfileImagePreview(res.data.photo_url);
-            // Refresh user data to update the photo in context
-            await refreshUser();
-            toast.show('Photo de profil mise à jour', 'success');
-          } catch (error) {
-            console.error('Failed to upload photo:', error);
-            toast.show('Erreur lors de l\'upload de la photo', 'error');
-            setProfileImagePreview(reader.result);
-          } finally {
-            setLoading(false);
-          }
-        };
-        reader.readAsDataURL(file);
-      } catch (error) {
-        console.error('Error reading file:', error);
-        toast.show('Erreur lors de la lecture du fichier', 'error');
-        setLoading(false);
-      }
+    } catch (error) {
+      console.error('Failed to upload document:', error);
+      toast.show('Erreur lors du téléchargement', 'error');
+    } finally {
+      setUploadingDoc(false);
     }
   };
 
-  const handleSpecialtyToggle = (specialty) => {
-    setSpecialties(prev =>
-      prev.includes(specialty)
-        ? prev.filter(s => s !== specialty)
-        : [...prev, specialty]
-    );
-  };
+  const handleToggleDocument = async (id, field, currentValue) => {
+    try {
+      // Optimistic update
+      setDocuments(prev => prev.map(doc =>
+        doc.id === id ? { ...doc, [field]: !currentValue } : doc
+      ));
 
-  const handleDocumentUpload = async (e) => {
-    const files = Array.from(e.target.files);
-
-    for (const file of files) {
-      if (!['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(file.type)) {
-        toast.show(`Format non supporté: ${file.name}`, 'error');
-        continue;
-      }
-      if (file.size > 5000000) {
-        toast.show(`Fichier trop volumineux: ${file.name}`, 'error');
-        continue;
-      }
-
-      // Upload file
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        try {
-          const res = await api.post('/trainers/upload-doc', {
-            file: reader.result,
-            fileName: file.name
-          });
-
-          setDocuments(prev => [...prev, { name: file.name, url: res.data.url, date: new Date().toLocaleDateString() }]);
-          toast.show(`Document ajouté: ${file.name}`, 'success');
-        } catch (error) {
-          console.error('Upload error:', error);
-          toast.show(`Erreur upload: ${file.name}`, 'error');
-        }
-      };
-      reader.readAsDataURL(file);
+      await api.put(`/trainers-profile/profile/documents/${id}`, {
+        [field]: !currentValue
+      });
+    } catch (error) {
+      console.error('Failed to update document:', error);
+      toast.show('Erreur lors de la mise à jour', 'error');
+      // Revert
+      setDocuments(prev => prev.map(doc =>
+        doc.id === id ? { ...doc, [field]: currentValue } : doc
+      ));
     }
   };
 
-  const removeDocument = (index) => {
-    setDocuments(prev => prev.filter((_, i) => i !== index));
-  };
+  const handleDeleteDocument = async (id) => {
+    if (!window.confirm('Êtes-vous sûr de vouloir supprimer ce document ?')) return;
 
-  const handleMalekUpload = (field, e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (file.size > 5000000) {
-        toast.show('Le fichier doit être inférieur à 5MB', 'error');
-        return;
-      }
-      setMalekData(prev => ({ ...prev, [field]: file }));
+    try {
+      await api.delete(`/trainers-profile/profile/documents/${id}`);
+      toast.show('Document supprimé', 'success');
+      setDocuments(prev => prev.filter(doc => doc.id !== id));
+    } catch (error) {
+      console.error('Failed to delete document:', error);
+      toast.show('Erreur lors de la suppression', 'error');
     }
   };
 
-  const handleSavePersonalInfo = async () => {
+  const handleSavePersonalInfo = async (formData) => {
     setLoading(true);
     try {
-      await api.put('/trainers/profile', {
-        firstName: personalInfo.firstName,
-        lastName: personalInfo.lastName,
-        phone: personalInfo.phone,
-        hourlyRate: personalInfo.hourlyRate ? parseInt(personalInfo.hourlyRate) : null,
-        availability: personalInfo.availability,
-        availabilityDates: personalInfo.availabilityDates,
-        socialMedia: personalInfo.socialMedia,
-        documents: documents,
-        specialties: specialties
-      });
-      // Refresh user data from server
-      await refreshUser();
+      const payload = {
+        ...formData,
+        specialties_details: specialties // Send the full details array
+      };
+
+      await api.put('/trainers-profile/profile', payload);
       toast.show('Profil mis à jour avec succès', 'success');
+      await loadTrainerData();
+      await refreshUser();
       setEditMode(false);
     } catch (error) {
       console.error('Failed to update profile:', error);
@@ -333,74 +360,8 @@ const TrainerProfile = () => {
     }
   };
 
-  const getInitials = () => {
-    return `${personalInfo.firstName?.charAt(0) || 'F'}${personalInfo.lastName?.charAt(0) || 'T'}`.toUpperCase();
-  };
-
-  // Calendar Component
-  const AvailabilityCalendar = () => {
-    const [currentDate, setCurrentDate] = useState(new Date());
-
-    const getDaysInMonth = (date) => {
-      return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-    };
-
-    const getFirstDayOfMonth = (date) => {
-      return new Date(date.getFullYear(), date.getMonth(), 1).getDay();
-    };
-
-    const toggleDate = (day) => {
-      if (!editMode) return;
-      const dateStr = new Date(currentDate.getFullYear(), currentDate.getMonth(), day).toISOString().split('T')[0];
-
-      setPersonalInfo(prev => {
-        const dates = prev.availabilityDates || [];
-        if (dates.includes(dateStr)) {
-          return { ...prev, availabilityDates: dates.filter(d => d !== dateStr) };
-        } else {
-          return { ...prev, availabilityDates: [...dates, dateStr] };
-        }
-      });
-    };
-
-    const daysInMonth = getDaysInMonth(currentDate);
-    const firstDay = getFirstDayOfMonth(currentDate);
-    const days = [];
-    for (let i = 0; i < firstDay; i++) days.push(null);
-    for (let i = 1; i <= daysInMonth; i++) days.push(i);
-
-    return (
-      <div className="bg-white p-4 rounded-lg border border-gray-200">
-        <div className="flex justify-between items-center mb-4">
-          <button onClick={() => setCurrentDate(new Date(currentDate.setMonth(currentDate.getMonth() - 1)))}>&lt;</button>
-          <span className="font-semibold capitalize">{currentDate.toLocaleString('default', { month: 'long', year: 'numeric' })}</span>
-          <button onClick={() => setCurrentDate(new Date(currentDate.setMonth(currentDate.getMonth() + 1)))}>&gt;</button>
-        </div>
-        <div className="grid grid-cols-7 gap-1 text-center text-sm">
-          {['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'].map(d => <div key={d} className="font-medium text-gray-500">{d}</div>)}
-          {days.map((day, idx) => {
-            if (!day) return <div key={idx}></div>;
-            const dateStr = new Date(currentDate.getFullYear(), currentDate.getMonth(), day).toISOString().split('T')[0];
-            const isSelected = (personalInfo.availabilityDates || []).includes(dateStr);
-            return (
-              <div
-                key={idx}
-                onClick={() => toggleDate(day)}
-                className={`p-2 rounded-full cursor-pointer transition-colors ${isSelected ? 'bg-green-500 text-white' : 'hover:bg-gray-100'
-                  } ${!editMode ? 'cursor-default' : ''}`}
-              >
-                {day}
-              </div>
-            );
-          })}
-        </div>
-        <div className="mt-4 flex items-center gap-2 text-sm text-gray-600">
-          <div className="w-3 h-3 rounded-full bg-green-500"></div>
-          <span>Disponible</span>
-        </div>
-      </div>
-    );
-  };
+  const getDocumentByType = (type) => documents.find(d => d.type === type);
+  const getDiplomas = () => documents.filter(d => d.type === 'diploma');
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
@@ -417,30 +378,23 @@ const TrainerProfile = () => {
             <div className="flex flex-col items-center gap-4">
               <div className="relative">
                 <div className="w-40 h-40 rounded-full bg-white/20 backdrop-blur-sm border-4 border-white shadow-2xl flex items-center justify-center overflow-hidden">
-                  {profileImagePreview ? (
-                    <img src={profileImagePreview} alt="Profile" className="w-full h-full object-cover" />
+                  {privacySettings.showPhoto ? (
+                    trainerData?.photo_url ? (
+                      <img src={trainerData.photo_url} alt="Profile" className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-6xl font-bold text-white/80">
+                        {user?.first_name?.[0]}{user?.last_name?.[0]}
+                      </span>
+                    )
                   ) : (
-                    <span className="text-6xl font-bold text-white/80">{getInitials()}</span>
+                    <span className="text-6xl font-bold text-white/80">🔒</span>
                   )}
                 </div>
-                {editMode && (
-                  <label className="absolute bottom-0 right-0 bg-purple-400 hover:bg-purple-500 rounded-full p-3 cursor-pointer shadow-lg transition-all">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleProfileImageUpload}
-                      className="hidden"
-                    />
-                    <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
-                      <path d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" />
-                    </svg>
-                  </label>
-                )}
               </div>
               <div className="text-center">
                 <div className="flex justify-center gap-1 mb-1">
-                  {[1, 2, 3, 4, 5].map(i => (
-                    <svg key={i} className="w-4 h-4 text-yellow-300" fill="currentColor" viewBox="0 0 20 20">
+                  {privacySettings.showRating && [1, 2, 3, 4, 5].map(i => (
+                    <svg key={i} className={`w-4 h-4 ${i <= (trainerData?.rating || 0) ? 'text-yellow-300' : 'text-gray-300'}`} fill="currentColor" viewBox="0 0 20 20">
                       <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                     </svg>
                   ))}
@@ -452,422 +406,381 @@ const TrainerProfile = () => {
             {/* Profile Info */}
             <div className="flex-1 text-center md:text-left">
               <h1 className="text-4xl md:text-5xl font-bold mb-2">
-                {personalInfo.firstName} {personalInfo.lastName}
+                {user?.first_name} {user?.last_name}
               </h1>
               <p className="text-purple-100 text-lg mb-6">Expert en Développement &amp; Formation</p>
               <div className="flex flex-wrap gap-6 justify-center md:justify-start">
-                <div className="flex items-center gap-2">
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z"></path>
-                    <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"></path>
-                  </svg>
-                  <span className="text-purple-100">{personalInfo.email}</span>
-                </div>
-                {personalInfo.phone && (
+                {privacySettings.showEmail && (
+                  <div className="flex items-center gap-2">
+                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z"></path>
+                      <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"></path>
+                    </svg>
+                    <span className="text-purple-100">{user?.email}</span>
+                  </div>
+                )}
+                {(privacySettings.showPhone && user?.phone) && (
                   <div className="flex items-center gap-2">
                     <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                       <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773c.423 1.157 1.03 2.268 1.82 3.278l.91-.667a1 1 0 011.222.167l3.71 3.71a1 1 0 01.167 1.222l-.667.91c1.01.79 2.12 1.397 3.278 1.82l.773-1.548a1 1 0 011.06-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2.694a13 13 0 01-13-13V3z"></path>
                     </svg>
-                    <span className="text-purple-100">{personalInfo.phone}</span>
+                    <span className="text-purple-100">{user?.phone}</span>
                   </div>
                 )}
               </div>
-            </div>
-
-            {/* Edit Button */}
-            <div className="mt-6 md:mt-0">
-              {!editMode ? (
-                <button
-                  onClick={() => setEditMode(true)}
-                  className="bg-white text-purple-600 px-8 py-3 rounded-full font-semibold hover:bg-purple-50 shadow-lg transition-all flex items-center gap-2"
-                >
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"></path>
-                  </svg>
-                  Modifier
-                </button>
-              ) : (
-                <div className="flex gap-3">
-                  <button
-                    onClick={handleSavePersonalInfo}
-                    disabled={loading}
-                    className="bg-white text-purple-600 px-6 py-3 rounded-full font-semibold hover:bg-purple-50 shadow-lg transition-all disabled:opacity-50"
-                  >
-                    {loading ? 'Enregistrement...' : 'Enregistrer'}
-                  </button>
-                  <button
-                    onClick={() => setEditMode(false)}
-                    className="bg-white/20 text-white px-6 py-3 rounded-full font-semibold hover:bg-white/30 border border-white transition-all"
-                  >
-                    Annuler
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Main Content */}
+      {/* Main Content: Sidebar layout */}
       <div className="container mx-auto px-4 py-12">
-        <div className="max-w-5xl mx-auto">
-          {/* Tabs */}
-          <div className="flex gap-2 mb-8 flex-wrap border-b border-gray-200">
-            {[
-              { id: 'personal', label: 'Informations', icon: '👤' },
-              { id: 'specialties', label: 'Spécialités', icon: '⭐' },
-              { id: 'documents', label: 'Documents', icon: '📄' },
-              { id: 'malek', label: 'MALEK', icon: '🏆' },
-              { id: 'domains', label: 'Domaines', icon: '🎯' },
-              { id: 'favorites', label: 'Favoris', icon: '❤️' }
-            ].map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-6 py-3 font-medium transition-all rounded-t-lg ${activeTab === tab.id
-                  ? 'text-purple-600 border-b-2 border-purple-600 bg-white'
-                  : 'text-gray-600 hover:text-gray-900'
-                  }`}
-              >
-                <span className="mr-2">{tab.icon}</span>{tab.label}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-col lg:flex-row gap-8">
+          {/* Sidebar (left) */}
+          <aside className="w-full lg:w-64 bg-white rounded-lg shadow p-4">
+            <nav className="space-y-2">
+              {[
+                { id: 'dashboard', label: 'Tableau de Bord', icon: '📄' },
+                { id: 'personal', label: 'Informations', icon: '👤' },
+                { id: 'interactions', label: 'Invitations & Interactions', icon: '✉️' },
+                { id: 'formations', label: 'Mes Formations', icon: '📚' },
+                { id: 'reviews', label: 'Avis & Notes', icon: '⭐' },
+                { id: 'specialties', label: 'Spécialités', icon: '🎯' },
+                { id: 'portfolio', label: 'Portfolio', icon: '🖼️' },
+                { id: 'tarification', label: 'Tarification', icon: '💰' },
+                { id: 'disponibilites', label: 'Disponibilités', icon: '📅' },
+                { id: 'documents', label: 'Documents', icon: '📄' },
+                { id: 'domains', label: 'Domaines', icon: '🌐' },
+                { id: 'favorites', label: 'Favoris', icon: '❤️' }
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${activeTab === tab.id ? 'bg-purple-50 text-purple-700 font-semibold' : 'text-gray-700 hover:bg-gray-50'
+                    }`}
+                >
+                  <span className="text-lg">{tab.icon}</span>
+                  <span>{tab.label}</span>
+                </button>
+              ))}
+            </nav>
+          </aside>
 
-          {/* Tab Contents */}
-          <div className="bg-white rounded-lg shadow-md p-8">
+          {/* Content (right) */}
+          <section className="flex-1 bg-white rounded-lg shadow-md p-8">
+            {/* Dashboard Tab */}
+            {activeTab === 'dashboard' && (
+              <TrainerDashboard
+                setActiveTab={setActiveTab}
+                onShowPreview={() => setShowPreview(true)}
+              />
+            )}
+
             {/* Personal Info Tab */}
             {activeTab === 'personal' && (
-              <div className="space-y-6">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">Informations Personnelles</h2>
-                {editMode ? (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Prénom</label>
-                        <input
-                          type="text"
-                          value={personalInfo.firstName}
-                          onChange={(e) => handlePersonalInfoChange('firstName', e.target.value)}
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Nom</label>
-                        <input
-                          type="text"
-                          value={personalInfo.lastName}
-                          onChange={(e) => handlePersonalInfoChange('lastName', e.target.value)}
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
-                      <input
-                        type="email"
-                        value={personalInfo.email}
-                        disabled
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 cursor-not-allowed"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone</label>
-                      <input
-                        type="tel"
-                        value={personalInfo.phone}
-                        onChange={(e) => handlePersonalInfoChange('phone', e.target.value)}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Tarif horaire (DT)</label>
-                      <input
-                        type="number"
-                        value={personalInfo.hourlyRate}
-                        onChange={(e) => handlePersonalInfoChange('hourlyRate', e.target.value)}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      />
-                    </div>
-
-                    {/* Social Media Section */}
-                    <div className="border-t pt-4 mt-4">
-                      <div className="flex justify-between items-center mb-4">
-                        <h3 className="font-semibold text-gray-900">Réseaux Sociaux</h3>
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={personalInfo.socialMedia?.show_social}
-                            onChange={(e) => handlePersonalInfoChange('socialMedia.show_social', e.target.checked)}
-                            className="rounded text-purple-600 focus:ring-purple-500"
-                          />
-                          <span className="text-sm text-gray-600">Afficher sur le profil public</span>
-                        </label>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">LinkedIn</label>
-                          <input
-                            type="text"
-                            value={personalInfo.socialMedia?.linkedin || ''}
-                            onChange={(e) => handlePersonalInfoChange('socialMedia.linkedin', e.target.value)}
-                            placeholder="URL LinkedIn"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Facebook</label>
-                          <input
-                            type="text"
-                            value={personalInfo.socialMedia?.facebook || ''}
-                            onChange={(e) => handlePersonalInfoChange('socialMedia.facebook', e.target.value)}
-                            placeholder="URL Facebook"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Instagram</label>
-                          <input
-                            type="text"
-                            value={personalInfo.socialMedia?.instagram || ''}
-                            onChange={(e) => handlePersonalInfoChange('socialMedia.instagram', e.target.value)}
-                            placeholder="URL Instagram"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Site Web</label>
-                          <input
-                            type="text"
-                            value={personalInfo.socialMedia?.website || ''}
-                            onChange={(e) => handlePersonalInfoChange('socialMedia.website', e.target.value)}
-                            placeholder="URL Site Web"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Disponibilité</label>
-                      <AvailabilityCalendar />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Prénom</p>
-                      <p className="text-lg font-semibold text-gray-900">{personalInfo.firstName}</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Nom</p>
-                      <p className="text-lg font-semibold text-gray-900">{personalInfo.lastName}</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Email</p>
-                      <p className="text-lg font-semibold text-gray-900">{personalInfo.email}</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Téléphone</p>
-                      <p className="text-lg font-semibold text-gray-900">{personalInfo.phone || 'Non fourni'}</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Tarif horaire</p>
-                      <p className="text-lg font-semibold text-gray-900">{personalInfo.hourlyRate || '—'} DT</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Disponibilité</p>
-                      <p className="text-lg font-semibold text-gray-900 capitalize">{personalInfo.availability === 'available' ? 'Disponible' : 'Limité'}</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg md:col-span-2">
-                      <p className="text-sm text-gray-600 mb-1">Réseaux Sociaux</p>
-                      <div className="flex gap-4 mt-2">
-                        {personalInfo.socialMedia?.linkedin && <a href={personalInfo.socialMedia.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">LinkedIn</a>}
-                        {personalInfo.socialMedia?.facebook && <a href={personalInfo.socialMedia.facebook} target="_blank" rel="noopener noreferrer" className="text-blue-800 hover:underline">Facebook</a>}
-                        {personalInfo.socialMedia?.instagram && <a href={personalInfo.socialMedia.instagram} target="_blank" rel="noopener noreferrer" className="text-pink-600 hover:underline">Instagram</a>}
-                        {personalInfo.socialMedia?.website && <a href={personalInfo.socialMedia.website} target="_blank" rel="noopener noreferrer" className="text-purple-600 hover:underline">Site Web</a>}
-                        {!personalInfo.socialMedia?.linkedin && !personalInfo.socialMedia?.facebook && !personalInfo.socialMedia?.instagram && !personalInfo.socialMedia?.website && <span className="text-gray-500 italic">Aucun réseau social ajouté</span>}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+              <TrainerProfileInfoComp
+                user={user}
+                trainerData={trainerData}
+                editMode={editMode}
+                toggleEditMode={toggleEditMode}
+                onSave={handleSavePersonalInfo}
+                loading={loading}
+                privacySettings={privacySettings}
+                onPrivacyToggle={handlePrivacyToggle}
+              />
             )}
+
+            {/* Invitations & Interactions Tab */}
+            {activeTab === 'interactions' && (
+              <Interactions />
+            )}
+
+            {/* Formations Tab */}
+            {activeTab === 'formations' && (
+              <TrainerTrainings canCreateTrainings={trainerData?.can_create_trainings} />
+            )}
+
+            {/* Avis & Notes Tab */}
+            {activeTab === 'reviews' && (
+              <ReviewsCard />
+            )}
+
+            <ProfilePrivacySettings
+              isOpen={privacyModalOpen}
+              onClose={() => setPrivacyModalOpen(false)}
+            />
 
             {/* Specialties Tab */}
             {activeTab === 'specialties' && (
-              <div className="space-y-6">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">Mes Spécialités</h2>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  {specialtyOptions.map(specialty => (
-                    <label key={specialty} className="flex items-center gap-2 p-3 border border-gray-200 rounded-lg hover:bg-purple-50 cursor-pointer transition-all">
-                      <input
-                        type="checkbox"
-                        checked={specialties.includes(specialty)}
-                        onChange={() => handleSpecialtyToggle(specialty)}
-                        disabled={!editMode}
-                        className="w-4 h-4 text-purple-600 rounded"
-                      />
-                      <span className="text-sm font-medium text-gray-700">{specialty}</span>
-                    </label>
-                  ))}
+              <div className="space-y-8">
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-3xl font-bold text-gray-900">Mes Spécialités</h2>
                 </div>
-                {/* Autre Specialty */}
-                <div className="mt-4">
-                  <label className="flex items-center gap-2 p-3 border border-gray-200 rounded-lg hover:bg-purple-50 cursor-pointer transition-all w-full md:w-1/2">
-                    <input
-                      type="checkbox"
-                      checked={specialties.some(s => !specialtyOptions.includes(s))}
-                      onChange={() => {
-                        // Toggle "Autre" logic if needed, or just focus input
-                      }}
-                      disabled={!editMode}
-                      className="w-4 h-4 text-purple-600 rounded"
-                    />
-                    <span className="text-sm font-medium text-gray-700">Autre</span>
-                  </label>
-                  {specialties.some(s => !specialtyOptions.includes(s)) || editMode ? (
-                    <div className="mt-2 pl-8">
-                      <input
-                        type="text"
-                        placeholder="Précisez votre spécialité..."
-                        className="w-full md:w-1/2 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            const val = e.target.value.trim();
-                            if (val && !specialties.includes(val)) {
-                              setSpecialties(prev => [...prev, val]);
-                              e.target.value = '';
-                            }
-                          }
-                        }}
-                        disabled={!editMode}
-                      />
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {specialties.filter(s => !specialtyOptions.includes(s)).map(s => (
-                          <span key={s} className="bg-purple-100 text-purple-800 px-2 py-1 rounded-full text-sm flex items-center gap-1">
-                            {s}
-                            {editMode && (
-                              <button onClick={() => setSpecialties(prev => prev.filter(item => item !== s))} className="hover:text-purple-900">×</button>
-                            )}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-                {editMode && (
+
+                {/* Custom Input - Always visible */}
+                <div className="bg-purple-50 p-4 rounded-xl border border-purple-100 flex gap-3 animate-fade-in">
+                  <input
+                    type="text"
+                    value={customSpecialty}
+                    onChange={(e) => setCustomSpecialty(e.target.value)}
+                    placeholder="Ajouter une nouvelle spécialité..."
+                    className="flex-1 px-4 py-2 border border-purple-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    onKeyPress={(e) => e.key === 'Enter' && handleAddCustomSpecialty()}
+                  />
                   <button
-                    onClick={handleSavePersonalInfo}
-                    disabled={loading}
-                    className="mt-6 bg-purple-600 hover:bg-purple-700 text-white px-8 py-3 rounded-lg font-semibold transition-all disabled:opacity-50"
+                    onClick={handleAddCustomSpecialty}
+                    disabled={!customSpecialty.trim()}
+                    className="bg-purple-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-purple-700 disabled:opacity-50"
                   >
-                    {loading ? 'Enregistrement...' : 'Enregistrer les spécialités'}
+                    Ajouter
                   </button>
-                )}
+                </div>
+
+                {/* Active Specialties List */}
+                <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                  <div className="bg-gray-50 px-6 py-3 border-b border-gray-200 flex justify-between text-sm font-semibold text-gray-600">
+                    <span>Spécialité & Visibilité</span>
+                    <span>Actions</span>
+                  </div>
+                  {specialties.length > 0 ? (
+                    <div className="divide-y divide-gray-100">
+                      {specialties.map((spec, index) => (
+                        <div key={index} className="px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition-colors">
+                          <div className="flex items-center gap-4">
+                            {/* Visibility Toggle */}
+                            <button
+                              onClick={() => handleVisibilityToggle(spec.name)}
+                              className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${spec.visible
+                                ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                                : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                                }`}
+                              title={spec.visible ? "Visible sur le profil public" : "Masqué sur le profil public"}
+                            >
+                              {spec.visible ? (
+                                <>
+                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                  </svg>
+                                  Visible
+                                </>
+                              ) : (
+                                <>
+                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                                  </svg>
+                                  Masqué
+                                </>
+                              )}
+                            </button>
+
+                            <span className="font-medium text-gray-800 text-lg">{spec.name}</span>
+                          </div>
+
+                          {/* Delete Button */}
+                          <button
+                            onClick={() => handleSpecialtyToggle(spec.name)}
+                            className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors"
+                            title="Supprimer"
+                          >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-8 text-center text-gray-500">
+                      Aucune spécialité ajoutée. Ajoutez-en une nouvelle ci-dessus ou sélectionnez une suggestion.
+                    </div>
+                  )}
+                </div>
+
+                {/* Predefined Options */}
+                <div className="mt-8">
+                  <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">Suggestions Rapides</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {specialtyOptions.map(option => {
+                      const isSelected = specialties.some(s => s.name === option);
+                      if (isSelected) return null; // Hide if already selected
+                      return (
+                        <button
+                          key={option}
+                          onClick={() => handleSpecialtyToggle(option)}
+                          className="px-4 py-2 bg-white border border-gray-200 rounded-full text-gray-600 hover:border-purple-300 hover:text-purple-600 hover:bg-purple-50 transition-all text-sm font-medium"
+                        >
+                          + {option}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-6 border-t border-gray-100">
+                  <button
+                    onClick={() => handleSavePersonalInfo({})}
+                    disabled={loading}
+                    className="bg-purple-600 hover:bg-purple-700 text-white px-8 py-3 rounded-lg font-semibold transition-all shadow-lg disabled:opacity-50 flex items-center gap-2"
+                  >
+                    {loading ? (
+                      <>
+                        <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Enregistrement...
+                      </>
+                    ) : (
+                      'Enregistrer les modifications'
+                    )}
+                  </button>
+                </div>
               </div>
+            )}
+
+            {/* Tarification Tab */}
+            {activeTab === 'tarification' && (
+              <PricingCard editMode={editMode} />
+            )}
+
+            {/* Disponibilités Tab */}
+            {activeTab === 'disponibilites' && (
+              <AvailabilityManager />
             )}
 
             {/* Documents Tab */}
             {activeTab === 'documents' && (
-              <div className="space-y-6">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">Mes Documents</h2>
-                <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-6 rounded-lg">
-                  <label className="block">
-                    <span className="text-sm font-medium text-gray-700 mb-2 block">Télécharger mon CV</span>
-                    <input
-                      type="file"
-                      accept=".pdf,.doc,.docx"
-                      onChange={handleDocumentUpload}
-                      disabled={!editMode}
-                      multiple
-                      className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-purple-600 file:text-white hover:file:bg-purple-700 disabled:opacity-50"
-                    />
-                    <p className="text-xs text-gray-600 mt-2">Formats acceptés: PDF, DOC, DOCX (Max 5MB). Vous pouvez sélectionner plusieurs fichiers.</p>
-                  </label>
+              <div className="space-y-8">
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-3xl font-bold text-gray-900">Mes Documents</h2>
                 </div>
 
-                {/* Documents List */}
-                <div className="grid grid-cols-1 gap-4">
-                  {documents.map((doc, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-4 bg-white border border-gray-200 rounded-lg shadow-sm">
-                      <div className="flex items-center gap-3">
-                        <span className="text-2xl">📄</span>
+                {/* Core Documents Grid */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  {/* Standard CV */}
+                  <DocumentCard
+                    title="CV Standard"
+                    description="Votre CV professionnel principal"
+                    icon="📄"
+                    type="cv_standard"
+                    document={getDocumentByType('cv_standard')}
+                    onUpload={(file) => handleDocumentUpload('cv_standard', file)}
+                    onToggle={handleToggleDocument}
+                    color="purple"
+                  />
+
+                  {/* Malek CV */}
+                  <DocumentCard
+                    title="CV MALEK"
+                    description="Votre CV format MALEK"
+                    icon="🏆"
+                    type="cv_malek"
+                    document={getDocumentByType('cv_malek')}
+                    onUpload={(file) => handleDocumentUpload('cv_malek', file)}
+                    onToggle={handleToggleDocument}
+                    color="indigo"
+                  />
+
+                  {/* Malek Badge */}
+                  <DocumentCard
+                    title="Badge / Certificat"
+                    description="Votre badge ou certificat MALEK"
+                    icon="🏅"
+                    type="badge_malek"
+                    document={getDocumentByType('badge_malek')}
+                    onUpload={(file) => handleDocumentUpload('badge_malek', file)}
+                    onToggle={handleToggleDocument}
+                    color="blue"
+                    accept="image/*,application/pdf"
+                  />
+                </div>
+
+                {/* Diplomas Section */}
+                <div className="mt-12">
+                  <div className="flex justify-between items-center mb-6">
+                    <h3 className="text-2xl font-bold text-gray-800">Mes Diplômes & Certifications</h3>
+                    <button
+                      onClick={() => setShowDiplomaModal(true)}
+                      className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-6 py-2 rounded-full font-semibold shadow-lg hover:shadow-xl transition-all flex items-center gap-2"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
+                      </svg>
+                      Autre (Ajouter un diplôme)
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {getDiplomas().map(doc => (
+                      <DocumentCard
+                        key={doc.id}
+                        title={doc.title || 'Diplôme sans titre'}
+                        description={`Ajouté le ${new Date(doc.created_at).toLocaleDateString()}`}
+                        icon="🎓"
+                        type="diploma"
+                        document={doc}
+                        onToggle={handleToggleDocument}
+                        onDelete={() => handleDeleteDocument(doc.id)}
+                        color="teal"
+                        isDeletable={true}
+                      />
+                    ))}
+                    {getDiplomas().length === 0 && (
+                      <div className="col-span-full text-center py-12 bg-gray-50 rounded-xl border border-dashed border-gray-300">
+                        <p className="text-gray-500 text-lg">Aucun diplôme ajouté pour le moment</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Add Diploma Modal */}
+                {showDiplomaModal && (
+                  <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 animate-fade-in">
+                      <h3 className="text-xl font-bold mb-4">Ajouter un diplôme</h3>
+                      <div className="space-y-4">
                         <div>
-                          <a href={doc.url} target="_blank" rel="noopener noreferrer" className="font-medium text-purple-600 hover:underline">
-                            {doc.name}
-                          </a>
-                          <p className="text-xs text-gray-500">{doc.date}</p>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Titre du diplôme</label>
+                          <input
+                            type="text"
+                            value={newDiploma.title}
+                            onChange={(e) => setNewDiploma({ ...newDiploma, title: e.target.value })}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                            placeholder="Ex: Master en Informatique"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Fichier (PDF)</label>
+                          <input
+                            type="file"
+                            accept=".pdf"
+                            onChange={(e) => setNewDiploma({ ...newDiploma, file: e.target.files[0] })}
+                            className="w-full"
+                          />
+                        </div>
+                        <div className="flex justify-end gap-3 mt-6">
+                          <button
+                            onClick={() => setShowDiplomaModal(false)}
+                            className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+                          >
+                            Annuler
+                          </button>
+                          <button
+                            onClick={() => handleDocumentUpload('diploma', newDiploma.file, newDiploma.title)}
+                            disabled={!newDiploma.file || !newDiploma.title || uploadingDoc}
+                            className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
+                          >
+                            {uploadingDoc ? 'Envoi...' : 'Ajouter'}
+                          </button>
                         </div>
                       </div>
-                      {editMode && (
-                        <button
-                          onClick={() => removeDocument(idx)}
-                          className="text-red-500 hover:text-red-700 p-2"
-                        >
-                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd"></path>
-                          </svg>
-                        </button>
-                      )}
                     </div>
-                  ))}
-                  {documents.length === 0 && (
-                    <p className="text-gray-500 italic text-center py-4">Aucun document ajouté</p>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* MALEK Tab */}
-            {activeTab === 'malek' && (
-              <div className="space-y-6">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">Certification MALEK</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 p-6 rounded-lg">
-                    <label className="block">
-                      <span className="text-sm font-medium text-gray-700 mb-2 block">📄 CV MALEK</span>
-                      <input
-                        type="file"
-                        accept=".pdf,.doc,.docx"
-                        onChange={(e) => handleMalekUpload('cv', e)}
-                        disabled={!editMode}
-                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 disabled:opacity-50"
-                      />
-                    </label>
-                  </div>
-                  <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 p-6 rounded-lg">
-                    <label className="block">
-                      <span className="text-sm font-medium text-gray-700 mb-2 block">🏅 Badge/Certificat</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => handleMalekUpload('badge', e)}
-                        disabled={!editMode}
-                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 disabled:opacity-50"
-                      />
-                    </label>
-                  </div>
-                </div>
-                <div>
-                  <label className="block">
-                    <span className="text-sm font-medium text-gray-700 mb-2 block">Preuve / Description</span>
-                    <textarea
-                      value={malekData.proof}
-                      onChange={(e) => setMalekData(prev => ({ ...prev, proof: e.target.value }))}
-                      disabled={!editMode}
-                      rows={4}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent disabled:bg-gray-50"
-                      placeholder="Décrivez votre certification MALEK..."
-                    />
-                  </label>
-                </div>
-                <div className="flex items-center gap-2 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                  <span className="text-sm text-gray-600">Statut: <span className="font-semibold text-blue-600 capitalize">{malekStatus}</span></span>
-                </div>
-              </div>
-            )}
 
             {/* Domains Tab */}
             {activeTab === 'domains' && (
@@ -1043,14 +956,31 @@ const TrainerProfile = () => {
                 </div>
               </div>
             )}
-          </div>
+
+          </section>
         </div>
       </div>
-
-      {showTrainingModal && selectedTraining && (
-        <TrainingModal training={selectedTraining} onClose={() => setShowTrainingModal(false)} />
+      {/* Public Profile Preview Modal */}
+      {showPreview && trainerData && (
+        <TrainerProfileModal
+          trainer={trainerData}
+          documents={documents}
+          reviews={[]} // You might want to fetch real reviews here if available in trainerData
+          onClose={() => setShowPreview(false)}
+          privacySettings={privacySettings}
+        />
       )}
-
+      {/* Training Modal */}
+      {showTrainingModal && selectedTraining && (
+        <TrainingModal
+          training={selectedTraining}
+          onClose={() => {
+            setShowTrainingModal(false);
+            setSelectedTraining(null);
+          }}
+        />
+      )}
+      {/* Trainer Modal */}
       {showTrainerModal && selectedTrainer && (
         <TrainerProfileModal
           trainer={selectedTrainer}
@@ -1061,6 +991,96 @@ const TrainerProfile = () => {
           }}
         />
       )}
+    </div>
+  );
+};
+
+const DocumentCard = ({ title, description, icon, type, document, onUpload, onToggle, onDelete, color, accept = ".pdf", isDeletable = false }) => {
+  const isUploaded = !!document;
+  const fileUrl = document?.file_url;
+
+  return (
+    <div className={`bg-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden border border-${color}-100 flex flex-col h-full`}>
+      <div className={`bg-gradient-to-r from-${color}-500 to-${color}-600 p-4 text-white`}>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">{icon}</span>
+            <div>
+              <h3 className="font-bold text-lg leading-tight">{title}</h3>
+              <p className={`text-${color}-100 text-xs`}>{description}</p>
+            </div>
+          </div>
+          {isUploaded && (
+            <span className="bg-white/20 px-2 py-1 rounded text-xs font-medium backdrop-blur-sm">
+              PDF
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="p-5 flex-1 flex flex-col">
+        {isUploaded ? (
+          <div className="flex-1 space-y-4">
+            <div className={`p-4 bg-${color}-50 rounded-xl border border-${color}-100 flex items-center gap-3`}>
+              <svg className={`w-8 h-8 text-${color}-600`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div className="overflow-hidden">
+                <p className={`text-sm font-semibold text-${color}-900 truncate`}>Document actif</p>
+                <a href={fileUrl?.startsWith('http') ? fileUrl : `http://localhost:5000${fileUrl}`} target="_blank" rel="noopener noreferrer" className={`text-xs text-${color}-600 hover:underline truncate block`}>
+                  Voir le fichier
+                </a>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <div className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={document.is_visible}
+                    onChange={() => onToggle(document.id, 'is_visible', document.is_visible)}
+                    className="sr-only peer"
+                  />
+                  <div className={`w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-${color}-600`}></div>
+                </div>
+                <span className="text-xs font-medium text-gray-600">Visible</span>
+              </label>
+
+              {isDeletable && (
+                <button
+                  onClick={onDelete}
+                  className="text-red-500 hover:text-red-700 text-xs font-medium flex items-center gap-1"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                  Supprimer
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center text-center border-2 border-dashed border-gray-200 rounded-xl p-6 hover:border-${color}-300 hover:bg-${color}-50/30 transition-all group">
+            <div className={`w-12 h-12 rounded-full bg-${color}-50 text-${color}-500 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform`}>
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+            </div>
+            <p className="text-sm font-medium text-gray-900 mb-1">Télécharger</p>
+            <p className="text-xs text-gray-500 mb-4">PDF, Max 5MB</p>
+            <label className={`cursor-pointer bg-white text-${color}-600 px-4 py-2 rounded-lg border border-${color}-200 text-sm font-semibold hover:bg-${color}-50 transition-colors shadow-sm`}>
+              Choisir un fichier
+              <input
+                type="file"
+                accept={accept}
+                onChange={(e) => onUpload(e.target.files[0])}
+                className="hidden"
+              />
+            </label>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

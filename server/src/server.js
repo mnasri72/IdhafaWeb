@@ -5,6 +5,7 @@ import authRoutes from './routes/auth.js';
 import trainingsRoutes from './routes/trainings.js';
 import tendersRoutes from './routes/tenders.js';
 import trainersRoutes from './routes/trainers.js';
+import trainersProfileRoutes from './routes/trainers_profile.js';
 import adminRoutes from './routes/admin.js';
 import companiesRoutes from './routes/companies.js';
 import favoritesRoutes from './routes/favorites.js';
@@ -36,10 +37,41 @@ app.use((req, res, next) => {
   console.log('Request Origin:', req.headers.origin);
   next();
 });
+
+// CORS: allow one or more origins configured via CLIENT_URL (comma-separated)
+const defaultClientUrls = 'http://localhost:5173,http://localhost:5174';
+const allowedOrigins = (process.env.CLIENT_URL || defaultClientUrls).split(',').map(u => u.trim());
+
 app.use(cors({
-  origin: [process.env.CLIENT_URL || 'http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175'],
-  credentials: true
+  origin: function (origin, callback) {
+    // allow non-browser requests like curl/postman (no origin)
+    if (!origin) return callback(null, true);
+
+    // explicit allowlist (supports '*' or exact origins)
+    if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    // In development allow any localhost or 127.0.0.1 origins (any port)
+    if (process.env.NODE_ENV !== 'production') {
+      try {
+        const url = new URL(origin);
+        const host = url.hostname;
+        if (host === 'localhost' || host === '127.0.0.1') {
+          return callback(null, true);
+        }
+      } catch (e) {
+        // If parsing fails, fall through to reject
+      }
+    }
+
+    return callback(new Error('CORS policy: Origin not allowed'));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
 }));
+
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
@@ -51,6 +83,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/trainings', trainingsRoutes);
 app.use('/api/tenders', tendersRoutes);
 app.use('/api/trainers', trainersRoutes);
+app.use('/api/appels-offres', tendersRoutes); // Alias for tenders
+app.use('/api/trainers-profile', trainersProfileRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/companies', companiesRoutes);
 app.use('/api/favorites', favoritesRoutes);

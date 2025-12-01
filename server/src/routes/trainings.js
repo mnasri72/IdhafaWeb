@@ -224,6 +224,30 @@ import { authenticate, checkSubscription } from '../middleware/auth.js';
 
 const router = express.Router();
 
+// Get my trainings (trainer only)
+router.get('/my-trainings', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Access denied. Trainers only.' });
+    }
+
+    const result = await pool.query(`
+      SELECT t.*, tc.name as category_name
+      FROM trainings t
+      JOIN training_trainers tt ON t.id = tt.training_id
+      JOIN trainers tr ON tt.trainer_id = tr.id
+      LEFT JOIN training_categories tc ON t.category_id = tc.id
+      WHERE tr.user_id = $1
+      ORDER BY t.created_at DESC
+    `, [req.user.id]);
+
+    res.json({ trainings: result.rows });
+  } catch (error) {
+    console.error('Get my trainings error:', error);
+    res.status(500).json({ error: 'Failed to fetch your trainings' });
+  }
+});
+
 // Get all trainings with filters (public)
 router.get('/', async (req, res) => {
   try {
@@ -393,11 +417,20 @@ router.post('/', authenticate, async (req, res) => {
 });
 */
 
-// Create training (admin only)
+// Create training (admin or trainer)
 router.post('/', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Admin access required' });
+    // Allow admin or trainer
+    if (req.user.role !== 'admin' && req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Access denied. Trainers or Admins only.' });
+    }
+
+    // Check if trainer has permission to create trainings
+    if (req.user.role === 'trainer') {
+      const trainerCheck = await pool.query('SELECT can_create_trainings FROM trainers WHERE user_id = $1', [req.user.id]);
+      if (trainerCheck.rows.length > 0 && trainerCheck.rows[0].can_create_trainings === false) {
+        return res.status(403).json({ error: 'Vous n\'avez pas la permission de créer des formations. Veuillez contacter l\'administrateur.' });
+      }
     }
 
     // helpers to normalize values
@@ -410,7 +443,7 @@ router.post('/', authenticate, async (req, res) => {
       if (v === undefined || v === null || v === '') return def;
       const n = parseFloat(v);
       return Number.isFinite(n) ? n : def;
-      };
+    };
     const toNullIfEmpty = (v) => (v === undefined || v === null || v === '' ? null : v);
 
     const {
@@ -440,7 +473,7 @@ router.post('/', authenticate, async (req, res) => {
     }
 
     // Normalize/sanitize inputs
-    const slug = title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+    const slug = title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') + '-' + Date.now(); // Ensure unique slug
     const categoryId = toInt(category_id, null);               // allow null if needed
     const durationDays = toInt(duration_days, 0);              // default 0
     const durationHours = toInt(duration_hours, 0);            // default 0 (prevents 22P02)
@@ -448,10 +481,10 @@ router.post('/', authenticate, async (req, res) => {
     const statusValue = toNullIfEmpty(status) || 'scheduled';  // default scheduled
     const scheduledDate = toNullIfEmpty(scheduled_date);       // null if empty
     const pdfUrl = toNullIfEmpty(pdf_url);
-    
+
     // Handle image - get from request body if sent as base64
     let imageUrl = toNullIfEmpty(req.body.image_url || null);
-    
+
     // If image field was sent as base64 string, use it
     if (req.body.image_data) {
       imageUrl = req.body.image_data;
@@ -472,35 +505,63 @@ router.post('/', authenticate, async (req, res) => {
       }
     }
 
-    const result = await pool.query(`
-      INSERT INTO trainings (
-        title, slug, description, objectives, pedagogical_objectives,
-        content, methods, methodology, category_id, level, type,
-        duration_days, duration_hours, price, status, scheduled_date, pdf_url, image_url
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
-      RETURNING *
-    `, [
-      title,
-      slug,
-      toNullIfEmpty(description),
-      toNullIfEmpty(objectives),
-      toNullIfEmpty(pedagogical_objectives),
-      toNullIfEmpty(content),
-      toNullIfEmpty(methods),
-      toNullIfEmpty(methodology),
-      categoryId,
-      toNullIfEmpty(level) || 'beginner',
-      toNullIfEmpty(type) || 'continue',
-      durationDays,
-      durationHours,
-      priceValue,
-      statusValue,
-      scheduledDate,
-      pdfUrl,
-      finalImageUrl
-    ]);
+    // Start transaction
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
 
-    res.status(201).json({ training: result.rows[0] });
+      const result = await client.query(`
+        INSERT INTO trainings (
+          title, slug, description, objectives, pedagogical_objectives,
+          content, methods, methodology, category_id, level, type,
+          duration_days, duration_hours, price, status, scheduled_date, pdf_url, image_url, created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW(), NOW())
+        RETURNING *
+      `, [
+        title,
+        slug,
+        toNullIfEmpty(description),
+        toNullIfEmpty(objectives),
+        toNullIfEmpty(pedagogical_objectives),
+        toNullIfEmpty(content),
+        toNullIfEmpty(methods),
+        toNullIfEmpty(methodology),
+        categoryId,
+        toNullIfEmpty(level) || 'beginner',
+        toNullIfEmpty(type) || 'continue',
+        durationDays,
+        durationHours,
+        priceValue,
+        statusValue,
+        scheduledDate,
+        pdfUrl,
+        finalImageUrl
+      ]);
+
+      const newTraining = result.rows[0];
+
+      // If user is a trainer, link them to the training
+      if (req.user.role === 'trainer') {
+        // Find trainer_id for this user
+        const trainerRes = await client.query('SELECT id FROM trainers WHERE user_id = $1', [req.user.id]);
+        if (trainerRes.rows.length > 0) {
+          const trainerId = trainerRes.rows[0].id;
+          await client.query(`
+            INSERT INTO training_trainers (training_id, trainer_id)
+            VALUES ($1, $2)
+          `, [newTraining.id, trainerId]);
+        }
+      }
+
+      await client.query('COMMIT');
+      res.status(201).json({ training: newTraining });
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+
   } catch (error) {
     console.error('Create training error:', error); // will show error.detail in server console if present
     console.error('Error message:', error.message);
@@ -511,14 +572,28 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 
-// Update training (admin only)
+// Update training (admin or owner trainer)
 router.put('/:id', authenticate, async (req, res) => {
   try {
+    const { id } = req.params;
+
+    // Check permissions
     if (req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Admin access required' });
+      if (req.user.role !== 'trainer') {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+      // Check if trainer owns this training
+      const ownershipCheck = await pool.query(`
+        SELECT 1 FROM training_trainers tt
+        JOIN trainers tr ON tt.trainer_id = tr.id
+        WHERE tt.training_id = $1 AND tr.user_id = $2
+      `, [id, req.user.id]);
+
+      if (ownershipCheck.rows.length === 0) {
+        return res.status(403).json({ error: 'You do not have permission to update this training' });
+      }
     }
 
-    const { id } = req.params;
     const updates = req.body;
 
     // Helper functions to normalize values
@@ -598,24 +673,8 @@ router.put('/:id', authenticate, async (req, res) => {
     const values = [id, ...Object.values(normalizedUpdates)];
 
     console.log('UPDATE query - Fields:', fields);
-    console.log('UPDATE query - Values count:', values.length);
-    console.log('UPDATE query - Field keys:', Object.keys(normalizedUpdates));
-    console.log('UPDATE query - Field count:', Object.keys(normalizedUpdates).length);
-    console.log('UPDATE query - Has image_url:', 'image_url' in normalizedUpdates);
-    if ('image_url' in normalizedUpdates) {
-      const imageUrlLength = normalizedUpdates.image_url ? normalizedUpdates.image_url.length : 0;
-      console.log('UPDATE query - image_url length:', imageUrlLength);
-    }
-    
-    // Log field details
-    Object.keys(normalizedUpdates).forEach((key, index) => {
-      const value = normalizedUpdates[key];
-      const valueLength = value === null ? 0 : String(value).length;
-      console.log(`UPDATE query - Field ${index}: ${key} = ${valueLength} chars`);
-    });
 
     const sqlQuery = `UPDATE trainings SET ${fields}, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`;
-    console.log('UPDATE SQL:', sqlQuery.substring(0, 200) + '...');
 
     const result = await pool.query(
       sqlQuery,
@@ -629,20 +688,32 @@ router.put('/:id', authenticate, async (req, res) => {
     res.json({ training: result.rows[0] });
   } catch (error) {
     console.error('Update training error:', error);
-    console.error('Error message:', error.message);
-    console.error('Error detail:', error.detail);
     res.status(500).json({ error: 'Failed to update training', detail: error.message });
   }
 });
 
-// Delete training (admin only)
+// Delete training (admin or owner trainer)
 router.delete('/:id', authenticate, async (req, res) => {
   try {
+    const { id } = req.params;
+
+    // Check permissions
     if (req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Admin access required' });
+      if (req.user.role !== 'trainer') {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+      // Check if trainer owns this training
+      const ownershipCheck = await pool.query(`
+        SELECT 1 FROM training_trainers tt
+        JOIN trainers tr ON tt.trainer_id = tr.id
+        WHERE tt.training_id = $1 AND tr.user_id = $2
+      `, [id, req.user.id]);
+
+      if (ownershipCheck.rows.length === 0) {
+        return res.status(403).json({ error: 'You do not have permission to delete this training' });
+      }
     }
 
-    const { id } = req.params;
     await pool.query('DELETE FROM trainings WHERE id = $1', [id]);
     res.json({ message: 'Training deleted successfully' });
   } catch (error) {

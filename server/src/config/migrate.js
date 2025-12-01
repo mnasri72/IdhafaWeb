@@ -143,6 +143,215 @@ const runMigrations = async () => {
       console.log('Note: landing_page_sections table check:', err.message.substring(0, 100));
     }
 
+    // Migration 8: Create invitations table if it doesn't exist
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS invitations (
+          id SERIAL PRIMARY KEY,
+          sender_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          receiver_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          message TEXT,
+          status VARCHAR(50) DEFAULT 'pending',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          responded_at TIMESTAMP
+        )
+      `);
+      console.log('✓ Created invitations table');
+    } catch (err) {
+      console.log('Note: invitations table check:', err.message.substring(0, 100));
+    }
+
+    // Migration 9: Create profile_views table if it doesn't exist
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS profile_views (
+          id SERIAL PRIMARY KEY,
+          viewer_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          viewed_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created profile_views table');
+    } catch (err) {
+      console.log('Note: profile_views table check:', err.message.substring(0, 100));
+    }
+
+    // Migration 10: Create trainer_visibility table if it doesn't exist
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS trainer_visibility (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+          show_email BOOLEAN DEFAULT TRUE,
+          show_phone BOOLEAN DEFAULT TRUE,
+          show_photo BOOLEAN DEFAULT TRUE,
+          show_hourly_rate BOOLEAN DEFAULT TRUE,
+          show_documents BOOLEAN DEFAULT TRUE,
+          show_availability BOOLEAN DEFAULT TRUE,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created trainer_visibility table');
+    } catch (err) {
+      console.log('Note: trainer_visibility table check:', err.message.substring(0, 100));
+    }
+
+    // Migration 11: Create reviews table for trainer ratings and reviews
+    try {
+      await pool.query(`
+        DROP TABLE IF EXISTS reviews CASCADE
+      `);
+      console.log('✓ Dropped old reviews table if it existed');
+    } catch (err) {
+      console.log('Note: No old reviews table to drop');
+    }
+
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS reviews (
+          id SERIAL PRIMARY KEY,
+          trainer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          company_id INTEGER REFERENCES companies(id) ON DELETE SET NULL,
+          user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          rating DECIMAL(3,1) NOT NULL CHECK (rating >= 0 AND rating <= 5),
+          comment TEXT NOT NULL,
+          author_name VARCHAR(255),
+          company_name VARCHAR(255),
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created reviews table');
+    } catch (err) {
+      console.log('Note: reviews table check:', err.message.substring(0, 100));
+    }
+
+    // Create indexes for reviews table
+    try {
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_reviews_trainer_id ON reviews(trainer_id);
+        CREATE INDEX IF NOT EXISTS idx_reviews_company_id ON reviews(company_id);
+        CREATE INDEX IF NOT EXISTS idx_reviews_user_id ON reviews(user_id);
+        CREATE INDEX IF NOT EXISTS idx_reviews_created_at ON reviews(created_at DESC)
+      `);
+      console.log('✓ Created reviews table indexes');
+    } catch (err) {
+      console.log('Note: reviews indexes already exist');
+    }
+
+    // Create trigger for reviews updated_at
+    try {
+      await pool.query(`
+        CREATE OR REPLACE FUNCTION update_reviews_timestamp()
+        RETURNS TRIGGER AS $$
+        BEGIN
+          NEW.updated_at = CURRENT_TIMESTAMP;
+          RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql
+      `);
+      console.log('✓ Created reviews timestamp function');
+    } catch (err) {
+      console.log('Note: reviews function check:', err.message.substring(0, 100));
+    }
+
+    try {
+      await pool.query(`
+        DROP TRIGGER IF EXISTS trigger_reviews_updated_at ON reviews;
+        CREATE TRIGGER trigger_reviews_updated_at
+        BEFORE UPDATE ON reviews
+        FOR EACH ROW
+        EXECUTE FUNCTION update_reviews_timestamp()
+      `);
+      console.log('✓ Created reviews timestamp trigger');
+    } catch (err) {
+      console.log('Note: reviews trigger check:', err.message.substring(0, 100));
+    }
+
+    // Insert sample reviews if table is empty
+    try {
+      const countResult = await pool.query('SELECT COUNT(*) FROM reviews');
+      const reviewCount = countResult.rows[0].count;
+
+      if (reviewCount === 0) {
+        await pool.query(`
+          INSERT INTO reviews (trainer_id, user_id, rating, comment, author_name, company_name)
+          VALUES 
+            (1, 2, 5.0, 'Excellent formateur! Très pédagogue et patient. Les cours sont bien structurés et faciles à comprendre.', 'Ahmed Khalil', 'Tech Solutions Tunisia'),
+            (1, 3, 4.5, 'Formation de haute qualité. Le formateur explique bien les concepts complexes. Je recommande vivement!', 'Fatima Ben Ahmed', 'Digital Innovations SARL'),
+            (1, 4, 5.0, 'Meilleur formateur que j''ai jamais eu. Professionnel, dévoué et toujours disponible pour répondre aux questions.', 'Mohamed Saïd', 'Smart Business Group'),
+            (1, 5, 4.0, 'Bonne formation avec des exemples pratiques. Pourrait ajouter plus de cas d''étude en temps réel.', 'Layla Mansouri', 'Web Development Co.'),
+            (1, 6, 5.0, 'Formation transformatrice! J''ai appris énormément de choses utiles que j''utilise maintenant au travail.', 'Karim Belkhir', 'Enterprise Solutions LLC'),
+            (1, 7, 4.0, 'Très professionnels et compétents. Les supports de cours sont bien préparés et faciles à suivre.', 'Nadia Rouissi', 'Data Analytics Hub')
+        `);
+        console.log('✓ Inserted sample reviews');
+      } else {
+        console.log('✓ Reviews table already has data');
+      }
+    } catch (err) {
+      console.log('Note: reviews sample data check:', err.message.substring(0, 100));
+    }
+
+    // Migration 9: Create trainer_availabilities table for availability management
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS trainer_availabilities (
+          id SERIAL PRIMARY KEY,
+          trainer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          date DATE NOT NULL,
+          available BOOLEAN NOT NULL DEFAULT false,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(trainer_id, date)
+        )
+      `);
+      console.log('✓ Created trainer_availabilities table');
+    } catch (err) {
+      console.log('Note: trainer_availabilities table check:', err.message.substring(0, 100));
+    }
+
+    // Create indexes for trainer_availabilities
+    try {
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_trainer_availabilities_trainer_id ON trainer_availabilities(trainer_id);
+        CREATE INDEX IF NOT EXISTS idx_trainer_availabilities_date ON trainer_availabilities(date);
+        CREATE INDEX IF NOT EXISTS idx_trainer_availabilities_trainer_date ON trainer_availabilities(trainer_id, date)
+      `);
+      console.log('✓ Created trainer_availabilities indexes');
+    } catch (err) {
+      console.log('Note: trainer_availabilities indexes already exist');
+    }
+
+    // Create trigger for trainer_availabilities updated_at
+    try {
+      await pool.query(`
+        CREATE OR REPLACE FUNCTION update_trainer_availabilities_timestamp()
+        RETURNS TRIGGER AS $$
+        BEGIN
+          NEW.updated_at = CURRENT_TIMESTAMP;
+          RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql
+      `);
+      console.log('✓ Created trainer_availabilities timestamp function');
+    } catch (err) {
+      console.log('Note: trainer_availabilities function check:', err.message.substring(0, 100));
+    }
+
+    try {
+      await pool.query(`
+        DROP TRIGGER IF EXISTS trigger_trainer_availabilities_updated_at ON trainer_availabilities;
+        CREATE TRIGGER trigger_trainer_availabilities_updated_at
+        BEFORE UPDATE ON trainer_availabilities
+        FOR EACH ROW
+        EXECUTE FUNCTION update_trainer_availabilities_timestamp()
+      `);
+      console.log('✓ Created trainer_availabilities timestamp trigger');
+    } catch (err) {
+      console.log('Note: trainer_availabilities trigger check:', err.message.substring(0, 100));
+
+    }
+
     console.log('✓ Database migrations completed!');
 
     // Run collaboration system migrations
@@ -152,6 +361,122 @@ const runMigrations = async () => {
     await runNotificationsMigrations();
   } catch (error) {
     console.error('❌ Migration error:', error.message);
+  }
+
+  // Migration 10: Add pricing columns to trainers table
+  try {
+    // Check if columns exist and add them if they don't
+    await pool.query(`
+      ALTER TABLE trainers
+      ADD COLUMN IF NOT EXISTS daily_rate DECIMAL(10, 2),
+      ADD COLUMN IF NOT EXISTS hourly_rate DECIMAL(10, 2),
+      ADD COLUMN IF NOT EXISTS custom_offers TEXT,
+      ADD COLUMN IF NOT EXISTS show_pricing_publicly BOOLEAN DEFAULT false,
+      ADD COLUMN IF NOT EXISTS cv_downloads INTEGER DEFAULT 0
+    `);
+    console.log('✓ Added pricing and metrics columns to trainers table');
+  } catch (err) {
+    if (err.message.includes('already exists')) {
+      console.log('✓ Pricing and metrics columns already exist');
+    } else {
+      console.log('Note: Pricing columns check:', err.message.substring(0, 100));
+    }
+  }
+
+  // Migration 11: Create trainer_privacy_settings table for privacy toggles
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS trainer_privacy_settings (
+        id SERIAL PRIMARY KEY,
+        trainer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        show_phone BOOLEAN DEFAULT TRUE,
+        show_email BOOLEAN DEFAULT TRUE,
+        show_photo BOOLEAN DEFAULT TRUE,
+        show_rating BOOLEAN DEFAULT TRUE,
+        show_availability BOOLEAN DEFAULT TRUE,
+        show_hourly_rate BOOLEAN DEFAULT TRUE,
+        allow_direct_messages BOOLEAN DEFAULT TRUE,
+        allow_profile_views BOOLEAN DEFAULT TRUE,
+        show_profile_in_search BOOLEAN DEFAULT TRUE,
+        show_reviews BOOLEAN DEFAULT TRUE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(trainer_id)
+      )
+    `);
+    console.log('✓ Created trainer_privacy_settings table');
+  } catch (err) {
+    if (err.message.includes('already exists')) {
+      console.log('✓ trainer_privacy_settings table already exists');
+    } else {
+      console.log('Note: trainer_privacy_settings table check:', err.message.substring(0, 100));
+    }
+  }
+
+  // Create index for trainer_privacy_settings
+  try {
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS idx_trainer_privacy_settings_trainer_id 
+      ON trainer_privacy_settings(trainer_id)
+    `);
+    console.log('✓ Created trainer_privacy_settings indexes');
+  } catch (err) {
+    console.log('Note: trainer_privacy_settings indexes check:', err.message.substring(0, 100));
+  }
+
+  // Add extended profile fields to trainers table if they don't exist
+  try {
+    await pool.query(`
+      ALTER TABLE trainers
+      ADD COLUMN IF NOT EXISTS years_experience INTEGER DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS domain_focus VARCHAR(255) DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS certifications TEXT DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS bio TEXT DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS availability_date DATE DEFAULT NULL
+    `);
+    console.log('✓ Added extended profile fields to trainers table');
+  } catch (err) {
+    if (err.message.includes('already exists')) {
+      console.log('✓ Extended profile fields already exist');
+    } else {
+      console.log('Note: Extended profile fields check:', err.message.substring(0, 100));
+    }
+  }
+
+  // Migration 12: Add social media fields to trainers table
+  try {
+    await pool.query(`
+      ALTER TABLE trainers
+      ADD COLUMN IF NOT EXISTS instagram VARCHAR(255) DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS facebook VARCHAR(255) DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS linkedin VARCHAR(255) DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(20) DEFAULT NULL
+    `);
+    console.log('✓ Added social media fields to trainers table');
+  } catch (err) {
+    if (err.message.includes('already exists')) {
+      console.log('✓ Social media fields already exist');
+    } else {
+      console.log('Note: Social media fields check:', err.message.substring(0, 100));
+    }
+  }
+
+  // Migration 13: Add social media privacy fields to trainer_privacy_settings table
+  try {
+    await pool.query(`
+      ALTER TABLE trainer_privacy_settings
+      ADD COLUMN IF NOT EXISTS show_instagram BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_facebook BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_linkedin BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_whatsapp BOOLEAN DEFAULT TRUE
+    `);
+    console.log('✓ Added social media privacy fields to trainer_privacy_settings table');
+  } catch (err) {
+    if (err.message.includes('already exists')) {
+      console.log('✓ Social media privacy fields already exist');
+    } else {
+      console.log('Note: Social media privacy fields check:', err.message.substring(0, 100));
+    }
   }
 };
 
