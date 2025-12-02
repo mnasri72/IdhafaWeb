@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { BASE_URL } from '../services/api';
 
 const Register = () => {
   const [selectedRole, setSelectedRole] = useState(null);
@@ -149,7 +150,7 @@ const Register = () => {
 
   const checkCINUniqueness = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/auth/check-cin', {
+      const response = await fetch(`${BASE_URL}/api/auth/check-cin`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -313,7 +314,7 @@ const Register = () => {
     setErrors(prev => ({ ...prev, verificationCode: '' }));
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/send-verification-code', {
+      const response = await fetch(`${BASE_URL}/api/auth/send-verification-code`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email })
@@ -365,7 +366,7 @@ const Register = () => {
     setVerifyingCode(true);
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/verify-code', {
+      const response = await fetch(`${BASE_URL}/api/auth/verify-code`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

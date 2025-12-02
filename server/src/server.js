@@ -76,7 +76,24 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Serve static files from uploads directory
-app.use('/uploads', express.static('uploads'));
+// Serve static files from uploads directory with proper content-type headers
+app.use('/uploads', (req, res, next) => {
+  // Set proper content-type headers for different file types
+  const ext = req.path.toLowerCase().split('.').pop();
+
+  if (ext === 'pdf') {
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline'); // Display in browser instead of download
+  } else if (ext === 'doc' || ext === 'docx') {
+    res.setHeader('Content-Type', 'application/msword');
+  } else if (['jpg', 'jpeg'].includes(ext)) {
+    res.setHeader('Content-Type', 'image/jpeg');
+  } else if (ext === 'png') {
+    res.setHeader('Content-Type', 'image/png');
+  }
+
+  next();
+}, express.static('uploads'));
 
 // Routes
 app.use('/api/auth', authRoutes);

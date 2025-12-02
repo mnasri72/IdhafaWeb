@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const API_URL = 'http://localhost:5000/api/missions';
+import { BASE_URL } from './api';
+const API_URL = `${BASE_URL}/api/missions`;
 
 export const missionsAPI = {
   // Get all missions (for trainers)

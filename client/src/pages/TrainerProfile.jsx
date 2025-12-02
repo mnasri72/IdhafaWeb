@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
-import api, { trainersAPI } from '../services/api';
+import api, { trainersAPI, BASE_URL } from '../services/api';
 import TrainingModal from '../components/TrainingModal';
 import TrainerProfileModal from '../components/TrainerProfileModal';
 import TrainerTrainings from '../components/TrainerTrainings';
@@ -667,6 +667,7 @@ const TrainerProfile = () => {
                     document={getDocumentByType('cv_standard')}
                     onUpload={(file) => handleDocumentUpload('cv_standard', file)}
                     onToggle={handleToggleDocument}
+                    onDelete={() => handleDeleteDocument(getDocumentByType('cv_standard')?.id)}
                     color="purple"
                   />
 
@@ -679,6 +680,7 @@ const TrainerProfile = () => {
                     document={getDocumentByType('cv_malek')}
                     onUpload={(file) => handleDocumentUpload('cv_malek', file)}
                     onToggle={handleToggleDocument}
+                    onDelete={() => handleDeleteDocument(getDocumentByType('cv_malek')?.id)}
                     color="indigo"
                   />
 
@@ -691,6 +693,7 @@ const TrainerProfile = () => {
                     document={getDocumentByType('badge_malek')}
                     onUpload={(file) => handleDocumentUpload('badge_malek', file)}
                     onToggle={handleToggleDocument}
+                    onDelete={() => handleDeleteDocument(getDocumentByType('badge_malek')?.id)}
                     color="blue"
                     accept="image/*,application/pdf"
                   />
@@ -1025,16 +1028,75 @@ const DocumentCard = ({ title, description, icon, type, document, onUpload, onTo
               <svg className={`w-8 h-8 text-${color}-600`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <div className="overflow-hidden">
-                <p className={`text-sm font-semibold text-${color}-900 truncate`}>Document actif</p>
-                <a href={fileUrl?.startsWith('http') ? fileUrl : `http://localhost:5000${fileUrl}`} target="_blank" rel="noopener noreferrer" className={`text-xs text-${color}-600 hover:underline truncate block`}>
-                  Voir le fichier
-                </a>
+              <div className="flex-1 overflow-hidden">
+                <p className={`text-sm font-semibold text-${color}-900`}>Document téléchargé</p>
+                <p className="text-xs text-gray-500 truncate">{fileUrl?.split('/').pop()}</p>
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2">
-              <label className="flex items-center gap-2 cursor-pointer">
+            {/* Action Buttons */}
+            <div className="grid grid-cols-1 gap-2 pt-2">
+              {/* View Button */}
+              <button
+                onClick={() => {
+                  const url = fileUrl?.startsWith('http') ? fileUrl : `${BASE_URL}${fileUrl}`;
+                  console.log('Opening document:', url);
+                  window.open(url, '_blank');
+                }}
+                className="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                Voir
+              </button>
+
+              {/* Replace Button */}
+              <button
+                onClick={() => {
+                  const inputElement = document.getElementById(`file-input-${type}`);
+                  console.log('Replace button clicked, input element:', inputElement);
+                  inputElement?.click();
+                }}
+                className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                Remplacer
+              </button>
+
+              {/* Delete Button */}
+              <button
+                onClick={() => {
+                  console.log('Delete button clicked');
+                  if (onDelete) onDelete();
+                }}
+                className="bg-red-500 hover:bg-red-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+                Supprimer
+              </button>
+            </div>
+
+            {/* Hidden file input for replace functionality */}
+            <input
+              id={`file-input-${type}`}
+              type="file"
+              accept={accept}
+              onChange={(e) => {
+                if (e.target.files[0]) {
+                  onUpload(e.target.files[0]);
+                  e.target.value = ''; // Reset input
+                }
+              }}
+              className="hidden"
+            />
+
+            <div className="space-y-3 pt-4 border-t border-gray-200">
+              {/* Visibility Toggle */}
+              <label className="flex items-center justify-between cursor-pointer group">
+                <span className="text-xs font-medium text-gray-600">Visible sur profil public</span>
                 <div className="relative inline-flex items-center cursor-pointer">
                   <input
                     type="checkbox"
@@ -1044,20 +1106,23 @@ const DocumentCard = ({ title, description, icon, type, document, onUpload, onTo
                   />
                   <div className={`w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-${color}-600`}></div>
                 </div>
-                <span className="text-xs font-medium text-gray-600">Visible</span>
               </label>
 
-              {isDeletable && (
-                <button
-                  onClick={onDelete}
-                  className="text-red-500 hover:text-red-700 text-xs font-medium flex items-center gap-1"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                  Supprimer
-                </button>
-              )}
+              {/* Downloadable Toggle */}
+              <label className="flex items-center justify-between cursor-pointer group">
+                <span className="text-xs font-medium text-gray-600">Téléchargeable</span>
+                <div className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={document.is_downloadable}
+                    onChange={() => onToggle(document.id, 'is_downloadable', document.is_downloadable)}
+                    className="sr-only peer"
+                  />
+                  <div className={`w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-${color}-600`}></div>
+                </div>
+              </label>
+
+
             </div>
           </div>
         ) : (
@@ -1072,6 +1137,7 @@ const DocumentCard = ({ title, description, icon, type, document, onUpload, onTo
             <label className={`cursor-pointer bg-white text-${color}-600 px-4 py-2 rounded-lg border border-${color}-200 text-sm font-semibold hover:bg-${color}-50 transition-colors shadow-sm`}>
               Choisir un fichier
               <input
+                id={`file-input-${type}`}
                 type="file"
                 accept={accept}
                 onChange={(e) => onUpload(e.target.files[0])}

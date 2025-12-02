@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { collaborationAPI } from '../services/api';
+import { collaborationAPI, BASE_URL } from '../services/api';
 import { useToast } from '../components/ToastContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -323,7 +323,7 @@ const TrainerDashboard = () => {
                     </div>
                     <div className="flex gap-2">
                       <a
-                        href={`http://localhost:5000/${doc.file_path}`}
+                        href={`${BASE_URL}/${doc.file_path}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn-secondary text-sm"

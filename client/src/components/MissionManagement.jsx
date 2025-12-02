@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { BASE_URL } from '../services/api';
 
 const MissionManagement = () => {
   const [missions, setMissions] = useState([]);
@@ -25,7 +26,7 @@ const MissionManagement = () => {
   const fetchMissions = async () => {
     try {
       setLoading(true);
-      const response = await axios.get('http://localhost:5000/api/missions/company/my-missions');
+      const response = await axios.get(`${BASE_URL}/api/missions/company/my-missions`);
       setMissions(response.data.missions);
       setUserPlan(response.data.userPlan);
       setCanCreateMore(response.data.canCreateMore);
@@ -53,7 +54,7 @@ const MissionManagement = () => {
         tags: tagsArray.length > 0 ? tagsArray : null
       };
 
-      await axios.post('http://localhost:5000/api/missions', payload);
+      await axios.post(`${BASE_URL}/api/missions`, payload);
       
       // Reset form and close modal
       setFormData({
@@ -89,7 +90,7 @@ const MissionManagement = () => {
     }
 
     try {
-      await axios.delete(`http://localhost:5000/api/missions/${missionId}`);
+      await axios.delete(`${BASE_URL}/api/missions/${missionId}`);
       fetchMissions();
       alert('Mission supprimée avec succès');
     } catch (error) {

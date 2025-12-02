@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import StatutAbonnementCard from '../components/StatutAbonnementCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
-import api, { trainersAPI } from '../services/api';
+import api, { trainersAPI, BASE_URL } from '../services/api';
 import TrainingModal from '../components/TrainingModal';
 import TrainerProfileModal from '../components/TrainerProfileModal';
 
@@ -115,7 +115,7 @@ const CompanyProfile = () => {
           // Convert relative logo URLs to absolute URLs
           let logoUrl = c.logo_url || prev.logoUrl;
           if (logoUrl && !logoUrl.startsWith('http')) {
-            logoUrl = `http://localhost:5000${logoUrl}`;
+            logoUrl = `${BASE_URL}${logoUrl}`;
           }
 
           return {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { trainersAPI } from '../services/api';
+import { trainersAPI, BASE_URL } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './ToastContext';
 
@@ -302,7 +302,7 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                           </div>
                           {doc.is_downloadable ? (
                             <a
-                              href={doc.file_url.startsWith('http') ? doc.file_url : `http://localhost:5000${doc.file_url}`}
+                              href={doc.file_url.startsWith('http') ? doc.file_url : `${BASE_URL}${doc.file_url}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-100 rounded-lg transition-colors"

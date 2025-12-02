@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { BASE_URL } from '../services/api';
 
 const Missions = () => {
   const navigate = useNavigate();
@@ -39,7 +40,7 @@ const Missions = () => {
   const fetchMissions = async () => {
     try {
       setLoading(true);
-      const response = await axios.get('http://localhost:5000/api/missions');
+      const response = await axios.get(`${BASE_URL}/api/missions`);
       setMissions(response.data.missions);
       setUserPlan(response.data.userPlan);
       setMissionCount(response.data.missionCount || 0);
@@ -56,7 +57,7 @@ const Missions = () => {
 
   const fetchCompanyMissionCount = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/missions/my-missions');
+      const response = await axios.get(`${BASE_URL}/api/missions/my-missions`);
       setMissionCount(response.data.missionCount || 0);
       setUserPlan(response.data.userPlan || 'free');
     } catch (error) {
@@ -76,7 +77,7 @@ const Missions = () => {
     try {
       const tagsArray = formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag);
 
-      await axios.post('http://localhost:5000/api/missions', {
+      await axios.post(`${BASE_URL}/api/missions`, {
         ...formData,
         tags: tagsArray
       });
@@ -129,7 +130,7 @@ const Missions = () => {
     try {
       setModalLoading(true);
       setShowModal(true);
-      const response = await axios.get(`http://localhost:5000/api/missions/${mission.id}`);
+      const response = await axios.get(`${BASE_URL}/api/missions/${mission.id}`);
       setSelectedMission(response.data.mission);
     } catch (error) {
       console.error('Failed to fetch mission details:', error);

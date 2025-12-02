@@ -512,6 +512,18 @@ router.get('/profile/documents-list', authenticate, async (req, res) => {
       return res.status(403).json({ error: 'Only trainers can access documents' });
     }
 
+    // Get trainer ID from trainers table
+    const trainerResult = await pool.query(
+      'SELECT id FROM trainers WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (trainerResult.rows.length === 0) {
+      return res.json({ success: true, documents: [] });
+    }
+
+    const trainerId = trainerResult.rows[0].id;
+
     const result = await pool.query(
       `SELECT * FROM trainer_documents 
        WHERE trainer_id = $1 
@@ -523,7 +535,7 @@ router.get('/profile/documents-list', authenticate, async (req, res) => {
           ELSE 4
         END,
         created_at DESC`,
-      [req.user.id]
+      [trainerId]
     );
 
     res.json({ success: true, documents: result.rows });
@@ -550,6 +562,18 @@ router.post('/profile/documents/upload', authenticate, upload.single('file'), as
       return res.status(400).json({ error: 'Document type is required' });
     }
 
+    // Get trainer ID from trainers table
+    const trainerResult = await pool.query(
+      'SELECT id FROM trainers WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (trainerResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer profile not found' });
+    }
+
+    const trainerId = trainerResult.rows[0].id;
+
     const filePath = `/uploads/documents/${req.file.filename}`;
     const isVisible = is_visible === 'true';
     const isDownloadable = is_downloadable === 'true';
@@ -559,7 +583,7 @@ router.post('/profile/documents/upload', authenticate, upload.single('file'), as
     if (['cv_standard', 'cv_malek', 'badge_malek'].includes(type)) {
       await pool.query(
         `DELETE FROM trainer_documents WHERE trainer_id = $1 AND type = $2`,
-        [req.user.id, type]
+        [trainerId, type]
       );
     }
 
@@ -568,7 +592,7 @@ router.post('/profile/documents/upload', authenticate, upload.single('file'), as
        (trainer_id, type, title, file_url, is_visible, is_downloadable, created_at, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
        RETURNING *`,
-      [req.user.id, type, title || null, filePath, isVisible, isDownloadable]
+      [trainerId, type, title || null, filePath, isVisible, isDownloadable]
     );
 
     res.json({
@@ -593,6 +617,18 @@ router.put('/profile/documents/:id', authenticate, async (req, res) => {
     const { id } = req.params;
     const { is_visible, is_downloadable } = req.body;
 
+    // Get trainer ID from trainers table
+    const trainerResult = await pool.query(
+      'SELECT id FROM trainers WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (trainerResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer profile not found' });
+    }
+
+    const trainerId = trainerResult.rows[0].id;
+
     const result = await pool.query(
       `UPDATE trainer_documents 
        SET is_visible = COALESCE($1, is_visible),
@@ -600,7 +636,7 @@ router.put('/profile/documents/:id', authenticate, async (req, res) => {
            updated_at = NOW()
        WHERE id = $3 AND trainer_id = $4
        RETURNING *`,
-      [is_visible, is_downloadable, id, req.user.id]
+      [is_visible, is_downloadable, id, trainerId]
     );
 
     if (result.rows.length === 0) {
@@ -628,11 +664,23 @@ router.delete('/profile/documents/:id', authenticate, async (req, res) => {
 
     const { id } = req.params;
 
+    // Get trainer ID from trainers table
+    const trainerResult = await pool.query(
+      'SELECT id FROM trainers WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (trainerResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer profile not found' });
+    }
+
+    const trainerId = trainerResult.rows[0].id;
+
     const result = await pool.query(
       `DELETE FROM trainer_documents 
        WHERE id = $1 AND trainer_id = $2
        RETURNING *`,
-      [id, req.user.id]
+      [id, trainerId]
     );
 
     if (result.rows.length === 0) {
