@@ -25,232 +25,426 @@ const Home = () => {
   }, []);
 
   const stats = [
-    { value: '1,000,000+', label: 'Apprenants', icon: '👥', color: 'from-blue-500 to-blue-600' },
-    { value: '29,000+', label: 'Formateurs', icon: '🎓', color: 'from-purple-500 to-purple-600' },
-    { value: '45,000+', label: 'Formations', icon: '📚', color: 'from-pink-500 to-pink-600' },
-    { value: '36,000+', label: 'Entreprises', icon: '🏢', color: 'from-orange-500 to-orange-600' },
-    { value: '30,000+', label: 'Certifications', icon: '🏆', color: 'from-green-500 to-green-600' }
+    { value: '1M+', label: 'Apprenants', icon: '👥', color: 'from-blue-500 to-cyan-500' },
+    { value: '29K+', label: 'Formateurs', icon: '🎓', color: 'from-purple-500 to-pink-500' },
+    { value: '45K+', label: 'Formations', icon: '📚', color: 'from-violet-500 to-purple-500' },
+    { value: '36K+', label: 'Entreprises', icon: '🏢', color: 'from-amber-500 to-orange-500' },
+    { value: '30K+', label: 'Certifications', icon: '🏆', color: 'from-emerald-500 to-green-500' }
   ];
 
   return (
-    <div className="min-h-screen bg-white">
-      {/* Hero Section */}
-      <section className="relative bg-gradient-to-br from-indigo-50 via-white to-purple-50 overflow-hidden">
-        <div className="absolute inset-0 bg-grid-pattern opacity-5"></div>
-        <div className="container mx-auto px-8 sm:px-12 lg:px-16 py-24 relative">
-          <div className="text-center max-w-6xl mx-auto">
-            <h1 className="text-6xl md:text-7xl lg:text-8xl font-extrabold mb-8">
-              <span className="text-gray-900">Plateforme de formation professionnelle,</span>
-              <br />
-              <span className="bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-                accessible & moderne
-              </span>
-            </h1>
-            <p className="text-2xl md:text-3xl text-gray-600 mb-10 leading-relaxed">
-              Accélérez la compétitivité de vos équipes et développez les capacités de formation
-              dans la nouvelle économie avec des programmes sur-mesure.
-            </p>
+    <div className="min-h-screen bg-white overflow-hidden font-sans">
+      {/* Hero Section with Premium Design */}
+      <section className="relative min-h-screen flex items-center overflow-hidden bg-gradient-to-br from-slate-950 via-purple-950 to-slate-900">
+        {/* Ambient Background Effects */}
+        <div className="absolute inset-0">
+          <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl animate-pulse"></div>
+          <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl animate-pulse" style={{animationDelay: '1s'}}></div>
+          <div className="absolute top-1/2 left-1/2 w-80 h-80 bg-pink-500/10 rounded-full blur-3xl animate-pulse" style={{animationDelay: '2s'}}></div>
+        </div>
 
-            {/* CTA Buttons */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl mx-auto mb-16">
-              <button
-                onClick={() => navigate('/formations')}
-                className="flex items-center justify-center gap-3 px-8 py-5 bg-[#6366f1] text-white rounded-xl font-semibold text-lg shadow-lg hover:bg-[#4f46e5] transition-all duration-300 transform hover:-translate-y-1"
-              >
-                <span className="text-2xl">🔔</span>
-                <span>Explorer nos formations</span>
-              </button>
+        {/* Grid Pattern Overlay */}
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.02)_1px,transparent_1px)] bg-[size:50px_50px] [mask-image:radial-gradient(ellipse_80%_50%_at_50%_50%,#000_70%,transparent_100%)]"></div>
 
-              <button
-                onClick={() => navigate('/formateurs')}
-                className="flex items-center justify-center gap-3 px-8 py-5 bg-[#8b5cf6] text-white rounded-xl font-semibold text-lg shadow-lg hover:bg-[#7c3aed] transition-all duration-300 transform hover:-translate-y-1"
-              >
-                <span className="text-2xl">👤</span>
-                <span>Trouver des formateurs</span>
-              </button>
+        <div className="container mx-auto px-6 sm:px-12 lg:px-20 relative z-10">
+          <div className="max-w-7xl mx-auto">
+            {/* Trust Badge */}
+            <div className="mb-12 animate-fade-in">
+              <div className="inline-flex items-center gap-3 px-5 py-2.5 bg-white/5 backdrop-blur-xl rounded-full border border-white/10 shadow-xl">
+                <div className="flex items-center gap-2">
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                  </span>
+                  <span className="text-sm font-bold text-emerald-400">ACTIF</span>
+                </div>
+                <div className="w-px h-4 bg-white/10"></div>
+                <span className="text-sm font-semibold text-white/90">Plateforme #1 en Tunisie</span>
+              </div>
+            </div>
 
-              <button
-                onClick={() => navigate('/missions')}
-                className="flex items-center justify-center gap-3 px-8 py-5 bg-white text-gray-700 border border-gray-200 rounded-xl font-semibold text-lg shadow-sm hover:bg-gray-50 transition-all duration-300 transform hover:-translate-y-1"
-              >
-                <span className="text-2xl">🔍</span>
-                <span>Rechercher une mission</span>
-              </button>
+            <div className="grid lg:grid-cols-2 gap-16 items-center">
+              {/* Left Column - Content */}
+              <div className="space-y-8">
+                <div className="space-y-6">
+                  <h2 className="text-6xl lg:text-7xl xl:text-8xl font-black leading-[1.1] text-white">
+                    Transformez
+                    <span className="block bg-gradient-to-r from-purple-400 via-pink-400 to-orange-400 bg-clip-text text-transparent">
+                      Votre Avenir
+                    </span>
+                  </h2>
+                  <p className="text-xl lg:text-2xl text-slate-300 leading-relaxed font-light max-w-2xl">
+                    La plateforme la plus complète pour la <span className="text-purple-400 font-semibold">formation professionnelle</span> en Tunisie. Développez vos compétences avec les meilleurs experts.
+                  </p>
+                </div>
 
-              <button
-                onClick={() => navigate('/register')}
-                className="flex items-center justify-center gap-3 px-8 py-5 bg-[#eff0ff] text-[#6366f1] border border-[#e0e7ff] rounded-xl font-semibold text-lg shadow-sm hover:bg-[#e0e7ff] transition-all duration-300 transform hover:-translate-y-1"
-              >
-                <span className="text-2xl">🖊️</span>
-                <span>Déposer votre CV</span>
-              </button>
+                {/* CTA Buttons */}
+                <div className="flex flex-wrap gap-4">
+                  <button
+                    onClick={() => navigate('/formations')}
+                    className="group relative px-8 py-4 bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl font-bold text-lg text-white shadow-2xl shadow-purple-500/50 hover:shadow-purple-500/70 transform hover:scale-105 transition-all duration-300 overflow-hidden"
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-r from-purple-400 to-pink-400 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                    <div className="relative flex items-center gap-3">
+                      <span>Explorer les formations</span>
+                      <svg className="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M17 8l4 4m0 0l-4 4m4-4H3" />
+                      </svg>
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => navigate('/formateurs')}
+                    className="px-8 py-4 bg-white/5 backdrop-blur-xl border-2 border-white/20 rounded-2xl font-bold text-lg text-white hover:bg-white/10 transition-all duration-300"
+                  >
+                    Nos formateurs
+                  </button>
+                </div>
+
+                {/* Mini Stats */}
+                <div className="flex flex-wrap gap-8 pt-4">
+                  <div className="space-y-1">
+                    <div className="text-3xl font-black text-white">29,000+</div>
+                    <div className="text-sm text-slate-400 font-medium">Formateurs experts</div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-3xl font-black text-white">45,000+</div>
+                    <div className="text-sm text-slate-400 font-medium">Formations disponibles</div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1">
+                      <span className="text-3xl font-black text-white">4.9</span>
+                      <div className="flex text-amber-400 text-xl">★★★★★</div>
+                    </div>
+                    <div className="text-sm text-slate-400 font-medium">Note moyenne</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column - Visual Element */}
+              <div className="relative hidden lg:block">
+                <div className="relative">
+                  {/* Main Card */}
+                  <div className="relative bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-2xl border border-white/20 rounded-3xl p-8 shadow-2xl">
+                    <div className="space-y-6">
+                      {/* Header */}
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl"></div>
+                          <div>
+                            <div className="h-3 w-24 bg-white/20 rounded"></div>
+                            <div className="h-2 w-16 bg-white/10 rounded mt-1"></div>
+                          </div>
+                        </div>
+                        <div className="px-3 py-1 bg-emerald-500/20 border border-emerald-500/30 rounded-full text-xs font-bold text-emerald-400">
+                          EN LIGNE
+                        </div>
+                      </div>
+
+                      {/* Progress Bars */}
+                      {[80, 95, 70].map((width, i) => (
+                        <div key={i} className="space-y-2">
+                          <div className="flex justify-between text-sm">
+                            <span className="text-white/60">Module {i + 1}</span>
+                            <span className="text-white/90 font-bold">{width}%</span>
+                          </div>
+                          <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                            <div 
+                              className="h-full bg-gradient-to-r from-purple-500 to-pink-500 rounded-full transition-all duration-1000"
+                              style={{width: `${width}%`}}
+                            ></div>
+                          </div>
+                        </div>
+                      ))}
+
+                      {/* Stats Grid */}
+                      <div className="grid grid-cols-3 gap-4 pt-4">
+                        {['12h', '8/12', '856'].map((stat, i) => (
+                          <div key={i} className="text-center p-3 bg-white/5 rounded-xl border border-white/10">
+                            <div className="text-2xl font-black text-white">{stat}</div>
+                            <div className="text-xs text-white/50 font-medium mt-1">
+                              {i === 0 ? 'Total' : i === 1 ? 'Modules' : 'Points'}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Floating Elements */}
+                  <div className="absolute -top-6 -right-6 w-24 h-24 bg-gradient-to-br from-amber-400 to-orange-500 rounded-2xl shadow-2xl shadow-orange-500/50 flex items-center justify-center transform rotate-12 hover:rotate-0 transition-transform duration-300">
+                    <span className="text-4xl">🏆</span>
+                  </div>
+                  <div className="absolute -bottom-6 -left-6 w-20 h-20 bg-gradient-to-br from-blue-400 to-cyan-500 rounded-2xl shadow-2xl shadow-blue-500/50 flex items-center justify-center transform -rotate-12 hover:rotate-0 transition-transform duration-300">
+                    <span className="text-3xl">📚</span>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Stats Bar */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mt-20">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-20">
               {stats.map((stat, idx) => (
-                <div key={idx} className="bg-white rounded-3xl p-8 shadow-lg hover:shadow-xl transition-shadow duration-300 border border-gray-100">
-                  <div className={`text-5xl mb-3 bg-gradient-to-r ${stat.color} bg-clip-text`}>
-                    {stat.icon}
+                <div 
+                  key={idx} 
+                  className="relative group cursor-pointer"
+                >
+                  <div className="absolute inset-0 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-2xl blur-xl group-hover:blur-2xl transition-all duration-300"></div>
+                  <div className="relative bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6 hover:bg-white/10 transition-all duration-300">
+                    <div className="text-4xl mb-2">{stat.icon}</div>
+                    <div className="text-2xl font-black text-white mb-1">{stat.value}</div>
+                    <div className="text-sm text-slate-400 font-medium">{stat.label}</div>
                   </div>
-                  <div className={`text-3xl font-bold bg-gradient-to-r ${stat.color} bg-clip-text text-transparent mb-2`}>
-                    {stat.value}
-                  </div>
-                  <div className="text-base text-gray-600 font-medium">{stat.label}</div>
                 </div>
               ))}
             </div>
           </div>
         </div>
+
+        {/* Scroll Indicator */}
+        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 animate-bounce">
+          <div className="flex flex-col items-center gap-2 text-white/50">
+            <span className="text-xs font-medium">Défiler</span>
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+            </svg>
+          </div>
+        </div>
       </section>
 
-      {/* Organisme de Formation Section */}
-      {(content.organisme?.is_visible !== false) && (
-        <section className="py-20 bg-gradient-to-br from-gray-50 to-indigo-50">
-          <div className="container mx-auto px-8 sm:px-12 lg:px-16">
-            <div className="grid md:grid-cols-2 gap-12 items-center">
-              <div className="relative">
-                <div className="absolute -inset-4 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-3xl opacity-20 blur-2xl"></div>
-                <div className="relative bg-white rounded-3xl p-16 shadow-2xl overflow-hidden">
-                  {content.organisme?.image_url ? (
-                    <img
-                      src={content.organisme.image_url}
-                      alt="Organisme de Formation"
-                      className="absolute inset-0 w-full h-full object-cover opacity-20"
-                    />
-                  ) : null}
-                  <div className="relative z-10">
-                    <div className="text-8xl mb-8">🏢</div>
-                    <h3 className="text-4xl font-bold text-gray-900 mb-6">Organisme de Formation</h3>
-                    <p className="text-gray-600 text-xl leading-relaxed">
-                      {content.organisme?.description || 'Les formateurs sont notre ressource essentielle !'}
-                    </p>
-                  </div>
-                </div>
+      {/* Trust Indicators */}
+      <section className="py-16 bg-gradient-to-r from-slate-50 to-purple-50/30 border-y border-slate-200">
+        <div className="container mx-auto px-6">
+          <div className="flex flex-wrap items-center justify-center gap-12">
+            <div className="flex items-center gap-4">
+              <div className="flex -space-x-3">
+                {[1,2,3,4,5].map(i => (
+                  <div key={i} className={`w-12 h-12 rounded-full border-4 border-white shadow-lg bg-gradient-to-br ${
+                    i % 3 === 0 ? 'from-purple-400 to-pink-400' : i % 2 === 0 ? 'from-blue-400 to-cyan-400' : 'from-amber-400 to-orange-400'
+                  }`}></div>
+                ))}
               </div>
               <div>
-                <h2 className="text-5xl font-bold text-gray-900 mb-8">
-                  {content.organisme?.title || 'Vous êtes un Organisme de Formation ?'}
-                </h2>
-                <p className="text-2xl text-indigo-600 font-semibold mb-8">
-                  Trouvez des Formateurs Expert
-                </p>
-                <ul className="space-y-6 mb-10">
-                  <li className="flex items-start">
-                    <span className="text-3xl mr-4">✓</span>
-                    <span className="text-gray-700 text-xl">Les formateurs sont notre ressource essentielle !</span>
-                  </li>
-                  <li className="flex items-start">
-                    <span className="text-3xl mr-4">✓</span>
-                    <span className="text-gray-700 text-xl">Accès à un réseau de formateurs qualifiés</span>
-                  </li>
-                </ul>
+                <div className="text-2xl font-black text-slate-900">1,000,000+</div>
+                <div className="text-sm text-slate-600 font-medium">Utilisateurs actifs</div>
+              </div>
+            </div>
+            <div className="w-px h-12 bg-slate-300 hidden md:block"></div>
+            <div className="text-center">
+              <div className="flex items-center gap-2 justify-center mb-1">
+                <div className="flex text-amber-500 text-2xl">
+                  {[1,2,3,4,5].map(i => <span key={i}>★</span>)}
+                </div>
+              </div>
+              <div className="text-2xl font-black text-slate-900">4.9/5</div>
+              <div className="text-sm text-slate-600 font-medium">10,000+ avis</div>
+            </div>
+            <div className="w-px h-12 bg-slate-300 hidden md:block"></div>
+            <div className="text-center">
+              <div className="text-2xl font-black text-slate-900">🏆 Certifié</div>
+              <div className="text-sm text-slate-600 font-medium">Organisme agréé</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Organisme Section - Premium */}
+      {(content.organisme?.is_visible !== false) && (
+        <section className="py-32 bg-white relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-1/3 h-full bg-gradient-to-l from-purple-50 to-transparent"></div>
+          <div className="container mx-auto px-6 sm:px-12 lg:px-20 relative z-10">
+            <div className="grid lg:grid-cols-2 gap-20 items-center max-w-7xl mx-auto">
+              <div className="space-y-8">
+                <div className="inline-flex items-center gap-2 px-4 py-2 bg-purple-100 rounded-full">
+                  <span className="text-2xl">🏢</span>
+                  <span className="text-sm font-bold text-purple-600 uppercase tracking-wide">Pour les Organismes</span>
+                </div>
+                
+                <div className="space-y-6">
+                  <h2 className="text-5xl lg:text-6xl font-black text-slate-900 leading-tight">
+                    Trouvez les
+                    <span className="block text-transparent bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text">
+                      Meilleurs Formateurs
+                    </span>
+                  </h2>
+                  <p className="text-xl text-slate-600 leading-relaxed">
+                    Accédez à notre réseau exclusif de <span className="font-bold text-purple-600">29,000+ formateurs</span> experts et certifiés.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  {[
+                    { icon: '⚡', title: 'Matching Intelligent', desc: 'Trouvez le formateur parfait en quelques clics' },
+                    { icon: '🎯', title: 'Profils Vérifiés', desc: 'Tous nos formateurs sont certifiés et évalués' },
+                    { icon: '📊', title: 'Dashboard Complet', desc: 'Gérez vos formations en temps réel' }
+                  ].map((feature, i) => (
+                    <div key={i} className="flex gap-4 p-5 rounded-2xl hover:bg-purple-50 transition-all duration-300 cursor-pointer group">
+                      <div className="w-14 h-14 flex-shrink-0 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl flex items-center justify-center text-3xl group-hover:scale-110 transition-transform duration-300">
+                        {feature.icon}
+                      </div>
+                      <div>
+                        <div className="text-lg font-black text-slate-900 mb-1">{feature.title}</div>
+                        <div className="text-slate-600">{feature.desc}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
                 <button
                   onClick={() => navigate(content.organisme?.button_link || '/formateurs')}
-                  className="px-12 py-5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
+                  className="group px-8 py-4 bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl font-bold text-lg text-white shadow-xl shadow-purple-500/30 hover:shadow-2xl hover:shadow-purple-500/50 transform hover:scale-105 transition-all duration-300"
                 >
-                  🔍 {content.organisme?.button_text || 'Rechercher des formateurs'}
+                  <div className="flex items-center gap-3">
+                    <span>Commencer maintenant</span>
+                    <svg className="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
+                    </svg>
+                  </div>
                 </button>
               </div>
-            </div>
-          </div>
-        </section>
-      )}
 
-      {/* Formateur Section */}
-      {(content.trainer?.is_visible !== false) && (
-        <section className="py-20 bg-white">
-          <div className="container mx-auto px-8 sm:px-12 lg:px-16">
-            <div className="grid md:grid-cols-2 gap-12 items-center">
-              <div className="order-2 md:order-1">
-                <h2 className="text-5xl font-bold text-gray-900 mb-8">
-                  {content.trainer?.title || 'Vous êtes Formateur ?'}
-                </h2>
-                <p className="text-2xl text-indigo-600 font-semibold mb-8">
-                  Rejoignez notre réseau national
-                </p>
-                <p className="text-gray-600 text-xl mb-10 leading-relaxed">
-                  {content.trainer?.description || 'Inscrivez-vous et rejoignez notre réseau de formateurs experts pour accéder à des opportunités exclusives et développer votre activité.'}
-                </p>
-                <div className="space-y-6 mb-10">
-                  <p className="text-gray-700 text-xl font-medium">Nous avons des milliers pour vous !</p>
-                </div>
-                <button
-                  onClick={() => navigate(content.trainer?.button_link || '/register')}
-                  className="px-12 py-5 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-full font-semibold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
-                >
-                  📝 {content.trainer?.button_text || 'Rejoindre le réseau'}
-                </button>
-              </div>
-              <div className="order-1 md:order-2 relative">
-                <div className="absolute -inset-4 bg-gradient-to-r from-purple-500 to-pink-500 rounded-3xl opacity-20 blur-2xl"></div>
-                <div className="relative bg-gradient-to-br from-purple-50 to-pink-50 rounded-3xl p-16 shadow-2xl overflow-hidden">
-                  {content.trainer?.image_url ? (
-                    <img
-                      src={content.trainer.image_url}
-                      alt="Formateur"
-                      className="absolute inset-0 w-full h-full object-cover opacity-20"
-                    />
-                  ) : null}
-                  <div className="relative z-10">
-                    <div className="text-8xl mb-8">👨‍🏫</div>
-                    <h3 className="text-4xl font-bold text-gray-900 mb-6">Formateurs Experts</h3>
-                    <p className="text-gray-600 text-xl leading-relaxed">
-                      Partagez votre expertise et développez votre réseau professionnel.
-                    </p>
+              <div className="relative">
+                <div className="aspect-square bg-gradient-to-br from-purple-500 via-pink-500 to-orange-500 rounded-[3rem] p-1 shadow-2xl shadow-purple-500/30">
+                  <div className="w-full h-full bg-white rounded-[2.8rem] p-12 flex flex-col items-center justify-center">
+                    <div className="text-8xl mb-6">👥</div>
+                    <div className="text-center">
+                      <div className="text-5xl font-black text-slate-900 mb-2">29,000+</div>
+                      <div className="text-xl text-slate-600 font-semibold">Formateurs Experts</div>
+                    </div>
                   </div>
                 </div>
+                <div className="absolute -bottom-8 -right-8 w-40 h-40 bg-gradient-to-br from-amber-400 to-orange-500 rounded-3xl blur-2xl opacity-40"></div>
               </div>
             </div>
           </div>
         </section>
       )}
 
-      {/* Browse Formations Section */}
-      <section className="py-20 bg-gradient-to-br from-indigo-50 to-purple-50">
-        <div className="container mx-auto px-8 sm:px-12 lg:px-16">
-          <div className="text-center mb-16">
-            <h2 className="text-5xl font-bold text-gray-900 mb-6">
-              Nos dernières formations
+      {/* Formateur Section - Premium */}
+      {(content.trainer?.is_visible !== false) && (
+        <section className="py-32 bg-gradient-to-br from-slate-50 to-purple-50/30 relative overflow-hidden">
+          <div className="absolute bottom-0 left-0 w-1/3 h-full bg-gradient-to-r from-pink-100/50 to-transparent"></div>
+          <div className="container mx-auto px-6 sm:px-12 lg:px-20 relative z-10">
+            <div className="grid lg:grid-cols-2 gap-20 items-center max-w-7xl mx-auto">
+              <div className="relative order-2 lg:order-1">
+                <div className="aspect-square bg-gradient-to-br from-pink-500 via-purple-500 to-indigo-500 rounded-[3rem] p-1 shadow-2xl shadow-pink-500/30">
+                  <div className="w-full h-full bg-white rounded-[2.8rem] p-12 flex flex-col items-center justify-center">
+                    <div className="text-8xl mb-6">🎓</div>
+                    <div className="text-center">
+                      <div className="text-5xl font-black text-slate-900 mb-2">Rejoignez-nous</div>
+                      <div className="text-xl text-slate-600 font-semibold">Développez votre activité</div>
+                    </div>
+                  </div>
+                </div>
+                <div className="absolute -top-8 -left-8 w-40 h-40 bg-gradient-to-br from-blue-400 to-cyan-500 rounded-3xl blur-2xl opacity-40"></div>
+              </div>
+
+              <div className="space-y-8 order-1 lg:order-2">
+                <div className="inline-flex items-center gap-2 px-4 py-2 bg-pink-100 rounded-full">
+                  <span className="text-2xl">👨‍🏫</span>
+                  <span className="text-sm font-bold text-pink-600 uppercase tracking-wide">Pour les Formateurs</span>
+                </div>
+                
+                <div className="space-y-6">
+                  <h2 className="text-5xl lg:text-6xl font-black text-slate-900 leading-tight">
+                    Développez
+                    <span className="block text-transparent bg-gradient-to-r from-pink-600 to-purple-600 bg-clip-text">
+                      Votre Expertise
+                    </span>
+                  </h2>
+                  <p className="text-xl text-slate-600 leading-relaxed">
+                    Rejoignez <span className="font-bold text-pink-600">29,000+ formateurs</span> et accédez à des milliers d'opportunités.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  {[
+                    { icon: '💼', title: 'Missions Illimitées', desc: 'Accédez à des milliers d\'opportunités' },
+                    { icon: '📈', title: 'Croissance Garantie', desc: 'Développez votre réseau professionnel' },
+                    { icon: '💰', title: 'Revenus Optimisés', desc: 'Maximisez votre potentiel de gains' }
+                  ].map((feature, i) => (
+                    <div key={i} className="flex gap-4 p-5 rounded-2xl hover:bg-pink-50 transition-all duration-300 cursor-pointer group">
+                      <div className="w-14 h-14 flex-shrink-0 bg-gradient-to-br from-pink-500 to-purple-500 rounded-xl flex items-center justify-center text-3xl group-hover:scale-110 transition-transform duration-300">
+                        {feature.icon}
+                      </div>
+                      <div>
+                        <div className="text-lg font-black text-slate-900 mb-1">{feature.title}</div>
+                        <div className="text-slate-600">{feature.desc}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  onClick={() => navigate(content.trainer?.button_link || '/register')}
+                  className="group px-8 py-4 bg-gradient-to-r from-pink-600 to-purple-600 rounded-2xl font-bold text-lg text-white shadow-xl shadow-pink-500/30 hover:shadow-2xl hover:shadow-pink-500/50 transform hover:scale-105 transition-all duration-300"
+                >
+                  <div className="flex items-center gap-3">
+                    <span>Rejoindre maintenant</span>
+                    <svg className="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
+                    </svg>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Formations Section - Modern Grid */}
+      <section className="py-32 bg-white">
+        <div className="container mx-auto px-6 sm:px-12 lg:px-20">
+          <div className="text-center mb-20 max-w-3xl mx-auto">
+            <div className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-100 rounded-full mb-6">
+              <span className="text-2xl">📚</span>
+              <span className="text-sm font-bold text-indigo-600 uppercase tracking-wide">Nos Formations</span>
+            </div>
+            <h2 className="text-5xl lg:text-6xl font-black text-slate-900 mb-6">
+              Formations Populaires
             </h2>
-            <p className="text-2xl text-indigo-600 font-semibold">
-              Parcourir Nos Formations
+            <p className="text-xl text-slate-600">
+              Découvrez notre sélection de formations les plus demandées
             </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-10 mb-16">
-            {formations.map((formation, idx) => (
-              <div key={formation.id} className="group bg-white rounded-3xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2">
-                <div className="h-64 bg-gradient-to-br from-indigo-400 to-purple-500 relative overflow-hidden">
+          <div className="grid md:grid-cols-3 gap-8 mb-16 max-w-7xl mx-auto">
+            {formations.map((formation) => (
+              <div 
+                key={formation.id} 
+                className="group relative bg-white rounded-3xl overflow-hidden border-2 border-slate-100 hover:border-purple-200 shadow-lg hover:shadow-2xl transition-all duration-500 cursor-pointer"
+              >
+                <div className="h-64 bg-gradient-to-br from-purple-400 to-pink-400 relative overflow-hidden">
                   {formation.cover_image ? (
                     <img
                       src={formation.cover_image}
                       alt={formation.title}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                       onError={e => { e.target.style.display = 'none'; }}
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-white text-6xl">
+                    <div className="w-full h-full flex items-center justify-center text-white text-7xl">
                       📚
                     </div>
                   )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                  <div className="absolute top-4 right-4 px-3 py-1.5 bg-white/90 backdrop-blur-sm rounded-full text-xs font-black text-purple-600">
+                    NOUVEAU
+                  </div>
                 </div>
                 <div className="p-8">
-                  <h3 className="text-2xl font-bold text-gray-900 mb-4 line-clamp-2">
+                  <h3 className="text-2xl font-black text-slate-900 mb-4 line-clamp-2 group-hover:text-purple-600 transition-colors">
                     {formation.title}
                   </h3>
-                  <p className="text-gray-600 text-lg mb-6 line-clamp-3">
+                  <p className="text-slate-600 mb-6 line-clamp-3 leading-relaxed">
                     {formation.description || 'Formation professionnelle de qualité'}
                   </p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-base text-gray-500">Formation {idx + 1}</span>
-                    <button
-                      onClick={() => navigate('/formations')}
-                      className="px-8 py-3 bg-indigo-600 text-white rounded-full font-semibold text-lg hover:bg-indigo-700 transition-colors"
-                    >
-                      Voir plus
-                    </button>
-                  </div>
+                  <button
+                    onClick={() => navigate('/formations')}
+                    className="w-full px-6 py-3.5 bg-slate-900 text-white rounded-xl font-bold hover:bg-purple-600 transition-all duration-300 group-hover:shadow-lg"
+                  >
+                    Découvrir →
+                  </button>
                 </div>
               </div>
             ))}
@@ -259,166 +453,48 @@ const Home = () => {
           <div className="text-center">
             <button
               onClick={() => navigate('/formations')}
-              className="px-14 py-6 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-bold text-2xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
+              className="px-12 py-5 bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl font-black text-xl text-white shadow-xl shadow-purple-500/30 hover:shadow-2xl hover:shadow-purple-500/50 transform hover:scale-105 transition-all duration-300"
             >
-              📚 Voir toutes les formations
+              Voir toutes les formations →
             </button>
           </div>
         </div>
       </section>
 
-      {/* Appels d'Offres Section */}
-      {(content.tenders?.is_visible !== false) && (
-        <section className="py-20 bg-white">
-          <div className="container mx-auto px-8 sm:px-12 lg:px-16">
-            <div className="text-center mb-16">
-              <h2 className="text-5xl font-bold text-gray-900 mb-6">
-                {content.tenders?.title || 'Appel d\'Offres'}
-              </h2>
-              <p className="text-2xl text-gray-600">
-                Explorez les opportunités et publiez vos offres de formation, de recrutement, et de collaboration.
-              </p>
-            </div>
-
-            <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-3xl p-16 mb-12 shadow-xl overflow-hidden relative">
-              {content.tenders?.image_url ? (
-                <img
-                  src={content.tenders.image_url}
-                  alt="Appels d'Offres"
-                  className="absolute inset-0 w-full h-full object-cover opacity-10"
-                />
-              ) : null}
-              <div className="grid md:grid-cols-2 gap-12 items-center relative z-10">
-                <div>
-                  <h3 className="text-4xl font-bold text-gray-900 mb-6">
-                    Découvrez les opportunités
-                  </h3>
-                  <p className="text-gray-600 text-xl mb-8 leading-relaxed">
-                    {content.tenders?.description || 'Accédez à un large éventail d\'appels d\'offres et de consultations, et publiez vos propres offres pour trouver les meilleurs talents et partenaires.'}
-                  </p>
-                  <button
-                    onClick={() => navigate(content.tenders?.button_link || '/appels-offres')}
-                    className="px-12 py-5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
-                  >
-                    📢 {content.tenders?.button_text || 'Explorer les Appels d\'Offres'}
-                  </button>
-                </div>
-                <div className="relative">
-                  <div className="bg-white rounded-3xl p-12 shadow-lg">
-                    <div className="text-7xl mb-6">📋</div>
-                    <h4 className="text-2xl font-bold text-gray-900 mb-4">Opportunités disponibles</h4>
-                    <p className="text-gray-600 text-lg">Consultez et répondez aux appels d'offres en temps réel</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Popular Formations Section */}
-      <section className="py-20 bg-gradient-to-br from-gray-50 to-indigo-50">
-        <div className="container mx-auto px-8 sm:px-12 lg:px-16">
-          <div className="text-center mb-16">
-            <h2 className="text-5xl font-bold text-gray-900 mb-6">
-              Nos parcours & formations populaires
+      {/* Final CTA - Powerful */}
+      <section className="py-32 bg-gradient-to-br from-slate-950 via-purple-950 to-slate-900 relative overflow-hidden">
+        <div className="absolute inset-0">
+          <div className="absolute top-0 left-1/3 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl animate-pulse"></div>
+          <div className="absolute bottom-0 right-1/3 w-96 h-96 bg-pink-500/20 rounded-full blur-3xl animate-pulse" style={{animationDelay: '1s'}}></div>
+        </div>
+        <div className="container mx-auto px-6 text-center relative z-10">
+          <div className="max-w-4xl mx-auto space-y-8">
+            <h2 className="text-5xl lg:text-7xl font-black text-white leading-tight">
+              Prêt à Transformer
+              <span className="block text-transparent bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text">
+                Votre Carrière ?
+              </span>
             </h2>
-            <p className="text-2xl text-gray-600">
-              Découvrez les formations les plus demandées par les professionnels
+            <p className="text-2xl text-slate-300 leading-relaxed">
+              Rejoignez <span className="font-bold text-white">1,000,000+</span> professionnels qui font confiance à IDHAFA
             </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-10">
-            {[
-              { title: 'Formation A', price: '2,500 DT', duration: '40h', icon: '💼' },
-              { title: 'Formation B', price: '3,200 DT', duration: '60h', icon: '🎯' },
-              { title: 'Formation C', price: '1,800 DT', duration: '30h', icon: '🚀' }
-            ].map((item, idx) => (
-              <div key={idx} className="bg-white rounded-3xl p-12 shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 border-2 border-transparent hover:border-indigo-500">
-                <div className="text-7xl mb-6">{item.icon}</div>
-                <h3 className="text-3xl font-bold text-gray-900 mb-6">{item.title}</h3>
-                <div className="flex items-center justify-between mb-8">
-                  <span className="text-4xl font-bold text-indigo-600">{item.price}</span>
-                  <span className="text-gray-600 text-lg">{item.duration}</span>
-                </div>
-                <button
-                  onClick={() => navigate('/formations')}
-                  className="w-full px-8 py-4 bg-indigo-600 text-white rounded-full font-semibold text-lg hover:bg-indigo-700 transition-colors"
-                >
-                  En savoir plus
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Newsletter Section */}
-      <section className="py-20 bg-gradient-to-r from-indigo-600 to-purple-600">
-        <div className="max-w-5xl mx-auto px-8 sm:px-12 lg:px-16 text-center">
-          <h2 className="text-5xl font-bold text-white mb-6">
-            Besoin d'une formation sur-mesure ?
-          </h2>
-          <p className="text-2xl text-indigo-100 mb-10">
-            Contactez-nous pour créer un programme adapté à vos besoins spécifiques
-          </p>
-          <div className="flex flex-col sm:flex-row gap-6 justify-center max-w-3xl mx-auto">
-            <input
-              type="email"
-              placeholder="Votre email professionnel"
-              className="flex-1 px-8 py-5 rounded-full text-lg text-gray-900 focus:outline-none focus:ring-4 focus:ring-white/50"
-            />
-            <button className="px-12 py-5 bg-white text-indigo-600 rounded-full text-xl font-bold hover:bg-gray-100 transition-colors shadow-xl">
-              Nous contacter
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Why Choose Us Section */}
-      <section className="py-20 bg-white">
-        <div className="container mx-auto px-8 sm:px-12 lg:px-16">
-          <div className="text-center mb-20">
-            <h2 className="text-5xl font-bold text-gray-900 mb-6">
-              Pourquoi choisir IDHAFA ?
-            </h2>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-12">
-            <div className="text-center p-10">
-              <div className="w-28 h-28 bg-gradient-to-br from-blue-500 to-blue-600 rounded-3xl flex items-center justify-center text-white text-5xl mx-auto mb-8 shadow-lg">
-                🎓
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-4">Qualité & Expertise</h3>
-              <p className="text-gray-600 text-lg">
-                Formateurs certifiés et expérimentés dans leurs domaines d'expertise
-              </p>
-            </div>
-
-            <div className="text-center p-10">
-              <div className="w-28 h-28 bg-gradient-to-br from-purple-500 to-purple-600 rounded-3xl flex items-center justify-center text-white text-5xl mx-auto mb-8 shadow-lg">
-                ⚡
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-4">Flexibilité</h3>
-              <p className="text-gray-600 text-lg">
-                Formations adaptées à votre rythme et à vos contraintes professionnelles
-              </p>
-            </div>
-
-            <div className="text-center p-10">
-              <div className="w-28 h-28 bg-gradient-to-br from-pink-500 to-pink-600 rounded-3xl flex items-center justify-center text-white text-5xl mx-auto mb-8 shadow-lg">
-                🤝
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-4">Support & Suivi</h3>
-              <p className="text-gray-600 text-lg">
-                Accompagnement personnalisé tout au long de votre parcours de formation
-              </p>
+            <div className="flex flex-wrap gap-6 justify-center pt-8">
+              <button
+                onClick={() => navigate('/register')}
+                className="px-12 py-5 bg-white text-slate-900 rounded-2xl text-xl font-black shadow-2xl hover:shadow-white/20 transform hover:scale-105 transition-all duration-300"
+              >
+                Commencer Gratuitement
+              </button>
+              <button
+                onClick={() => navigate('/formations')}
+                className="px-12 py-5 bg-white/10 backdrop-blur-xl border-2 border-white/20 text-white rounded-2xl text-xl font-black hover:bg-white/20 transition-all duration-300"
+              >
+                Explorer les Formations
+              </button>
             </div>
           </div>
         </div>
       </section>
-
-
     </div>
   );
 };
