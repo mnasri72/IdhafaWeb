@@ -23,16 +23,21 @@ const AvailabilityManager = () => {
       const response = await api.get('/trainers-profile/availabilities');
 
       console.log('📡 API Response:', response.data);
+      console.log('📡 API Response availabilities count:', response.data.availabilities?.length);
 
       if (response.data.success) {
         // Convert array to object with date as key
         const availMap = {};
-        response.data.availabilities.forEach(avail => {
-          const dateKey = new Date(avail.date).toISOString().split('T')[0];
+        response.data.availabilities.forEach((avail, index) => {
+          // Parse date string directly (assumes YYYY-MM-DD format from server)
+          const dateKey = avail.date.split('T')[0]; // Handle both date-only and datetime formats
+          console.log(`  [${index}] Server date: "${avail.date}" -> Key: "${dateKey}" -> Available: ${avail.available}`);
           // Store boolean value (true = available, false = unavailable)
           availMap[dateKey] = avail.available;
         });
-        console.log('🗓️ Parsed availabilities:', availMap);
+        console.log('🗓️ Parsed availabilities MAP:', availMap);
+        console.log('🗓️ Total keys in map:', Object.keys(availMap).length);
+        console.log('🗓️ Sample keys:', Object.keys(availMap).slice(0, 5));
         setAvailabilities(availMap);
       }
     } catch (error) {
@@ -44,7 +49,11 @@ const AvailabilityManager = () => {
   };
 
   const toggleAvailability = async (date) => {
-    const dateKey = date.toISOString().split('T')[0];
+    // Format date using local components to avoid timezone issues
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    const dateKey = `${y}-${m}-${d}`;
     const currentStatus = availabilities[dateKey];
 
     console.log('🔄 Toggling date:', dateKey, 'Current status:', currentStatus);

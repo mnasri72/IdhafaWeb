@@ -944,6 +944,16 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
       LIMIT 10
     `, [trainer.user_id]);
 
+    // Fetch availabilities (calendar data)
+    const availResult = await pool.query(`
+      SELECT date, available
+      FROM trainer_availabilities
+      WHERE trainer_id = $1
+      AND date >= date_trunc('month', CURRENT_DATE)
+    `, [trainer.user_id]);
+
+    trainer.availabilities = availResult.rows;
+
     // Mask sensitive info if not paid subscriber
     const safeTrainer = hasActivePaidSubscription
       ? trainer

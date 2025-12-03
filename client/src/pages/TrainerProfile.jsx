@@ -645,9 +645,9 @@ const TrainerProfile = () => {
             )}
 
             {/* Disponibilités Tab */}
-            {activeTab === 'disponibilites' && (
-              <AvailabilityManager />
-            )}
+            <div className={activeTab === 'disponibilites' ? '' : 'hidden'}>
+              <AvailabilityManager key="availability-manager-singleton" />
+            </div>
 
             {/* Documents Tab */}
             {activeTab === 'documents' && (
