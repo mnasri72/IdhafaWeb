@@ -1,6 +1,6 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { isAdmin } from '../utils/roleHelpers';
+import { isAdmin, getProfilePath } from '../utils/roleHelpers';
 
 const PrivateRoute = ({ children, roles }) => {
   const { user, loading } = useAuth();
@@ -24,7 +24,7 @@ const PrivateRoute = ({ children, roles }) => {
 
   // For non-admin users, check if their role is allowed
   if (roles && !roles.includes(user.role)) {
-    return <Navigate to="/dashboard" />;
+    return <Navigate to={getProfilePath(user)} />;
   }
 
   return children;
