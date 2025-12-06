@@ -224,6 +224,17 @@ import { authenticate, checkSubscription } from '../middleware/auth.js';
 
 const router = express.Router();
 
+// Ensure columns exist
+(async () => {
+  try {
+    await pool.query('ALTER TABLE trainings ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT false');
+    await pool.query('ALTER TABLE trainings ADD COLUMN IF NOT EXISTS sales_count INTEGER DEFAULT 0');
+    console.log('Trainings table columns verified');
+  } catch (e) {
+    console.error('Error verifying training columns:', e);
+  }
+})();
+
 // Get my trainings (trainer only)
 router.get('/my-trainings', authenticate, async (req, res) => {
   try {
@@ -251,7 +262,7 @@ router.get('/my-trainings', authenticate, async (req, res) => {
 // Get all trainings with filters (public)
 router.get('/', async (req, res) => {
   try {
-    const { category, level, type, search, page = 1, limit = 12 } = req.query;
+    const { category, level, type, search, filter, page = 1, limit = 12 } = req.query;
     const offset = (page - 1) * limit;
 
     let query = `
@@ -288,7 +299,21 @@ router.get('/', async (req, res) => {
       paramCount++;
     }
 
-    query += ` ORDER BY t.created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+    // Apply filters
+    if (filter === 'featured') {
+      query += ` AND t.is_featured = true`;
+    }
+
+    // Apply sorting
+    if (filter === 'best_seller') {
+      query += ` ORDER BY t.sales_count DESC, t.created_at DESC`;
+    } else if (filter === 'new') {
+      query += ` ORDER BY t.created_at DESC`;
+    } else {
+      query += ` ORDER BY t.created_at DESC`;
+    }
+
+    query += ` LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
     params.push(limit, offset);
 
     const result = await pool.query(query, params);
@@ -638,7 +663,8 @@ router.put('/:id', authenticate, async (req, res) => {
     const allowedFields = [
       'title', 'slug', 'description', 'objectives', 'pedagogical_objectives',
       'content', 'methods', 'methodology', 'category_id', 'level', 'type',
-      'duration_days', 'duration_hours', 'price', 'status', 'scheduled_date', 'pdf_url', 'image_url'
+      'duration_days', 'duration_hours', 'price', 'format', 'price_per_day', 'hours_per_day',
+      'status', 'scheduled_date', 'pdf_url', 'image_url', 'is_featured'
     ];
 
     // Filter and normalize updates
@@ -649,9 +675,9 @@ router.put('/:id', authenticate, async (req, res) => {
       // Normalize specific field types
       if (key === 'category_id') {
         normalizedUpdates[key] = toInt(value, null);
-      } else if (key === 'duration_days' || key === 'duration_hours') {
+      } else if (key === 'duration_days' || key === 'duration_hours' || key === 'hours_per_day') {
         normalizedUpdates[key] = toInt(value, 0);
-      } else if (key === 'price') {
+      } else if (key === 'price' || key === 'price_per_day') {
         normalizedUpdates[key] = toFloat(value, 0);
       } else if (key === 'scheduled_date' || key === 'pdf_url') {
         normalizedUpdates[key] = toNullIfEmpty(value);

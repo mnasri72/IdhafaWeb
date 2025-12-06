@@ -722,7 +722,7 @@ router.put('/orders/:id/activate', authenticate, requireAdmin, async (req, res) 
     await client.query(`UPDATE company_orders SET status = $1 WHERE id = $2`, ['paid', id]);
 
     // Activate company subscription
-    await client.query(`UPDATE companies SET statut_abonnement = $1, awaiting_activation = FALSE WHERE id = $2`, ['Pack Standard Annuel', order.company_id]);
+    await client.query(`UPDATE companies SET statut_abonnement = $1 WHERE id = $2`, ['Pack Standard Annuel', order.company_id]);
 
     // Also mark the associated user subscription_status as active and set an expiration date
     const compUserRes = await client.query('SELECT user_id FROM companies WHERE id = $1', [order.company_id]);

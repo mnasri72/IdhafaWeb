@@ -429,11 +429,13 @@ const TrainerProfile = () => {
                 )}
               </div>
             </div>
-            
             {/* Edit Button */}
             <div className="md:self-start mt-4 md:mt-0">
               <button
-                onClick={() => toggleEditMode()}
+                onClick={() => {
+                  if (!editMode) setActiveTab('personal');
+                  toggleEditMode();
+                }}
                 className={`px-6 py-2 rounded-full font-semibold transition-all shadow-lg flex items-center gap-2 ${
                   editMode 
                     ? 'bg-white text-purple-600 hover:bg-gray-100' 

@@ -10,9 +10,9 @@ import TrainingCatalog from './pages/TrainingCatalog';
 import TendersList from './pages/TendersList';
 import TrainersList from './pages/TrainersList';
 import Dashboard from './pages/Dashboard';
-// import StudentProfile from './pages/StudentProfile';
-// import Cart from './pages/Cart';
-// import Checkout from './pages/Checkout';
+import StudentProfile from './pages/StudentProfile';
+import Cart from './pages/Cart';
+import Checkout from './pages/Checkout';
 import LeaveReview from './pages/LeaveReview';
 import DeposerAppelOffre from './pages/DeposerAppelOffre';
 import Abonnement from './pages/Abonnement';
@@ -37,7 +37,6 @@ const routes = [
       { path: 'formations', element: <TrainingCatalog /> },
       { path: 'appels-offres', element: <TendersList /> },
       { path: 'formateurs', element: <TrainersList /> },
-      /*
       {
         path: 'cart',
         element: (
@@ -54,34 +53,11 @@ const routes = [
           </PrivateRoute>
         ),
       },
-      */
       {
         path: 'leave-review',
         element: (
           <PrivateRoute>
             <LeaveReview />
-          </PrivateRoute>
-        ),
-      },
-      {
-        path: 'dashboard',
-        element: <Dashboard />,
-      },
-      /*
-      {
-        path: 'profile',
-        element: (
-          <PrivateRoute>
-            <StudentProfile />
-          </PrivateRoute>
-        ),
-      },
-      */
-      {
-        path: 'deposer-appel-offre',
-        element: (
-          <PrivateRoute roles={['company']}>
-            <DeposerAppelOffre />
           </PrivateRoute>
         ),
       },

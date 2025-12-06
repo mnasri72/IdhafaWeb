@@ -60,12 +60,6 @@ router.post('/abonnement/finaliser', authenticate, async (req, res) => {
       [company.id, orderReference, packName, amount]
     );
 
-    // Set awaiting_activation in company profile (add column if needed)
-    try {
-      await pool.query(`ALTER TABLE companies ADD COLUMN IF NOT EXISTS awaiting_activation BOOLEAN DEFAULT false`);
-    } catch (e) {}
-    await pool.query('UPDATE companies SET awaiting_activation = true WHERE id = $1', [company.id]);
-
     // Send email with RIB and order reference
     const rib = process.env.RIB_BANCAIRE || 'RIB: 123 456 789 00000000000 - Banque: AL-IDHAFA';
     const mailOptions = {
@@ -103,7 +97,7 @@ router.get('/abonnement/info', authenticate, async (req, res) => {
     await ensureCompaniesTable();
 
     // Get company if exists
-    const companyRes = await pool.query('SELECT id, company_name, statut_abonnement, awaiting_activation FROM companies WHERE user_id = $1', [req.user.id]);
+    const companyRes = await pool.query('SELECT id, company_name, statut_abonnement FROM companies WHERE user_id = $1', [req.user.id]);
     const company = companyRes.rows[0] || null;
 
     const packName = 'Pack Standard Annuel';
@@ -113,7 +107,7 @@ router.get('/abonnement/info', authenticate, async (req, res) => {
     res.json({
       pack: { name: packName, amount },
       payment: { rib },
-      company: company ? { id: company.id, company_name: company.company_name, statut_abonnement: company.statut_abonnement, awaiting_activation: company.awaiting_activation } : null
+      company: company ? { id: company.id, company_name: company.company_name, statut_abonnement: company.statut_abonnement } : null
     });
   } catch (error) {
     console.error('Error fetching abonnement info:', error);
@@ -182,7 +176,6 @@ const ensureCompaniesTable = async () => {
         consultations_restantes_formateur_detail INTEGER DEFAULT 10,
         communications_restantes_formateur INTEGER DEFAULT 10,
         consultations_restantes_appels_offres INTEGER DEFAULT 10,
-        awaiting_activation BOOLEAN DEFAULT false,
         date_fin_abonnement_gratuit DATE,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
@@ -205,7 +198,6 @@ const ensureCompaniesTable = async () => {
       'consultations_restantes_formateur_detail INTEGER DEFAULT 10',
       'communications_restantes_formateur INTEGER DEFAULT 10',
       'consultations_restantes_appels_offres INTEGER DEFAULT 10',
-      'awaiting_activation BOOLEAN DEFAULT false',
       'date_fin_abonnement_gratuit DATE'
     ];
 

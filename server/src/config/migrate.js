@@ -478,6 +478,37 @@ const runMigrations = async () => {
       console.log('Note: Social media privacy fields check:', err.message.substring(0, 100));
     }
   }
+  // Migration 14: Fix trainer_documents constraints (make legacy columns nullable)
+  try {
+    // Check if columns exist and drop NOT NULL constraint
+    await pool.query(`
+      DO $$
+      BEGIN
+        -- Make document_type nullable if it exists
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'trainer_documents' AND column_name = 'document_type') THEN
+          ALTER TABLE trainer_documents ALTER COLUMN document_type DROP NOT NULL;
+        END IF;
+
+        -- Make file_name nullable if it exists
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'trainer_documents' AND column_name = 'file_name') THEN
+          ALTER TABLE trainer_documents ALTER COLUMN file_name DROP NOT NULL;
+        END IF;
+
+        -- Make file_path nullable if it exists
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'trainer_documents' AND column_name = 'file_path') THEN
+          ALTER TABLE trainer_documents ALTER COLUMN file_path DROP NOT NULL;
+        END IF;
+
+        -- Make file_size nullable if it exists
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'trainer_documents' AND column_name = 'file_size') THEN
+          ALTER TABLE trainer_documents ALTER COLUMN file_size DROP NOT NULL;
+        END IF;
+      END $$;
+    `);
+    console.log('✓ Fixed trainer_documents constraints (legacy columns nullable)');
+  } catch (err) {
+    console.log('Note: trainer_documents constraints check:', err.message.substring(0, 100));
+  }
 };
 
 export default runMigrations;
