@@ -21,8 +21,12 @@ const Login = () => {
       const user = await login(formData.email, formData.password);
       if (user.role === 'admin') {
         navigate('/admin');
+      } else if (user.role === 'company') {
+        navigate('/profile/company');
+      } else if (user.role === 'trainer') {
+        navigate('/profile/trainer');
       } else {
-        navigate('/dashboard');
+        navigate('/');
       }
     } catch (err) {
       setError(err.response?.data?.error || 'Échec de la connexion');
