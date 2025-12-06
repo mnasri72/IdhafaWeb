@@ -29,6 +29,11 @@ const Missions = () => {
   const isTrainer = user?.role === 'trainer';
   const isGuest = !user;
   const [showPublishModal, setShowPublishModal] = useState(false);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 12,
+    totalPages: 1
+  });
 
   useEffect(() => {
     fetchMissions();
@@ -41,9 +46,15 @@ const Missions = () => {
     try {
       setLoading(true);
       const response = await axios.get(`${BASE_URL}/api/missions`);
-      setMissions(response.data.missions);
+      const missionsData = response.data.missions || [];
+      setMissions(missionsData);
       setUserPlan(response.data.userPlan);
       setMissionCount(response.data.missionCount || 0);
+      // Set pagination
+      setPagination(prev => ({
+        ...prev,
+        totalPages: Math.ceil(missionsData.length / prev.limit) || 1
+      }));
     } catch (error) {
       console.error('Failed to fetch missions:', error);
       if (error.response?.status === 401 && !isGuest) {
@@ -342,8 +353,11 @@ const Missions = () => {
               </p>
             </div>
           ) : (
+            <>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {missions.map((mission) => {
+              {missions
+                .slice((pagination.page - 1) * pagination.limit, pagination.page * pagination.limit)
+                .map((mission) => {
                 const shouldBlur = mission.isBlurred;
 
                 return (
@@ -457,6 +471,45 @@ const Missions = () => {
                 );
               })}
             </div>
+
+            {/* Simplified Pagination */}
+            {pagination.totalPages > 1 && (
+              <div className="mt-16 flex flex-col items-center gap-6">
+                {/* Page Info */}
+                <div className="px-8 py-4 bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border-2 border-orange-200">
+                  <p className="text-gray-700 font-bold text-lg">
+                    Page <span className="text-3xl font-black bg-gradient-to-r from-orange-600 to-amber-600 bg-clip-text text-transparent mx-2">{pagination.page}</span> 
+                    sur <span className="text-3xl font-black bg-gradient-to-r from-orange-600 to-amber-600 bg-clip-text text-transparent mx-2">{pagination.totalPages}</span>
+                  </p>
+                </div>
+
+                {/* Navigation Buttons */}
+                <div className="flex items-center gap-4">
+                  <button
+                    onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+                    disabled={pagination.page === 1}
+                    className="group px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white font-black rounded-2xl shadow-xl shadow-orange-300 hover:shadow-2xl hover:shadow-orange-400 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3"
+                  >
+                    <svg className="w-6 h-6 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M15 19l-7-7 7-7" />
+                    </svg>
+                    <span className="text-lg">Précédent</span>
+                  </button>
+
+                  <button
+                    onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
+                    disabled={pagination.page === pagination.totalPages}
+                    className="group px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white font-black rounded-2xl shadow-xl shadow-orange-300 hover:shadow-2xl hover:shadow-orange-400 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3"
+                  >
+                    <span className="text-lg">Suivant</span>
+                    <svg className="w-6 h-6 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            )}
+            </>
           )
         )}
       </div>
