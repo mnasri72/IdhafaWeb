@@ -46,7 +46,6 @@ const Missions = () => {
       setMissionCount(response.data.missionCount || 0);
     } catch (error) {
       console.error('Failed to fetch missions:', error);
-      // Don't redirect guests to login, just show empty state
       if (error.response?.status === 401 && !isGuest) {
         // Only redirect if we expected to be authenticated
       }
@@ -68,7 +67,6 @@ const Missions = () => {
   const handlePublishMission = async (e) => {
     e.preventDefault();
 
-    // Check if company can publish (1 free mission limit)
     if (userPlan === 'free' && missionCount >= 1) {
       alert('Vous avez atteint la limite de missions gratuites (1 mission). Passez à Premium pour publier des missions illimitées.');
       return;
@@ -117,7 +115,6 @@ const Missions = () => {
 
   const handleMissionClick = async (mission) => {
     if (mission.isBlurred) {
-      // Show upgrade modal for blurred missions
       setSelectedMission({
         ...mission,
         requiresUpgrade: true
@@ -126,7 +123,6 @@ const Missions = () => {
       return;
     }
 
-    // Fetch full mission details
     try {
       setModalLoading(true);
       setShowModal(true);
@@ -135,7 +131,6 @@ const Missions = () => {
     } catch (error) {
       console.error('Failed to fetch mission details:', error);
       if (error.response?.status === 403) {
-        // Premium required
         setSelectedMission({
           ...mission,
           requiresUpgrade: true
@@ -153,38 +148,65 @@ const Missions = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-orange-50/30 to-amber-50/30 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-indigo-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Chargement des missions...</p>
+          <div className="w-20 h-20 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin mb-6 shadow-lg mx-auto"></div>
+          <p className="text-gray-600 font-bold text-lg">Chargement des missions...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12">
-      <div className="container mx-auto px-8 sm:px-12 lg:px-16">
-        {/* Header */}
-        <div className="mb-12">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h1 className="text-5xl font-bold text-gray-900 mb-4">
-                Missions Disponibles
-              </h1>
-              <p className="text-xl text-gray-600">
-                {isGuest || user?.role === 'student'
-                  ? 'Connectez-vous en tant que Formateur ou Entreprise pour accéder aux missions'
-                  : isCompany
-                    ? 'Publiez une mission pour trouver le formateur idéal'
-                    : 'Découvrez les opportunités publiées par les entreprises'}
-              </p>
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-orange-50/30 to-amber-50/30">
+      {/* Animated Background */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div className="absolute -top-40 -right-40 w-96 h-96 bg-orange-400/20 rounded-full blur-3xl animate-pulse"></div>
+        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-amber-400/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
+        <div className="absolute top-1/2 left-1/2 w-96 h-96 bg-yellow-400/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
+      </div>
+
+      {/* Hero Header */}
+      <div className="relative bg-gradient-to-br from-orange-600 via-amber-600 to-yellow-700 overflow-hidden z-10">
+        {/* Pattern Overlay */}
+        <div className="absolute inset-0 opacity-10">
+          <div className="absolute inset-0" style={{
+            backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
+          }}></div>
+        </div>
+
+        <div className="container mx-auto px-4 py-16 md:py-24 relative z-10">
+          <div className="max-w-4xl mx-auto text-center">
+            {/* Quality Badge */}
+            <div className="inline-flex items-center px-5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-sm font-semibold mb-6 shadow-xl">
+              <svg className="w-5 h-5 mr-2 text-yellow-200" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M6 6V5a3 3 0 013-3h2a3 3 0 013 3v1h2a2 2 0 012 2v3.57A22.952 22.952 0 0110 13a22.95 22.95 0 01-8-1.43V8a2 2 0 012-2h2zm2-1a1 1 0 011-1h2a1 1 0 011 1v1H8V5zm1 5a1 1 0 011-1h.01a1 1 0 110 2H10a1 1 0 01-1-1z" clipRule="evenodd" />
+                <path d="M2 13.692V16a2 2 0 002 2h12a2 2 0 002-2v-2.308A24.974 24.974 0 0110 15c-2.796 0-5.487-.46-8-1.308z" />
+              </svg>
+              Opportunités professionnelles vérifiées
             </div>
-            <div className="flex gap-4">
+
+            <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
+              Missions
+              <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-yellow-200 via-amber-200 to-orange-200">
+                Disponibles
+              </span>
+            </h1>
+
+            <p className="text-xl md:text-2xl text-orange-100 font-light leading-relaxed mb-10 max-w-3xl mx-auto">
+              {isGuest || user?.role === 'student'
+                ? 'Connectez-vous en tant que Formateur ou Entreprise pour accéder aux missions'
+                : isCompany
+                  ? 'Publiez une mission pour trouver le formateur idéal'
+                  : 'Découvrez les opportunités publiées par les entreprises'}
+            </p>
+
+            {/* CTAs */}
+            <div className="flex flex-wrap justify-center gap-4">
               {isGuest ? (
                 <button
                   onClick={() => navigate('/register')}
-                  className="px-8 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-lg shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
+                  className="px-10 py-4 bg-white text-orange-600 rounded-2xl font-black text-lg shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
                 >
                   📝 S'inscrire
                 </button>
@@ -193,7 +215,7 @@ const Missions = () => {
                   {isCompany && (
                     <button
                       onClick={handleOpenPublishModal}
-                      className="px-8 py-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-full font-semibold text-lg shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
+                      className="px-10 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-lg shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
                     >
                       ➕ Publier une Mission
                     </button>
@@ -201,7 +223,7 @@ const Missions = () => {
                   {userPlan === 'free' && !isCompany && user?.role !== 'student' && (
                     <button
                       onClick={() => navigate('/abonnement')}
-                      className="px-8 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-lg shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300"
+                      className="px-10 py-4 bg-white text-orange-600 rounded-2xl font-black text-lg shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
                     >
                       ⭐ Passer à Premium
                     </button>
@@ -209,125 +231,140 @@ const Missions = () => {
                 </>
               )}
             </div>
-          </div>
 
-          {/* Access Denied Banner for Guests and Students */}
-          {(isGuest || user?.role === 'student') && (
-            <div className="bg-gradient-to-r from-indigo-50 to-purple-50 border-2 border-indigo-200 rounded-2xl p-8 mb-6 text-center">
-              <div className="text-6xl mb-4">🔒</div>
-              <h3 className="text-3xl font-bold text-gray-900 mb-4">
-                Accès Réservé
-              </h3>
-              <p className="text-gray-700 text-xl mb-8 max-w-2xl mx-auto">
-                Cette section est réservée aux <strong>Formateurs</strong> et aux <strong>Entreprises</strong>.
-                {isGuest ? " Connectez-vous ou inscrivez-vous pour accéder au contenu." : " Votre compte étudiant ne permet pas d'accéder à cette section."}
-              </p>
-
-              {isGuest ? (
-                <div className="flex gap-4 justify-center">
-                  <button
-                    onClick={() => navigate('/register')}
-                    className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold text-lg hover:shadow-xl transition-all"
-                  >
-                    📝 S'inscrire
-                  </button>
-                  <button
-                    onClick={() => navigate('/login')}
-                    className="px-8 py-3 bg-white text-indigo-600 border-2 border-indigo-600 rounded-full font-semibold text-lg hover:bg-indigo-50 transition-all"
-                  >
-                    🔑 Se connecter
-                  </button>
-                </div>
-              ) : (
-                <div className="flex gap-4 justify-center">
-                  <p className="text-gray-600">Veuillez vous connecter avec un compte Formateur ou Entreprise.</p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Company Plan Info */}
-          {isCompany && (
-            <div className={`mb-6 rounded-2xl p-6 ${userPlan === 'free' ? 'bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-200' : 'bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200'}`}>
-              <div className="flex items-start justify-between">
-                <div className="flex items-start">
-                  <div className="text-4xl mr-4">{userPlan === 'free' ? 'ℹ️' : '⭐'}</div>
-                  <div>
-                    <h3 className="text-xl font-bold text-gray-900 mb-2">
-                      {userPlan === 'free' ? 'Plan Gratuit' : 'Plan Premium'}
-                    </h3>
-                    <p className="text-gray-700 text-lg">
-                      {userPlan === 'free'
-                        ? `Vous pouvez publier 1 mission gratuite. Missions publiées: ${missionCount}/1`
-                        : 'Vous pouvez publier des missions illimitées'}
-                    </p>
-                  </div>
-                </div>
-                {userPlan === 'free' && (
-                  <button
-                    onClick={() => navigate('/abonnement')}
-                    className="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold hover:shadow-xl transition-all"
-                  >
-                    ⭐ Passer à Premium
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Plan Info Banner */}
-          {userPlan === 'free' && !isGuest && user?.role !== 'student' && (
-            <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-200 rounded-2xl p-6">
-              <div className="flex items-start">
-                <div className="text-4xl mr-4">ℹ️</div>
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">
-                    Plan Gratuit - Accès Limité
-                  </h3>
-                  <p className="text-gray-700 text-lg">
-                    Vous pouvez voir les détails complets des <strong>5 premières missions</strong>.
-                    Les missions suivantes sont visibles mais floues.
-                    <span className="text-indigo-600 font-semibold"> Passez à Premium</span> pour voir toutes les missions sans limite.
+            {/* Company Plan Info */}
+            {isCompany && (
+              <div className="mt-8 inline-flex items-center px-6 py-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xl">
+                <span className="text-3xl mr-4">{userPlan === 'free' ? 'ℹ️' : '⭐'}</span>
+                <div className="text-left">
+                  <p className="font-bold text-lg">
+                    {userPlan === 'free' ? 'Plan Gratuit' : 'Plan Premium'}
+                  </p>
+                  <p className="text-sm text-orange-100">
+                    {userPlan === 'free'
+                      ? `Missions publiées: ${missionCount}/1`
+                      : 'Missions illimitées'}
                   </p>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
-        {/* Missions Grid - Only show for authorized users */}
+        {/* Wave */}
+        <div className="absolute bottom-0 left-0 right-0">
+          <svg className="w-full h-20 md:h-32" viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+            <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient3)"/>
+            <defs>
+              <linearGradient id="wave-gradient3" x1="720" y1="0" x2="720" y2="120" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1"/>
+                <stop offset="1" stopColor="rgb(248 250 252)"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="container mx-auto px-4 py-12 relative z-10">
+        {/* Access Denied Banner for Guests and Students */}
+        {(isGuest || user?.role === 'student') && (
+          <div className="max-w-3xl mx-auto bg-white/80 backdrop-blur-xl border-2 border-orange-200 rounded-3xl p-12 text-center shadow-2xl">
+            <div className="w-24 h-24 bg-gradient-to-br from-orange-500 to-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-xl">
+              <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+            </div>
+            <h3 className="text-4xl font-black text-gray-900 mb-4">
+              Accès Réservé
+            </h3>
+            <p className="text-gray-700 text-xl mb-8 max-w-2xl mx-auto leading-relaxed">
+              Cette section est réservée aux <strong className="text-orange-600">Formateurs</strong> et aux <strong className="text-orange-600">Entreprises</strong>.
+              {isGuest ? " Connectez-vous ou inscrivez-vous pour accéder au contenu." : " Votre compte étudiant ne permet pas d'accéder à cette section."}
+            </p>
+
+            {isGuest && (
+              <div className="flex gap-4 justify-center">
+                <button
+                  onClick={() => navigate('/register')}
+                  className="px-10 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105"
+                >
+                  📝 S'inscrire
+                </button>
+                <button
+                  onClick={() => navigate('/login')}
+                  className="px-10 py-4 bg-white text-orange-600 border-2 border-orange-600 rounded-2xl font-black text-lg hover:bg-orange-50 transition-all"
+                >
+                  🔑 Se connecter
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Plan Info Banner */}
+        {userPlan === 'free' && !isGuest && user?.role !== 'student' && !isCompany && (
+          <div className="mb-8 bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 rounded-3xl p-8 shadow-xl">
+            <div className="flex items-start gap-6">
+              <div className="w-14 h-14 bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl flex items-center justify-center shadow-xl flex-shrink-0">
+                <svg className="w-7 h-7 text-white" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+                </svg>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-2xl font-black text-gray-900 mb-3">
+                  Plan Gratuit - Accès Limité
+                </h3>
+                <p className="text-gray-700 text-lg leading-relaxed">
+                  Vous pouvez voir les détails complets des <strong className="text-orange-600">5 premières missions</strong>.
+                  Les missions suivantes sont visibles mais floues.
+                  <span className="text-orange-600 font-black"> Passez à Premium</span> pour voir toutes les missions sans limite.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Missions Grid */}
         {!isGuest && user?.role !== 'student' && (
           missions.length === 0 ? (
-            <div className="text-center py-20">
-              <div className="text-7xl mb-6">📋</div>
-              <h2 className="text-3xl font-bold text-gray-900 mb-4">
+            <div className="flex flex-col items-center justify-center py-32 bg-white/60 backdrop-blur-xl rounded-3xl border-2 border-dashed border-orange-200 shadow-xl">
+              <div className="w-24 h-24 bg-gradient-to-br from-orange-100 to-amber-100 rounded-full flex items-center justify-center mb-8 shadow-inner">
+                <svg className="w-12 h-12 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+              </div>
+              <h2 className="text-3xl font-black text-gray-900 mb-3">
                 Aucune mission disponible
               </h2>
-              <p className="text-xl text-gray-600">
+              <p className="text-xl text-gray-600 font-medium">
                 Revenez plus tard pour découvrir de nouvelles opportunités
               </p>
             </div>
           ) : (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {missions.map((mission, index) => {
+              {missions.map((mission) => {
                 const shouldBlur = mission.isBlurred;
 
                 return (
                   <div
                     key={mission.id}
                     onClick={() => handleMissionClick(mission)}
-                    className={`bg-white rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 cursor-pointer overflow-hidden ${shouldBlur ? 'relative' : ''
-                      }`}
+                    className={`group bg-white/80 backdrop-blur-xl rounded-3xl border-2 border-orange-100/50 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:border-orange-300 transition-all duration-500 cursor-pointer overflow-hidden relative ${shouldBlur ? 'relative' : ''}`}
                   >
                     {/* Blur Overlay */}
                     {shouldBlur && (
-                      <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex items-center justify-center">
+                      <div className="absolute inset-0 bg-white/60 backdrop-blur-md z-20 flex items-center justify-center">
                         <div className="text-center p-8">
-                          <div className="text-6xl mb-4">🔒</div>
-                          <h3 className="text-2xl font-bold text-gray-900 mb-3">
+                          <div className="w-20 h-20 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-2xl">
+                            <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                            </svg>
+                          </div>
+                          <h3 className="text-2xl font-black text-gray-900 mb-3">
                             Premium Requis
                           </h3>
-                          <p className="text-gray-600 text-lg mb-6">
+                          <p className="text-gray-600 text-base mb-6">
                             Passez à Premium pour voir cette mission
                           </p>
                           <button
@@ -335,7 +372,7 @@ const Missions = () => {
                               e.stopPropagation();
                               navigate('/abonnement');
                             }}
-                            className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-semibold hover:shadow-xl transition-all"
+                            className="px-8 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black hover:shadow-xl transition-all transform hover:scale-105"
                           >
                             Débloquer
                           </button>
@@ -344,63 +381,67 @@ const Missions = () => {
                     )}
 
                     {/* Card Content */}
-                    <div className={`p-8 ${shouldBlur ? 'filter blur-sm' : ''}`}>
+                    <div className={`p-7 ${shouldBlur ? 'filter blur-sm' : ''}`}>
                       {/* Company Logo/Icon */}
                       <div className="flex items-start justify-between mb-6">
                         {mission.logo_url ? (
                           <img
                             src={mission.logo_url}
                             alt={mission.company_name}
-                            className="w-16 h-16 rounded-xl object-cover"
+                            className="w-16 h-16 rounded-2xl object-cover shadow-lg ring-2 ring-orange-100"
                           />
                         ) : (
-                          <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-xl flex items-center justify-center text-white text-2xl">
+                          <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl flex items-center justify-center text-white text-3xl shadow-lg">
                             🏢
                           </div>
                         )}
                         {mission.is_remote && (
-                          <span className="px-4 py-2 bg-green-100 text-green-700 rounded-full text-sm font-semibold">
+                          <span className="px-4 py-2 bg-emerald-100 text-emerald-700 rounded-xl text-sm font-black border-2 border-emerald-200">
                             🌍 Remote
                           </span>
                         )}
                       </div>
 
                       {/* Mission Title */}
-                      <h3 className="text-2xl font-bold text-gray-900 mb-3 line-clamp-2">
+                      <h3 className="text-2xl font-black text-gray-900 mb-3 line-clamp-2 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-orange-600 group-hover:to-amber-600 transition-all">
                         {mission.title}
                       </h3>
 
                       {/* Company Name */}
-                      <p className="text-lg text-indigo-600 font-semibold mb-4">
+                      <p className="text-lg text-orange-600 font-black mb-4">
                         {mission.company_name}
                       </p>
 
                       {/* Description */}
-                      <p className="text-gray-600 text-base mb-6 line-clamp-3">
+                      <p className="text-gray-600 text-base mb-6 line-clamp-3 leading-relaxed">
                         {mission.description}
                       </p>
 
                       {/* Location */}
                       {mission.location && (
-                        <div className="flex items-center text-gray-500 mb-4">
-                          <span className="text-xl mr-2">📍</span>
-                          <span className="text-base">{mission.location}</span>
+                        <div className="flex items-center text-gray-500 mb-5">
+                          <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center mr-3">
+                            <svg className="w-4 h-4 text-orange-600" fill="currentColor" viewBox="0 0 20 20">
+                              <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+                            </svg>
+                          </div>
+                          <span className="font-semibold">{mission.location}</span>
                         </div>
                       )}
 
                       {/* Tags */}
                       {mission.tags && mission.tags.length > 0 && (
-                        <div className="flex flex-wrap gap-2 mb-4">
+                        <div className="flex flex-wrap gap-2 mb-6">
                           {mission.tags.slice(0, 3).map((tag, idx) => (
                             <span
                               key={idx}
-                              className="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-full text-sm font-medium"
+                              className="px-3 py-1.5 bg-orange-50 text-orange-700 rounded-xl text-sm font-bold border border-orange-200"
                             >
                               {tag}
                             </span>
                           ))}
                           {mission.tags.length > 3 && (
-                            <span className="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-sm font-medium">
+                            <span className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-xl text-sm font-bold">
                               +{mission.tags.length - 3}
                             </span>
                           )}
@@ -408,7 +449,7 @@ const Missions = () => {
                       )}
 
                       {/* View Details Button */}
-                      <button className="w-full px-6 py-3 bg-indigo-600 text-white rounded-full font-semibold hover:bg-indigo-700 transition-colors text-lg">
+                      <button className="w-full px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black hover:from-orange-700 hover:to-amber-700 transition-all text-base shadow-xl shadow-orange-200 hover:shadow-2xl hover:shadow-orange-300 transform hover:scale-105">
                         Voir les détails
                       </button>
                     </div>
@@ -422,21 +463,21 @@ const Missions = () => {
 
       {/* Publish Mission Modal */}
       {showPublishModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center just ify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl my-8">
             {/* Modal Header */}
-            <div className="sticky top-0 bg-white border-b border-gray-200 p-8 flex items-center justify-between">
+            <div className="sticky top-0 bg-gradient-to-r from-orange-600 to-amber-600 p-8 flex items-center justify-between rounded-t-3xl">
               <div>
-                <h2 className="text-3xl font-bold text-gray-900">
+                <h2 className="text-3xl font-black text-white">
                   Publier une Nouvelle Mission
                 </h2>
-                <p className="text-lg text-gray-600 mt-2">
+                <p className="text-lg text-orange-100 mt-2">
                   Trouvez le formateur idéal pour votre entreprise
                 </p>
               </div>
               <button
                 onClick={() => setShowPublishModal(false)}
-                className="text-gray-400 hover:text-gray-600 text-4xl font-light"
+                className="text-white hover:text-orange-100 text-4xl font-light transition-colors"
               >
                 ×
               </button>
@@ -446,7 +487,7 @@ const Missions = () => {
             <div className="p-8">
               <form onSubmit={handlePublishMission} className="space-y-6">
                 <div>
-                  <label className="block text-lg font-semibold text-gray-700 mb-2">
+                  <label className="block text-lg font-black text-gray-700 mb-3">
                     Titre de la mission *
                   </label>
                   <input
@@ -454,13 +495,13 @@ const Missions = () => {
                     required
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-lg"
+                    className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
                     placeholder="Ex: Formateur en développement web"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-lg font-semibold text-gray-700 mb-2">
+                  <label className="block text-lg font-black text-gray-700 mb-3">
                     Description *
                   </label>
                   <textarea
@@ -468,90 +509,90 @@ const Missions = () => {
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     rows="6"
-                    className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-lg"
+                    className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
                     placeholder="Décrivez la mission en détail..."
                   />
                 </div>
 
                 <div>
-                  <label className="block text-lg font-semibold text-gray-700 mb-2">
+                  <label className="block text-lg font-black text-gray-700 mb-3">
                     Compétences requises
                   </label>
                   <textarea
                     value={formData.requirements}
                     onChange={(e) => setFormData({ ...formData, requirements: e.target.value })}
                     rows="4"
-                    className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-lg"
+                    className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
                     placeholder="Listez les compétences nécessaires..."
                   />
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-6">
                   <div>
-                    <label className="block text-lg font-semibold text-gray-700 mb-2">
+                    <label className="block text-lg font-black text-gray-700 mb-3">
                       Localisation
                     </label>
                     <input
                       type="text"
                       value={formData.location}
                       onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                      className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-lg"
+                      className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
                       placeholder="Ex: Tunis, Tunisie"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-lg font-semibold text-gray-700 mb-2">
+                    <label className="block text-lg font-black text-gray-700 mb-3">
                       Compensation
                     </label>
                     <input
                       type="text"
                       value={formData.compensation}
                       onChange={(e) => setFormData({ ...formData, compensation: e.target.value })}
-                      className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-lg"
+                      className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
                       placeholder="Ex: 500 DT/jour"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="flex items-center space-x-3 cursor-pointer">
+                  <label className="flex items-center space-x-4 cursor-pointer p-4 bg-emerald-50 rounded-2xl border-2 border-emerald-200 hover:border-emerald-400 transition-all">
                     <input
                       type="checkbox"
                       checked={formData.is_remote}
                       onChange={(e) => setFormData({ ...formData, is_remote: e.target.checked })}
-                      className="w-6 h-6 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
+                      className="w-7 h-7 text-emerald-600 border-gray-300 rounded-lg focus:ring-emerald-500"
                     />
-                    <span className="text-lg font-semibold text-gray-700">
-                      🌍 Mission en remote
+                    <span className="text-lg font-black text-gray-700 flex items-center gap-2">
+                      <span className="text-2xl">🌍</span> Mission en remote
                     </span>
                   </label>
                 </div>
 
                 <div>
-                  <label className="block text-lg font-semibold text-gray-700 mb-2">
+                  <label className="block text-lg font-black text-gray-700 mb-3">
                     Mots-clés (séparés par des virgules)
                   </label>
                   <input
                     type="text"
                     value={formData.tags}
                     onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-                    className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-lg"
+                    className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
                     placeholder="Ex: JavaScript, React, Formation"
                   />
                 </div>
 
-                <div className="flex gap-4 pt-4">
+                <div className="flex gap-4 pt-6">
                   <button
                     type="submit"
-                    className="flex-1 px-8 py-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-full font-bold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all"
+                    className="flex-1 px-8 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-xl shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all"
                   >
                     📢 Publier la mission
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowPublishModal(false)}
-                    className="px-8 py-4 bg-gray-200 text-gray-700 rounded-full font-semibold text-xl hover:bg-gray-300 transition-colors"
+                    className="px-8 py-4 bg-gray-200 text-gray-700 rounded-2xl font-black text-xl hover:bg-gray-300 transition-colors"
                   >
                     Annuler
                   </button>
@@ -564,33 +605,37 @@ const Missions = () => {
 
       {/* Mission Details Modal */}
       {showModal && selectedMission && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl my-8">
             {modalLoading ? (
               <div className="p-12 text-center">
-                <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-indigo-600 mx-auto"></div>
-                <p className="mt-4 text-gray-600">Chargement...</p>
+                <div className="w-20 h-20 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin mb-6 shadow-lg mx-auto"></div>
+                <p className="text-gray-600 font-bold text-lg">Chargement...</p>
               </div>
             ) : selectedMission.requiresUpgrade ? (
               /* Upgrade Required Modal */
               <div className="p-12 text-center">
-                <div className="text-8xl mb-6">🔒</div>
-                <h2 className="text-4xl font-bold text-gray-900 mb-4">
+                <div className="w-32 h-32 bg-gradient-to-br from-orange-500 to-amber-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-2xl">
+                  <svg className="w-16 h-16 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                </div>
+                <h2 className="text-5xl font-black text-gray-900 mb-6">
                   Passez à Premium
                 </h2>
-                <p className="text-xl text-gray-600 mb-8">
+                <p className="text-xl text-gray-600 mb-10 max-w-xl mx-auto leading-relaxed">
                   Débloquez l'accès à toutes les missions et opportunités sans limite
                 </p>
                 <div className="flex gap-4 justify-center">
                   <button
                     onClick={() => navigate('/abonnement')}
-                    className="px-10 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-bold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all"
+                    className="px-12 py-5 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black text-xl shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
                   >
                     ⭐ Voir les offres Premium
                   </button>
                   <button
                     onClick={closeModal}
-                    className="px-10 py-4 bg-gray-200 text-gray-700 rounded-full font-semibold text-xl hover:bg-gray-300 transition-colors"
+                    className="px-12 py-5 bg-gray-200 text-gray-700 rounded-2xl font-black text-xl hover:bg-gray-300 transition-colors"
                   >
                     Fermer
                   </button>
@@ -600,31 +645,31 @@ const Missions = () => {
               /* Full Mission Details */
               <>
                 {/* Modal Header */}
-                <div className="sticky top-0 bg-white border-b border-gray-200 p-8 flex items-center justify-between">
+                <div className="sticky top-0 bg-gradient-to-r from-orange-600 to-amber-600 p-8 flex items-center justify-between rounded-t-3xl">
                   <div className="flex items-center">
                     {selectedMission.logo_url ? (
                       <img
                         src={selectedMission.logo_url}
                         alt={selectedMission.company_name}
-                        className="w-16 h-16 rounded-xl object-cover mr-4"
+                        className="w-16 h-16 rounded-2xl object-cover mr-4 ring-4 ring-white/50"
                       />
                     ) : (
-                      <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-xl flex items-center justify-center text-white text-3xl mr-4">
+                      <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-4xl mr-4 shadow-xl">
                         🏢
                       </div>
                     )}
                     <div>
-                      <h2 className="text-3xl font-bold text-gray-900">
+                      <h2 className="text-3xl font-black text-white">
                         {selectedMission.title}
                       </h2>
-                      <p className="text-xl text-indigo-600 font-semibold">
+                      <p className="text-xl text-orange-100 font-bold">
                         {selectedMission.company_name}
                       </p>
                     </div>
                   </div>
                   <button
                     onClick={closeModal}
-                    className="text-gray-400 hover:text-gray-600 text-4xl font-light"
+                    className="text-white hover:text-orange-100 text-4xl font-light transition-colors"
                   >
                     ×
                   </button>
@@ -633,35 +678,48 @@ const Missions = () => {
                 {/* Modal Body */}
                 <div className="p-8">
                   {/* Mission Info */}
-                  <div className="grid md:grid-cols-2 gap-6 mb-8">
+                  <div className="grid md:grid-cols-3 gap-6 mb-8">
                     {selectedMission.location && (
-                      <div className="flex items-center">
-                        <span className="text-3xl mr-3">📍</span>
+                      <div className="flex items-center p-4 bg-orange-50 rounded-2xl border-2 border-orange-200">
+                        <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-amber-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                          <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+                          </svg>
+                        </div>
                         <div>
-                          <p className="text-sm text-gray-500">Localisation</p>
-                          <p className="text-lg font-semibold text-gray-900">
+                          <p className="text-sm text-gray-500 font-bold">Localisation</p>
+                          <p className="text-lg font-black text-gray-900">
                             {selectedMission.location}
                           </p>
                         </div>
                       </div>
                     )}
                     {selectedMission.is_remote !== undefined && (
-                      <div className="flex items-center">
-                        <span className="text-3xl mr-3">🌍</span>
+                      <div className="flex items-center p-4 bg-emerald-50 rounded-2xl border-2 border-emerald-200">
+                        <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                          <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM4.332 8.027a6.012 6.012 0 011.912-2.706C6.512 5.73 6.974 6 7.5 6A1.5 1.5 0 019 7.5V8a2 2 0 004 0 2 2 0 011.523-1.943A5.977 5.977 0 0116 10c0 .34-.028.675-.083 1H15a2 2 0 00-2 2v2.197A5.973 5.973 0 0110 16v-2a2 2 0 00-2-2 2 2 0 01-2-2 2 2 0 00-1.668-1.973z" clipRule="evenodd" />
+                          </svg>
+                        </div>
                         <div>
-                          <p className="text-sm text-gray-500">Mode de travail</p>
-                          <p className="text-lg font-semibold text-gray-900">
+                          <p className="text-sm text-gray-500 font-bold">Mode de travail</p>
+                          <p className="text-lg font-black text-gray-900">
                             {selectedMission.is_remote ? 'Remote' : 'Sur site'}
                           </p>
                         </div>
                       </div>
                     )}
                     {selectedMission.compensation && (
-                      <div className="flex items-center">
-                        <span className="text-3xl mr-3">💰</span>
+                      <div className="flex items-center p-4 bg-yellow-50 rounded-2xl border-2 border-yellow-200">
+                        <div className="w-12 h-12 bg-gradient-to-br from-yellow-500 to-amber-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                          <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M8.433 7.418c.155-.103.346-.196.567-.267v1.698a2.305 2.305 0 01-.567-.267C8.07 8.34 8 8.114 8 8c0-.114.07-.34.433-.582zM11 12.849v-1.698c.22.071.412.164.567.267.364.243.433.468.433.582 0 .114-.07.34-.433.582a2.305 2.305 0 01-.567.267z" />
+                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-13a1 1 0 10-2 0v.092a4.535 4.535 0 00-1.676.662C6.602 6.234 6 7.009 6 8c0 .99.602 1.765 1.324 2.246.48.32 1.054.545 1.676.662v1.941c-.391-.127-.68-.317-.843-.504a1 1 0 10-1.51 1.31c.562.649 1.413 1.076 2.353 1.253V15a1 1 0 102 0v-.092a4.535 4.535 0 001.676-.662C13.398 13.766 14 12.991 14 12c0-.99-.602-1.765-1.324-2.246A4.535 4.535 0 0011 9.092V7.151c.391.127.68.317.843.504a1 1 0 101.511-1.31c-.563-.649-1.413-1.076-2.354-1.253V5z" clipRule="evenodd" />
+                          </svg>
+                        </div>
                         <div>
-                          <p className="text-sm text-gray-500">Compensation</p>
-                          <p className="text-lg font-semibold text-gray-900">
+                          <p className="text-sm text-gray-500 font-bold">Compensation</p>
+                          <p className="text-lg font-black text-gray-900">
                             {selectedMission.compensation}
                           </p>
                         </div>
@@ -671,7 +729,7 @@ const Missions = () => {
 
                   {/* Description */}
                   <div className="mb-8">
-                    <h3 className="text-2xl font-bold text-gray-900 mb-4">
+                    <h3 className="text-2xl font-black text-gray-900 mb-4">
                       Description de la mission
                     </h3>
                     <p className="text-gray-700 text-lg leading-relaxed whitespace-pre-wrap">
@@ -682,7 +740,7 @@ const Missions = () => {
                   {/* Requirements */}
                   {selectedMission.requirements && (
                     <div className="mb-8">
-                      <h3 className="text-2xl font-bold text-gray-900 mb-4">
+                      <h3 className="text-2xl font-black text-gray-900 mb-4">
                         Compétences requises
                       </h3>
                       <p className="text-gray-700 text-lg leading-relaxed whitespace-pre-wrap">
@@ -694,14 +752,14 @@ const Missions = () => {
                   {/* Tags */}
                   {selectedMission.tags && selectedMission.tags.length > 0 && (
                     <div className="mb-8">
-                      <h3 className="text-2xl font-bold text-gray-900 mb-4">
+                      <h3 className="text-2xl font-black text-gray-900 mb-4">
                         Mots-clés
                       </h3>
                       <div className="flex flex-wrap gap-3">
                         {selectedMission.tags.map((tag, idx) => (
                           <span
                             key={idx}
-                            className="px-5 py-2 bg-indigo-50 text-indigo-600 rounded-full text-base font-medium"
+                            className="px-5 py-2.5 bg-orange-50 text-orange-700 rounded-xl text-base font-black border-2 border-orange-200"
                           >
                             {tag}
                           </span>
@@ -711,24 +769,33 @@ const Missions = () => {
                   )}
 
                   {/* Company Contact */}
-                  <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-2xl p-8">
-                    <h3 className="text-2xl font-bold text-gray-900 mb-4">
+                  <div className="bg-gradient-to-br from-orange-50 to-amber-50 rounded-3xl p-8 border-2 border-orange-200">
+                    <h3 className="text-2xl font-black text-gray-900 mb-6">
                       Informations de contact
                     </h3>
-                    <div className="space-y-3">
+                    <div className="space-y-4">
                       {selectedMission.company_email && (
-                        <p className="text-gray-700 text-lg">
-                          <span className="font-semibold">Email:</span> {selectedMission.company_email}
+                        <p className="text-gray-700 text-lg flex items-center gap-3">
+                          <span className="w-10 h-10 bg-orange-500 rounded-xl flex items-center justify-center text-white shadow-lg">
+                            ✉️
+                          </span>
+                          <span><span className="font-black">Email:</span> {selectedMission.company_email}</span>
                         </p>
                       )}
                       {selectedMission.phone_1 && (
-                        <p className="text-gray-700 text-lg">
-                          <span className="font-semibold">Téléphone:</span> {selectedMission.phone_1}
+                        <p className="text-gray-700 text-lg flex items-center gap-3">
+                          <span className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center text-white shadow-lg">
+                            📞
+                          </span>
+                          <span><span className="font-black">Téléphone:</span> {selectedMission.phone_1}</span>
                         </p>
                       )}
                       {selectedMission.domain && (
-                        <p className="text-gray-700 text-lg">
-                          <span className="font-semibold">Domaine:</span> {selectedMission.domain}
+                        <p className="text-gray-700 text-lg flex items-center gap-3">
+                          <span className="w-10 h-10 bg-indigo-500 rounded-xl flex items-center justify-center text-white shadow-lg">
+                            🏢
+                          </span>
+                          <span><span className="font-black">Domaine:</span> {selectedMission.domain}</span>
                         </p>
                       )}
                     </div>
@@ -738,16 +805,15 @@ const Missions = () => {
                   <div className="mt-8 flex gap-4">
                     <button
                       onClick={() => {
-                        // TODO: Implement apply functionality
                         alert('Fonctionnalité de candidature à venir');
                       }}
-                      className="flex-1 px-8 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full font-bold text-xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all"
+                      className="flex-1 px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black text-xl shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
                     >
                       📧 Postuler à cette mission
                     </button>
                     <button
                       onClick={closeModal}
-                      className="px-8 py-4 bg-gray-200 text-gray-700 rounded-full font-semibold text-xl hover:bg-gray-300 transition-colors"
+                      className="px-8 py-4 bg-gray-200 text-gray-700 rounded-2xl font-black text-xl hover:bg-gray-300 transition-colors"
                     >
                       Fermer
                     </button>
