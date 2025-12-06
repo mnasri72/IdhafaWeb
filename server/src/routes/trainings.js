@@ -16,7 +16,13 @@ router.get('/', async (req, res) => {
              t.duration_days, t.duration_hours, t.price, t.price_per_day, t.status, t.scheduled_date, 
              t.pdf_url, t.image_url, t.views, t.created_at, t.updated_at,
              tc.name as category_name, tc.slug as category_slug,
-             COUNT(*) OVER() as total_count
+             COUNT(*) OVER() as total_count,
+             COALESCE(
+               (SELECT array_agg(tt.trainer_id)
+                FROM training_trainers tt
+                WHERE tt.training_id = t.id),
+               '{}'
+             ) as trainer_ids
       FROM trainings t
       LEFT JOIN training_categories tc ON t.category_id = tc.id
       WHERE 1=1

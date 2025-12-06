@@ -21,7 +21,7 @@ const TrainingCatalog = () => {
   const [showModal, setShowModal] = useState(false);
   const [searchSuggestions, setSearchSuggestions] = useState([]);
   const [useMockData, setUseMockData] = useState(false);
-  
+
   const [filters, setFilters] = useState({
     category: '',
     level: '',
@@ -67,7 +67,7 @@ const TrainingCatalog = () => {
 
   const applyFilters = (allTrainings) => {
     let filtered = [...allTrainings];
-    
+
     if (filters.category) {
       filtered = filtered.filter(t => t.category_slug === filters.category);
     }
@@ -78,7 +78,7 @@ const TrainingCatalog = () => {
       filtered = filtered.filter(t => t.type === filters.type);
     }
     if (filters.search) {
-      filtered = filtered.filter(t => 
+      filtered = filtered.filter(t =>
         t.title.toLowerCase().includes(filters.search.toLowerCase()) ||
         (t.description && t.description.toLowerCase().includes(filters.search.toLowerCase()))
       );
@@ -90,12 +90,12 @@ const TrainingCatalog = () => {
     try {
       const response = await trainingsAPI.getCategories();
       const fetchedCategories = response.data.categories || [];
-      
+
       // Remove duplicates by using a Map with slug as key
       const uniqueCategories = Array.from(
         new Map(fetchedCategories.map(cat => [cat.slug, cat])).values()
       );
-      
+
       setCategories(uniqueCategories);
     } catch (error) {
       console.error('Failed to fetch categories, using mock data:', error);
@@ -114,7 +114,7 @@ const TrainingCatalog = () => {
       });
       const fetchedTrainings = response.data.trainings || response.data;
       setTrainings(Array.isArray(fetchedTrainings) ? fetchedTrainings : []);
-      
+
       if (response.data.pagination) {
         setPagination(prev => ({
           ...prev,
@@ -311,11 +311,11 @@ const TrainingCatalog = () => {
         {/* Decorative Wave */}
         <div className="absolute bottom-0 left-0 right-0">
           <svg className="w-full h-20 md:h-32" viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
-            <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient)"/>
+            <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient)" />
             <defs>
               <linearGradient id="wave-gradient" x1="720" y1="0" x2="720" y2="120" gradientUnits="userSpaceOnUse">
-                <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1"/>
-                <stop offset="1" stopColor="rgb(248 250 252)"/>
+                <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1" />
+                <stop offset="1" stopColor="rgb(248 250 252)" />
               </linearGradient>
             </defs>
           </svg>
@@ -325,7 +325,7 @@ const TrainingCatalog = () => {
       {/* Main Content */}
       <div className="container mx-auto px-4 py-12 relative z-10">
         <div className="flex flex-col lg:flex-row gap-8">
-          
+
           {/* Enhanced Sidebar Filters */}
           <div className="lg:w-80 flex-shrink-0">
             <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border border-purple-100/50 p-7 sticky top-24">
@@ -433,79 +433,28 @@ const TrainingCatalog = () => {
 
                 {/* Price Range */}
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center justify-between">
-                    <span className="flex items-center gap-2">
-                      <svg className="w-4 h-4 text-purple-600" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M8.433 7.418c.155-.103.346-.196.567-.267v1.698a2.305 2.305 0 01-.567-.267C8.07 8.34 8 8.114 8 8c0-.114.07-.34.433-.582zM11 12.849v-1.698c.22.071.412.164.567.267.364.243.433.468.433.582 0 .114-.07.34-.433.582a2.305 2.305 0 01-.567.267z" />
-                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-13a1 1 0 10-2 0v.092a4.535 4.535 0 00-1.676.662C6.602 6.234 6 7.009 6 8c0 .99.602 1.765 1.324 2.246.48.32 1.054.545 1.676.662v1.941c-.391-.127-.68-.317-.843-.504a1 1 0 10-1.51 1.31c.562.649 1.413 1.076 2.353 1.253V15a1 1 0 102 0v-.092a4.535 4.535 0 001.676-.662C13.398 13.766 14 12.991 14 12c0-.99-.602-1.765-1.324-2.246A4.535 4.535 0 0011 9.092V7.151c.391.127.68.317.843.504a1 1 0 101.511-1.31c-.563-.649-1.413-1.076-2.354-1.253V5z" clipRule="evenodd" />
-                      </svg>
-                      Fourchette de prix
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-purple-600 flex items-center justify-center text-white font-bold shadow-md">
+                        $
+                      </div>
+                      <span className="font-bold text-gray-800 text-lg">Fourchette de prix</span>
+                    </div>
+                    <span className="text-purple-600 font-bold text-lg">
+                      {filters.priceRange[0]} - {filters.priceRange[1]} DT
                     </span>
-                    <span className="text-purple-600 font-black">{filters.priceRange[0]} - {filters.priceRange[1]} DT</span>
-                  </label>
+                  </div>
                   <input
                     type="range"
                     min="200"
                     max="10000"
                     value={filters.priceRange[1]}
                     onChange={(e) => handleFilterChange('priceRange', [filters.priceRange[0], parseInt(e.target.value)])}
-                    className="w-full h-2 bg-purple-200 rounded-lg appearance-none cursor-pointer slider-thumb"
+                    className="w-full h-3 bg-purple-100 rounded-full appearance-none cursor-pointer accent-blue-600 hover:accent-blue-700 transition-all"
                   />
                 </div>
 
-                {/* Order Format */}
-                <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-4 flex items-center gap-2">
-                    <svg className="w-4 h-4 text-purple-600" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd" />
-                    </svg>
-                    Format de commande
-                  </label>
-                  <div className="space-y-3">
-                    <label className="flex items-center p-4 bg-gray-50/80 rounded-xl border-2 border-gray-200 cursor-pointer hover:border-purple-300 transition-all group">
-                      <input
-                        type="radio"
-                        name="orderFormat"
-                        value="inter"
-                        checked={filters.orderFormat === 'inter'}
-                        onChange={(e) => handleFilterChange('orderFormat', e.target.value)}
-                        className="sr-only peer"
-                      />
-                      <div className="relative flex items-center justify-center w-6 h-6 mr-3">
-                        <div className="w-6 h-6 border-2 border-gray-300 rounded-full peer-checked:border-purple-600 peer-checked:border-[3px] transition-all"></div>
-                        <div className="absolute w-2 h-2 bg-purple-600 rounded-full opacity-0 peer-checked:opacity-100 transition-opacity"></div>
-                      </div>
-                      <span className="text-sm font-semibold text-gray-600 group-hover:text-gray-900">Inter-entreprise <span className="block text-xs text-gray-400 font-normal">(Groupe ouvert)</span></span>
-                    </label>
 
-                    <label className="flex items-center p-4 bg-gray-50/80 rounded-xl border-2 border-gray-200 cursor-pointer hover:border-purple-300 transition-all group">
-                      <input
-                        type="radio"
-                        name="orderFormat"
-                        value="intra"
-                        checked={filters.orderFormat === 'intra'}
-                        onChange={(e) => handleFilterChange('orderFormat', e.target.value)}
-                        className="sr-only peer"
-                      />
-                      <div className="relative flex items-center justify-center w-6 h-6 mr-3">
-                        <div className="w-6 h-6 border-2 border-gray-300 rounded-full peer-checked:border-purple-600 peer-checked:border-[3px] transition-all"></div>
-                        <div className="absolute w-2 h-2 bg-purple-600 rounded-full opacity-0 peer-checked:opacity-100 transition-opacity"></div>
-                      </div>
-                      <span className="text-sm font-semibold text-gray-600 group-hover:text-gray-900">Intra-entreprise <span className="block text-xs text-gray-400 font-normal">(5+ personnes)</span></span>
-                    </label>
-                  </div>
-                  {filters.orderFormat && (
-                    <button
-                      onClick={() => handleFilterChange('orderFormat', '')}
-                      className="mt-4 w-full text-sm font-bold text-purple-600 hover:text-purple-700 transition-colors flex items-center justify-center gap-2 py-2 bg-purple-50 rounded-lg hover:bg-purple-100"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" stroke LinejoinWidth={2} d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                      Effacer la sélection
-                    </button>
-                  )}
-                </div>
               </div>
             </div>
           </div>
@@ -561,94 +510,94 @@ const TrainingCatalog = () => {
                   {trainings
                     .slice((pagination.page - 1) * pagination.limit, pagination.page * pagination.limit)
                     .map(training => (
-                    <div
-                      key={training.id}
-                      className={`group bg-white/80 backdrop-blur-xl rounded-3xl border-2 border-purple-100/50 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:border-purple-300 transition-all duration-500 cursor-pointer overflow-hidden ${viewMode === 'list' ? 'flex flex-col md:flex-row' : 'flex flex-col'}`}
-                      onClick={() => openTrainingModal(training)}
-                    >
-                      {/* Image Section */}
-                      <div className={`relative overflow-hidden ${viewMode === 'list' ? 'w-full md:w-80 h-56 md:h-auto' : 'h-60'}`}>
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent z-10 group-hover:from-purple-900/60 transition-all duration-500"></div>
-                        {training.image_url ? (
-                          <img
-                            src={training.image_url}
-                            alt={training.title}
-                            className="w-full h-full object-cover transform group-hover:scale-125 transition-transform duration-1000"
-                          />
-                        ) : (
-                          <div className="w-full h-full bg-gradient-to-br from-purple-400 via-pink-400 to-indigo-500 flex items-center justify-center">
-                            <span className="text-6xl animate-bounce">📚</span>
-                          </div>
-                        )}
-
-                        {/* Badges */}
-                        <div className="absolute top-5 left-5 z-20 flex flex-wrap gap-2">
-                          <span className={`px-4 py-2 rounded-full text-xs font-black border-2 backdrop-blur-md shadow-xl ${getLevelBadge(training.level).color}`}>
-                            {getLevelBadge(training.level).label}
-                          </span>
-                          {training.status === 'scheduled' && (
-                            <span className="px-4 py-2 rounded-full text-xs font-black bg-emerald-500 text-white backdrop-blur-md shadow-xl border-2 border-emerald-300">
-                              Programmée
-                            </span>
+                      <div
+                        key={training.id}
+                        className={`group bg-white/80 backdrop-blur-xl rounded-3xl border-2 border-purple-100/50 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:border-purple-300 transition-all duration-500 cursor-pointer overflow-hidden ${viewMode === 'list' ? 'flex flex-col md:flex-row' : 'flex flex-col'}`}
+                        onClick={() => openTrainingModal(training)}
+                      >
+                        {/* Image Section */}
+                        <div className={`relative overflow-hidden ${viewMode === 'list' ? 'w-full md:w-80 h-56 md:h-auto' : 'h-60'}`}>
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent z-10 group-hover:from-purple-900/60 transition-all duration-500"></div>
+                          {training.image_url ? (
+                            <img
+                              src={training.image_url}
+                              alt={training.title}
+                              className="w-full h-full object-cover transform group-hover:scale-125 transition-transform duration-1000"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-purple-400 via-pink-400 to-indigo-500 flex items-center justify-center">
+                              <span className="text-6xl animate-bounce">📚</span>
+                            </div>
                           )}
-                        </div>
 
-                        {/* Favorite Button */}
-                        <button
-                          onClick={(e) => toggleFavorite(e, training.id)}
-                          className="absolute top-5 right-5 z-20 p-3 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl hover:bg-white transition-all transform hover:scale-125 active:scale-95"
-                        >
-                          <svg
-                            className={`w-6 h-6 ${favorites.includes(training.id) ? 'text-rose-500 fill-current' : 'text-gray-400'} transition-colors`}
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                            strokeWidth={2}
+                          {/* Badges */}
+                          <div className="absolute top-5 left-5 z-20 flex flex-wrap gap-2">
+                            <span className={`px-4 py-2 rounded-full text-xs font-black border-2 backdrop-blur-md shadow-xl ${getLevelBadge(training.level).color}`}>
+                              {getLevelBadge(training.level).label}
+                            </span>
+                            {training.status === 'scheduled' && (
+                              <span className="px-4 py-2 rounded-full text-xs font-black bg-emerald-500 text-white backdrop-blur-md shadow-xl border-2 border-emerald-300">
+                                Programmée
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Favorite Button */}
+                          <button
+                            onClick={(e) => toggleFavorite(e, training.id)}
+                            className="absolute top-5 right-5 z-20 p-3 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl hover:bg-white transition-all transform hover:scale-125 active:scale-95"
                           >
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                          </svg>
-                        </button>
-                      </div>
-
-                      {/* Content Section */}
-                      <div className="flex-1 p-7 flex flex-col">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-4 flex-wrap">
-                            <span className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-50 to-pink-50 text-purple-700 text-xs font-black uppercase tracking-wider border border-purple-200">
-                              {training.category_name || 'Formation'}
-                            </span>
-                            <span className="text-gray-400 text-sm font-bold">•</span>
-                            <span className="text-gray-600 text-sm font-bold flex items-center gap-2">
-                              <svg className="w-4 h-4 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                              </svg>
-                              {training.duration_days ? `${training.duration_days} jours` : `${training.duration_hours}h`}
-                            </span>
-                          </div>
-
-                          <h3 className="text-2xl font-black text-gray-900 mb-4 line-clamp-2 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-purple-600 group-hover:to-pink-600 transition-all leading-tight">
-                            {training.title}
-                          </h3>
-
-                          <p className="text-gray-600 text-sm leading-relaxed line-clamp-3 mb-6 font-medium">
-                            {training.description || 'Découvrez cette formation professionnelle complète conçue pour développer vos compétences et booster votre carrière.'}
-                          </p>
-                        </div>
-
-                        <div className="pt-6 border-t-2 border-gray-100 flex items-center justify-between">
-                          <div>
-                            <span className="block text-xs text-gray-500 font-bold mb-1 uppercase tracking-wide">Prix</span>
-                            <span className="text-3xl font-black bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-                              {training.price ? `${training.price.toLocaleString()} DT` : 'Gratuit'}
-                            </span>
-                          </div>
-                          <button className="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white text-sm font-black rounded-2xl hover:from-purple-700 hover:to-pink-700 transition-all shadow-xl shadow-purple-200 hover:shadow-2xl hover:shadow-purple-300 transform hover:scale-105 active:scale-95">
-                            Voir détails
+                            <svg
+                              className={`w-6 h-6 ${favorites.includes(training.id) ? 'text-rose-500 fill-current' : 'text-gray-400'} transition-colors`}
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                              strokeWidth={2}
+                            >
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                            </svg>
                           </button>
                         </div>
+
+                        {/* Content Section */}
+                        <div className="flex-1 p-7 flex flex-col">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-4 flex-wrap">
+                              <span className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-50 to-pink-50 text-purple-700 text-xs font-black uppercase tracking-wider border border-purple-200">
+                                {training.category_name || 'Formation'}
+                              </span>
+                              <span className="text-gray-400 text-sm font-bold">•</span>
+                              <span className="text-gray-600 text-sm font-bold flex items-center gap-2">
+                                <svg className="w-4 h-4 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                {training.duration_days ? `${training.duration_days} jours` : `${training.duration_hours}h`}
+                              </span>
+                            </div>
+
+                            <h3 className="text-2xl font-black text-gray-900 mb-4 line-clamp-2 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-purple-600 group-hover:to-pink-600 transition-all leading-tight">
+                              {training.title}
+                            </h3>
+
+                            <p className="text-gray-600 text-sm leading-relaxed line-clamp-3 mb-6 font-medium">
+                              {training.description || 'Découvrez cette formation professionnelle complète conçue pour développer vos compétences et booster votre carrière.'}
+                            </p>
+                          </div>
+
+                          <div className="pt-6 border-t-2 border-gray-100 flex items-center justify-between">
+                            <div>
+                              <span className="block text-xs text-gray-500 font-bold mb-1 uppercase tracking-wide">Prix</span>
+                              <span className="text-3xl font-black bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+                                {training.price ? `${training.price.toLocaleString()} DT` : 'Gratuit'}
+                              </span>
+                            </div>
+                            <button className="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white text-sm font-black rounded-2xl hover:from-purple-700 hover:to-pink-700 transition-all shadow-xl shadow-purple-200 hover:shadow-2xl hover:shadow-purple-300 transform hover:scale-105 active:scale-95">
+                              Voir détails
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
                 </div>
 
                 {/* Modern Pagination with Page Numbers */}
@@ -674,17 +623,16 @@ const TrainingCatalog = () => {
                           const pages = [];
                           const totalPages = pagination.totalPages;
                           const currentPage = pagination.page;
-                          
+
                           // Always show first page
                           pages.push(
                             <button
                               key={1}
                               onClick={() => setPagination(prev => ({ ...prev, page: 1 }))}
-                              className={`min-w-[44px] h-11 rounded-xl font-bold text-base transition-all transform ${
-                                currentPage === 1
-                                  ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-300 scale-110'
-                                  : 'bg-white/80 backdrop-blur-xl text-gray-700 hover:bg-purple-50 border-2 border-purple-100 hover:border-purple-300 hover:scale-105 shadow-md'
-                              }`}
+                              className={`min-w-[44px] h-11 rounded-xl font-bold text-base transition-all transform ${currentPage === 1
+                                ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-300 scale-110'
+                                : 'bg-white/80 backdrop-blur-xl text-gray-700 hover:bg-purple-50 border-2 border-purple-100 hover:border-purple-300 hover:scale-105 shadow-md'
+                                }`}
                             >
                               1
                             </button>
@@ -708,11 +656,10 @@ const TrainingCatalog = () => {
                               <button
                                 key={i}
                                 onClick={() => setPagination(prev => ({ ...prev, page: i }))}
-                                className={`min-w-[44px] h-11 rounded-xl font-bold text-base transition-all transform ${
-                                  currentPage === i
-                                    ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-300 scale-110'
-                                    : 'bg-white/80 backdrop-blur-xl text-gray-700 hover:bg-purple-50 border-2 border-purple-100 hover:border-purple-300 hover:scale-105 shadow-md'
-                                }`}
+                                className={`min-w-[44px] h-11 rounded-xl font-bold text-base transition-all transform ${currentPage === i
+                                  ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-300 scale-110'
+                                  : 'bg-white/80 backdrop-blur-xl text-gray-700 hover:bg-purple-50 border-2 border-purple-100 hover:border-purple-300 hover:scale-105 shadow-md'
+                                  }`}
                               >
                                 {i}
                               </button>
@@ -734,11 +681,10 @@ const TrainingCatalog = () => {
                               <button
                                 key={totalPages}
                                 onClick={() => setPagination(prev => ({ ...prev, page: totalPages }))}
-                                className={`min-w-[44px] h-11 rounded-xl font-bold text-base transition-all transform ${
-                                  currentPage === totalPages
-                                    ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-300 scale-110'
-                                    : 'bg-white/80 backdrop-blur-xl text-gray-700 hover:bg-purple-50 border-2 border-purple-100 hover:border-purple-300 hover:scale-105 shadow-md'
-                                }`}
+                                className={`min-w-[44px] h-11 rounded-xl font-bold text-base transition-all transform ${currentPage === totalPages
+                                  ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-300 scale-110'
+                                  : 'bg-white/80 backdrop-blur-xl text-gray-700 hover:bg-purple-50 border-2 border-purple-100 hover:border-purple-300 hover:scale-105 shadow-md'
+                                  }`}
                               >
                                 {totalPages}
                               </button>

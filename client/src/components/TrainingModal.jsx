@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './ToastContext';
 import QuotationModal from './QuotationModal';
+import TrainerProfileModal from './TrainerProfileModal';
 
 const TrainingModal = ({ training, trainers, onClose }) => {
     const { user } = useAuth();
     const toast = useToast();
     const [isClosing, setIsClosing] = useState(false);
     const [showQuotationModal, setShowQuotationModal] = useState(false);
+    const [selectedTrainer, setSelectedTrainer] = useState(null);
     const [pricingMode, setPricingMode] = useState('inter'); // 'inter' or 'intra'
 
     const handleClose = () => {
@@ -86,6 +88,15 @@ const TrainingModal = ({ training, trainers, onClose }) => {
         return colors[level] || 'bg-gray-100 text-gray-800';
     };
 
+    const getFormatLabel = (format) => {
+        const labels = {
+            online: 'En ligne',
+            onsite: 'Présentiel',
+            hybrid: 'Hybride'
+        };
+        return labels[format] || format;
+    };
+
     // Calculate hours per day
     const hoursPerDay = training.hours_per_day || (training.duration_days > 0
         ? Math.round(training.duration_hours / training.duration_days)
@@ -135,6 +146,12 @@ const TrainingModal = ({ training, trainers, onClose }) => {
                     }}
                 />
             )}
+            {selectedTrainer && (
+                <TrainerProfileModal
+                    trainer={selectedTrainer}
+                    onClose={() => setSelectedTrainer(null)}
+                />
+            )}
             {/* Backdrop */}
             <div
                 className={`fixed inset-0 bg-black transition-opacity duration-300 z-40 ${isClosing ? 'opacity-0' : 'opacity-50'
@@ -170,19 +187,16 @@ const TrainingModal = ({ training, trainers, onClose }) => {
                             <h1 className="text-4xl md:text-5xl font-bold mb-4">{training.title}</h1>
 
                             {/* Badges and Info */}
-                            <div className="flex flex-wrap items-center gap-3">
-                                <span className="text-lg font-semibold flex items-center gap-2">
-                                    ⏱️ {hoursPerDay}h/jour
+                            <div className="flex flex-wrap items-center gap-4 mb-2">
+                                <span className="bg-white/20 backdrop-blur-md px-3 py-1 rounded-lg text-sm font-semibold flex items-center gap-2 border border-white/30">
+                                    ⏱️ {hoursPerDay}h/jour • {durationText}
                                 </span>
-                                <span className="text-lg font-semibold flex items-center gap-2">
-                                    📅 {durationText}
-                                </span>
-                                <span className={`px-3 py-1 rounded-full text-sm font-semibold ${getLevelBgColor(training.level)}`}>
-                                    {getLevelLabel(training.level)}
+                                <span className={`px-3 py-1 rounded-lg text-sm font-semibold border border-white/30 ${getLevelBgColor(training.level)} bg-opacity-90`}>
+                                    📊 {getLevelLabel(training.level)}
                                 </span>
                                 {training.format && (
-                                    <span className="px-3 py-1 rounded-full text-sm font-semibold bg-blue-100 text-blue-800">
-                                        📱 {training.format}
+                                    <span className="bg-blue-500/80 backdrop-blur-md px-3 py-1 rounded-lg text-sm font-semibold text-white border border-white/30 flex items-center gap-2">
+                                        💻 {getFormatLabel(training.format)}
                                     </span>
                                 )}
                             </div>
@@ -227,7 +241,11 @@ const TrainingModal = ({ training, trainers, onClose }) => {
                                         </h3>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                             {trainers.map(trainer => (
-                                                <div key={trainer.id} className="bg-white rounded-lg p-4 flex items-center gap-4 shadow-md hover:shadow-xl transition-shadow">
+                                                <div
+                                                    key={trainer.id}
+                                                    onClick={() => setSelectedTrainer(trainer)}
+                                                    className="bg-white rounded-lg p-4 flex items-center gap-4 shadow-md hover:shadow-xl transition-all cursor-pointer transform hover:scale-[1.02] border border-transparent hover:border-emerald-300"
+                                                >
                                                     <div className="w-16 h-16 rounded-full overflow-hidden bg-gradient-to-br from-primary-400 to-purple-500 flex items-center justify-center text-white font-bold text-2xl flex-shrink-0">
                                                         {trainer.photo_url ? (
                                                             <img
@@ -240,7 +258,7 @@ const TrainingModal = ({ training, trainers, onClose }) => {
                                                         )}
                                                     </div>
                                                     <div className="flex-1">
-                                                        <p className="font-bold text-lg text-gray-900">{trainer.first_name} {trainer.last_name}</p>
+                                                        <p className="font-bold text-lg text-gray-900 group-hover:text-primary-600 transition-colors">{trainer.first_name} {trainer.last_name}</p>
                                                         {trainer.specialties && (
                                                             <p className="text-sm text-emerald-700 font-medium">{trainer.specialties}</p>
                                                         )}
@@ -253,6 +271,11 @@ const TrainingModal = ({ training, trainers, onClose }) => {
                                                                 )}
                                                             </div>
                                                         )}
+                                                    </div>
+                                                    <div className="text-gray-400">
+                                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                                        </svg>
                                                     </div>
                                                 </div>
                                             ))}

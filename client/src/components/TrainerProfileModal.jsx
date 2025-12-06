@@ -99,13 +99,13 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
     <>
       {/* Backdrop with Blur */}
       <div
-        className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-all duration-300 z-40 ${isClosing ? 'opacity-0' : 'opacity-100'}`}
+        className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-all duration-300 z-[60] ${isClosing ? 'opacity-0' : 'opacity-100'}`}
         onClick={handleClose}
       />
 
       {/* Modal Container */}
       <div
-        className={`fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none transition-all duration-300 ${isClosing ? 'opacity-0 scale-95' : 'opacity-100 scale-100'}`}
+        className={`fixed inset-0 flex items-center justify-center z-[70] p-4 pointer-events-none transition-all duration-300 ${isClosing ? 'opacity-0 scale-95' : 'opacity-100 scale-100'}`}
       >
         <div className="pointer-events-auto bg-white rounded-3xl max-w-5xl w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col ring-1 ring-black/5">
 

@@ -1543,7 +1543,9 @@ const TrainingFormModal = ({ training, categories, trainers, onClose, onSuccess 
         category_id: training.category_id || '',
         level: training.level || 'beginner',
         type: training.type || 'continue',
+        format: training.format || 'online',
         duration_days: training.duration_days || '',
+        hours_per_day: training.hours_per_day || '',
         duration_hours: training.duration_hours || '',
         price: training.price || '',
         price_per_day: training.price_per_day || '',
@@ -1565,7 +1567,9 @@ const TrainingFormModal = ({ training, categories, trainers, onClose, onSuccess 
       category_id: '',
       level: 'beginner',
       type: 'continue',
+      format: 'online',
       duration_days: '',
+      hours_per_day: '',
       duration_hours: '',
       price: '',
       price_per_day: '',
@@ -1623,7 +1627,9 @@ const TrainingFormModal = ({ training, categories, trainers, onClose, onSuccess 
         category_id: formData.category_id ? Number(formData.category_id) : null,
         level: formData.level,
         type: formData.type,
+        format: formData.format,
         duration_days: formData.duration_days ? Number(formData.duration_days) : 0,
+        hours_per_day: formData.hours_per_day ? Number(formData.hours_per_day) : 0,
         duration_hours: formData.duration_hours ? Number(formData.duration_hours) : 0,
         price: formData.price ? Number(formData.price) : 0,
         price_per_day: formData.price_per_day ? Number(formData.price_per_day) : 0,
@@ -1754,12 +1760,33 @@ const TrainingFormModal = ({ training, categories, trainers, onClose, onSuccess 
               </select>
             </div>
             <div>
+              <label className="block text-sm font-medium mb-2">Format</label>
+              <select
+                className="input-field"
+                value={formData.format}
+                onChange={(e) => setFormData({ ...formData, format: e.target.value })}
+              >
+                <option value="online">En ligne</option>
+                <option value="onsite">Présentiel</option>
+                <option value="hybrid">Hybride</option>
+              </select>
+            </div>
+            <div>
               <label className="block text-sm font-medium mb-2">Durée (jours)</label>
               <input
                 type="number"
                 className="input-field"
                 value={formData.duration_days}
                 onChange={(e) => setFormData({ ...formData, duration_days: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2">Heures/jour</label>
+              <input
+                type="number"
+                className="input-field"
+                value={formData.hours_per_day}
+                onChange={(e) => setFormData({ ...formData, hours_per_day: e.target.value })}
               />
             </div>
             <div>
