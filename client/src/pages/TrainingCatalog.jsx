@@ -388,7 +388,6 @@ const TrainingCatalog = () => {
                     <option value="beginner">Débutant</option>
                     <option value="intermediate">Intermédiaire</option>
                     <option value="advanced">Avancé</option>
-                    <option value="expert">Expert</option>
                   </select>
                 </div>
 
