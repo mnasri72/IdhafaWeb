@@ -557,8 +557,8 @@ router.post('/upload-logo', authenticate, upload.single('logo'), async (req, res
       return res.status(400).json({ error: 'No file uploaded' });
     }
 
-    // Create logo URL - use full URL including server base
-    const logoUrl = `${process.env.SERVER_URL || 'http://localhost:5001'}/uploads/logos/${req.file.filename}`;
+    // Create logo URL - use relative path
+    const logoUrl = `/uploads/logos/${req.file.filename}`;
 
     // Update company profile with logo URL
     await pool.query(

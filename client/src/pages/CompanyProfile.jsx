@@ -114,8 +114,13 @@ const CompanyProfile = () => {
         setCompanyInfo(prev => {
           // Convert relative logo URLs to absolute URLs
           let logoUrl = c.logo_url || prev.logoUrl;
-          if (logoUrl && !logoUrl.startsWith('http')) {
-            logoUrl = `${BASE_URL}${logoUrl}`;
+          if (logoUrl) {
+            if (!logoUrl.startsWith('http')) {
+              logoUrl = `${BASE_URL}${logoUrl}`;
+            } else if (logoUrl.includes('localhost:5000')) {
+              // Fix legacy URLs with wrong port
+              logoUrl = logoUrl.replace('localhost:5000', 'localhost:5001');
+            }
           }
 
           return {
