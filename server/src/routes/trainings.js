@@ -13,7 +13,7 @@ router.get('/', async (req, res) => {
     let query = `
       SELECT t.id, t.title, t.slug, t.description, t.objectives, t.pedagogical_objectives,
              t.content, t.methods, t.methodology, t.category_id, t.level, t.type,
-             t.duration_days, t.duration_hours, t.price, t.status, t.scheduled_date, 
+             t.duration_days, t.duration_hours, t.price, t.price_per_day, t.status, t.scheduled_date, 
              t.pdf_url, t.image_url, t.views, t.created_at, t.updated_at,
              tc.name as category_name, tc.slug as category_slug,
              COUNT(*) OVER() as total_count
@@ -82,7 +82,7 @@ router.get('/:id', authenticate, checkSubscription, async (req, res) => {
     const trainingResult = await pool.query(`
       SELECT t.id, t.title, t.slug, t.description, t.objectives, t.pedagogical_objectives,
              t.content, t.methods, t.methodology, t.category_id, t.level, t.type,
-             t.duration_days, t.duration_hours, t.price, t.status, t.scheduled_date, 
+             t.duration_days, t.duration_hours, t.price, t.price_per_day, t.status, t.scheduled_date, 
              t.pdf_url, t.image_url, t.views, t.created_at, t.updated_at,
              tc.name as category_name, tc.slug as category_slug
       FROM trainings t
@@ -485,6 +485,7 @@ router.post('/', authenticate, async (req, res) => {
       duration_days,
       duration_hours,
       price,
+      price_per_day,
       status,
       scheduled_date,
       pdf_url
@@ -503,6 +504,7 @@ router.post('/', authenticate, async (req, res) => {
     const durationDays = toInt(duration_days, 0);              // default 0
     const durationHours = toInt(duration_hours, 0);            // default 0 (prevents 22P02)
     const priceValue = toFloat(price, 0);                      // default 0
+    const pricePerDayValue = toFloat(price_per_day, 0);        // default 0
     const statusValue = toNullIfEmpty(status) || 'scheduled';  // default scheduled
     const scheduledDate = toNullIfEmpty(scheduled_date);       // null if empty
     const pdfUrl = toNullIfEmpty(pdf_url);
@@ -539,8 +541,8 @@ router.post('/', authenticate, async (req, res) => {
         INSERT INTO trainings (
           title, slug, description, objectives, pedagogical_objectives,
           content, methods, methodology, category_id, level, type,
-          duration_days, duration_hours, price, status, scheduled_date, pdf_url, image_url, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW(), NOW())
+          duration_days, duration_hours, price, price_per_day, status, scheduled_date, pdf_url, image_url, created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW(), NOW())
         RETURNING *
       `, [
         title,
@@ -557,6 +559,7 @@ router.post('/', authenticate, async (req, res) => {
         durationDays,
         durationHours,
         priceValue,
+        pricePerDayValue,
         statusValue,
         scheduledDate,
         pdfUrl,
