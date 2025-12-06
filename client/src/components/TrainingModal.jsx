@@ -108,6 +108,10 @@ const TrainingModal = ({ training, trainers, onClose }) => {
         ? training.objectives.split('\n').filter(o => o.trim()).map(o => o.trim().replace(/^[•\-\*]\s*/, ''))
         : [];
 
+    const pedagogicalObjectives = training.pedagogical_objectives
+        ? training.pedagogical_objectives.split('\n').filter(o => o.trim()).map(o => o.trim().replace(/^[•\-\*]\s*/, ''))
+        : [];
+
     const methodology = training.methodology
         ? training.methodology.split('\n').filter(m => m.trim()).map(m => m.trim().replace(/^[•\-\*]\s*/, ''))
         : [];
@@ -260,12 +264,29 @@ const TrainingModal = ({ training, trainers, onClose }) => {
                                 {objectives.length > 0 && (
                                     <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 border border-blue-200">
                                         <h3 className="text-xl font-bold text-blue-900 mb-4 flex items-center gap-2">
-                                            🎯 Objectifs pédagogiques
+                                            🎯 Objectifs de formation
                                         </h3>
                                         <ul className="space-y-3">
                                             {objectives.map((objective, idx) => (
                                                 <li key={idx} className="flex items-start gap-3">
                                                     <span className="text-blue-600 font-bold mt-1">✓</span>
+                                                    <span className="text-gray-800">{objective}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+
+                                {/* Pedagogical Objectives Card */}
+                                {pedagogicalObjectives.length > 0 && (
+                                    <div className="bg-gradient-to-br from-cyan-50 to-cyan-100 rounded-xl p-6 border border-cyan-200">
+                                        <h3 className="text-xl font-bold text-cyan-900 mb-4 flex items-center gap-2">
+                                            🧠 Objectifs pédagogiques
+                                        </h3>
+                                        <ul className="space-y-3">
+                                            {pedagogicalObjectives.map((objective, idx) => (
+                                                <li key={idx} className="flex items-start gap-3">
+                                                    <span className="text-cyan-600 font-bold mt-1">✓</span>
                                                     <span className="text-gray-800">{objective}</span>
                                                 </li>
                                             ))}
@@ -335,8 +356,8 @@ const TrainingModal = ({ training, trainers, onClose }) => {
                                         <button
                                             onClick={() => setPricingMode('inter')}
                                             className={`flex-1 py-2 px-3 rounded-lg font-semibold text-sm transition-all ${pricingMode === 'inter'
-                                                    ? 'bg-primary-600 text-white shadow-md'
-                                                    : 'bg-white text-gray-700 hover:bg-gray-100'
+                                                ? 'bg-primary-600 text-white shadow-md'
+                                                : 'bg-white text-gray-700 hover:bg-gray-100'
                                                 }`}
                                         >
                                             Inter-entreprise
@@ -344,8 +365,8 @@ const TrainingModal = ({ training, trainers, onClose }) => {
                                         <button
                                             onClick={() => setPricingMode('intra')}
                                             className={`flex-1 py-2 px-3 rounded-lg font-semibold text-sm transition-all ${pricingMode === 'intra'
-                                                    ? 'bg-primary-600 text-white shadow-md'
-                                                    : 'bg-white text-gray-700 hover:bg-gray-100'
+                                                ? 'bg-primary-600 text-white shadow-md'
+                                                : 'bg-white text-gray-700 hover:bg-gray-100'
                                                 }`}
                                         >
                                             Intra-entreprise

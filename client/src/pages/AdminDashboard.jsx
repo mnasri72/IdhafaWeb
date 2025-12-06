@@ -61,7 +61,21 @@ const AdminDashboard = () => {
     else if (activeTab === 'orders') fetchOrders();
     else if (activeTab === 'quotation-requests') fetchQuotationRequests();
     else if (activeTab === 'content') fetchContent();
+
+    // Always fetch all trainers for the dropdown
+    fetchAllTrainers();
   }, [activeTab]);
+
+  const fetchAllTrainers = async () => {
+    try {
+      // Fetch a large number of trainers to populate the dropdown
+      // Ideally this should be a dedicated endpoint for dropdowns, but this works for now
+      const { data } = await trainersAPI.getAll({ limit: 100 });
+      setTrainers(data.trainers || []);
+    } catch (error) {
+      console.error('Failed to fetch trainers:', error);
+    }
+  };
 
   /* ---------------- Users ---------------- */
   const fetchUsers = async () => {
@@ -853,6 +867,7 @@ const AdminDashboard = () => {
                     <TrainingFormModal
                       training={editingItem}
                       categories={categories}
+                      trainers={trainers} // Pass trainers list
                       onClose={() => {
                         setShowCreateModal(false);
                         setEditingItem(null);
@@ -1513,7 +1528,7 @@ const AdminDashboard = () => {
 
 
 /* ---------------- Training Form Modal ---------------- */
-const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
+const TrainingFormModal = ({ training, categories, trainers, onClose, onSuccess }) => {
   const { show: toastShow } = useToast();
   const [formData, setFormData] = useState(() => {
     if (training) {
@@ -1531,10 +1546,12 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
         duration_days: training.duration_days || '',
         duration_hours: training.duration_hours || '',
         price: training.price || '',
+        price_per_day: training.price_per_day || '',
         status: training.status || 'scheduled',
         scheduled_date: training.scheduled_date || '',
         pdf_url: training.pdf_url || '',
-        image_url: training.image_url || ''
+        image_url: training.image_url || '',
+        trainer_ids: training.trainer_ids || []
       };
     }
     return {
@@ -1555,7 +1572,8 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
       status: 'scheduled',
       scheduled_date: '',
       pdf_url: '',
-      image_url: ''
+      image_url: '',
+      trainer_ids: []
     };
   });
   const [loading, setLoading] = useState(false);
@@ -1618,7 +1636,8 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
         status: formData.status,
         scheduled_date: formData.scheduled_date || null,
         pdf_url: formData.pdf_url || null,
-        image_url: formData.image_url || null
+        image_url: formData.image_url || null,
+        trainer_ids: formData.trainer_ids || []
       };
 
       // Send as JSON
@@ -1771,6 +1790,34 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
             />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-2">Formateur(s)</label>
+            <div className="border rounded-md p-2 max-h-40 overflow-y-auto">
+              {trainers.map((trainer) => (
+                <div key={trainer.id} className="flex items-center gap-2 mb-1">
+                  <input
+                    type="checkbox"
+                    id={`trainer-${trainer.id}`}
+                    checked={formData.trainer_ids.includes(trainer.id)}
+                    onChange={(e) => {
+                      const newTrainerIds = e.target.checked
+                        ? [...formData.trainer_ids, trainer.id]
+                        : formData.trainer_ids.filter(id => id !== trainer.id);
+                      setFormData({ ...formData, trainer_ids: newTrainerIds });
+                    }}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <label htmlFor={`trainer-${trainer.id}`} className="text-sm text-gray-700 cursor-pointer">
+                    {trainer.first_name} {trainer.last_name} ({trainer.email})
+                  </label>
+                </div>
+              ))}
+              {trainers.length === 0 && (
+                <p className="text-sm text-gray-500 italic">Aucun formateur disponible</p>
+              )}
+            </div>
           </div>
 
           <div>
