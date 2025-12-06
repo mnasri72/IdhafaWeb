@@ -1794,6 +1794,26 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
           </div>
 
           <div>
+            <label className="block text-sm font-medium mb-2">Contenus / Concepts clés à aborder</label>
+            <textarea
+              rows={3}
+              className="input-field"
+              value={formData.content}
+              onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-2">Méthodes et Moyens Pédagogiques</label>
+            <textarea
+              rows={3}
+              className="input-field"
+              value={formData.methods}
+              onChange={(e) => setFormData({ ...formData, methods: e.target.value })}
+            />
+          </div>
+
+          <div>
             <label className="block text-sm font-medium mb-2">Méthodologie</label>
             <textarea
               rows={3}
