@@ -25,7 +25,7 @@ const Cart = () => {
   };
 
   const calculateTotal = (cartItems) => {
-    const sum = cartItems.reduce((acc, item) => acc + (item.price || 0), 0);
+    const sum = cartItems.reduce((acc, item) => acc + (parseFloat(item.price) || 0), 0);
     setTotal(sum);
   };
 
@@ -132,22 +132,26 @@ const Cart = () => {
           <div>
             <div className="card p-6 sticky top-4">
               <h3 className="text-lg font-semibold mb-4">Résumé du panier</h3>
-              
+
               <div className="space-y-3 mb-6">
                 <div className="flex justify-between text-gray-600">
                   <span>Nombre de formations</span>
                   <span className="font-medium">{cart.length}</span>
                 </div>
                 <div className="flex justify-between text-gray-600">
-                  <span>Sous-total</span>
-                  <span className="font-medium">{total} DT</span>
+                  <span>Sous-total (HT)</span>
+                  <span className="font-medium">{total.toFixed(2)} DT</span>
+                </div>
+                <div className="flex justify-between text-gray-600">
+                  <span>TVA (19%)</span>
+                  <span className="font-medium">{(total * 0.19).toFixed(2)} DT</span>
                 </div>
               </div>
 
               <div className="border-t pt-4 mb-6">
                 <div className="flex justify-between items-center mb-4">
-                  <span className="text-lg font-bold">Total</span>
-                  <span className="text-2xl font-bold text-primary-600">{total} DT</span>
+                  <span className="text-lg font-bold">Total (TTC)</span>
+                  <span className="text-2xl font-bold text-primary-600">{(total * 1.19).toFixed(2)} DT</span>
                 </div>
               </div>
 

@@ -21,12 +21,13 @@ const TrainingCatalog = () => {
   const [showModal, setShowModal] = useState(false);
   const [searchSuggestions, setSearchSuggestions] = useState([]);
   const [useMockData, setUseMockData] = useState(false);
-  
+
   const [filters, setFilters] = useState({
     category: '',
     level: '',
     type: '',
-    search: ''
+    search: '',
+    filter: ''
   });
 
   const [pagination, setPagination] = useState({
@@ -67,7 +68,7 @@ const TrainingCatalog = () => {
 
   const applyFilters = (allTrainings) => {
     let filtered = [...allTrainings];
-    
+
     if (filters.category) {
       filtered = filtered.filter(t => t.category_slug === filters.category);
     }
@@ -78,12 +79,15 @@ const TrainingCatalog = () => {
       filtered = filtered.filter(t => t.type === filters.type);
     }
     if (filters.search) {
-      filtered = filtered.filter(t => 
+      filtered = filtered.filter(t =>
         t.title.toLowerCase().includes(filters.search.toLowerCase()) ||
         (t.description && t.description.toLowerCase().includes(filters.search.toLowerCase()))
       );
     }
-    
+    // Note: 'best_seller', 'new', 'featured' are handled by backend, 
+    // but for synced/mock data we might want to implement them here too if needed.
+    // For now, we leave them as backend-only or basic sorting.
+
     return filtered;
   };
 
@@ -109,7 +113,7 @@ const TrainingCatalog = () => {
 
   const toggleFavorite = async (e, trainingId) => {
     e.stopPropagation();
-    
+
     if (!user) {
       toast.show('Veuillez vous connecter pour ajouter des favoris', 'error');
       return;
@@ -150,7 +154,7 @@ const TrainingCatalog = () => {
       console.error('Failed to fetch trainings, using mock data:', error);
       // Use mock data and apply filters
       let filtered = [...mockTrainings];
-      
+
       if (filters.category) {
         filtered = filtered.filter(t => t.category_slug === filters.category);
       }
@@ -161,12 +165,12 @@ const TrainingCatalog = () => {
         filtered = filtered.filter(t => t.type === filters.type);
       }
       if (filters.search) {
-        filtered = filtered.filter(t => 
+        filtered = filtered.filter(t =>
           t.title.toLowerCase().includes(filters.search.toLowerCase()) ||
           t.description.toLowerCase().includes(filters.search.toLowerCase())
         );
       }
-      
+
       setTrainings(filtered);
       setPagination(prev => ({
         ...prev,
@@ -184,7 +188,7 @@ const TrainingCatalog = () => {
   };
 
   const resetFilters = () => {
-    setFilters({ category: '', level: '', type: '', search: '' });
+    setFilters({ category: '', level: '', type: '', search: '', filter: '' });
     setPagination(prev => ({ ...prev, page: 1 }));
   };
 
@@ -306,6 +310,26 @@ const TrainingCatalog = () => {
             </div>
             <div className="flex gap-2">
               <button
+                onClick={() => handleFilterChange('filter', filters.filter === 'best_seller' ? '' : 'best_seller')}
+                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${filters.filter === 'best_seller' ? 'bg-yellow-500 text-white shadow-md' : 'bg-white text-gray-700 border hover:bg-gray-50'}`}
+              >
+                🔥 Best Sellers
+              </button>
+              <button
+                onClick={() => handleFilterChange('filter', filters.filter === 'new' ? '' : 'new')}
+                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${filters.filter === 'new' ? 'bg-green-500 text-white shadow-md' : 'bg-white text-gray-700 border hover:bg-gray-50'}`}
+              >
+                🆕 Nouveau
+              </button>
+              <button
+                onClick={() => handleFilterChange('filter', filters.filter === 'featured' ? '' : 'featured')}
+                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${filters.filter === 'featured' ? 'bg-purple-500 text-white shadow-md' : 'bg-white text-gray-700 border hover:bg-gray-50'}`}
+              >
+                ⭐ En vedette
+              </button>
+            </div>
+            <div className="flex gap-2">
+              <button
                 onClick={() => setViewMode('grid')}
                 className={`p-2 rounded ${viewMode === 'grid' ? 'bg-primary-600 text-white' : 'bg-gray-200'}`}
                 title="Vue grille"
@@ -354,7 +378,7 @@ const TrainingCatalog = () => {
                           </svg>
                         </div>
                       )}
-                      
+
                       {/* Favorite Button */}
                       <button
                         onClick={(e) => toggleFavorite(e, training.id)}
@@ -389,11 +413,11 @@ const TrainingCatalog = () => {
                       <h3 className="text-lg font-bold text-gray-900 line-clamp-2 mb-2 group-hover:text-primary-600 transition">
                         {training.title}
                       </h3>
-                      
+
                       <p className="text-sm text-gray-600 mb-3 line-clamp-2 flex-1">
                         {training.description}
                       </p>
-                      
+
                       {/* Tags */}
                       <div className="flex flex-wrap gap-2 mb-4">
                         <span className="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-full font-medium">
@@ -433,6 +457,31 @@ const TrainingCatalog = () => {
                 </div>
               )}
             </>
+          )}
+
+          {/* Pagination */}
+          {!loading && pagination.totalPages > 1 && (
+            <div className="flex justify-center items-center gap-4 mt-8">
+              <button
+                onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+                disabled={pagination.page === 1}
+                className="px-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+              >
+                Précédent
+              </button>
+
+              <span className="text-gray-600 font-medium">
+                Page {pagination.page} sur {pagination.totalPages}
+              </span>
+
+              <button
+                onClick={() => setPagination(prev => ({ ...prev, page: Math.min(pagination.totalPages, prev.page + 1) }))}
+                disabled={pagination.page === pagination.totalPages}
+                className="px-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+              >
+                Suivant
+              </button>
+            </div>
           )}
         </div>
       </div>

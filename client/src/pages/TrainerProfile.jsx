@@ -429,6 +429,34 @@ const TrainerProfile = () => {
                 )}
               </div>
             </div>
+
+            {/* Edit Button */}
+            <div className="mt-6 md:mt-0">
+              {!editMode ? (
+                <button
+                  onClick={() => {
+                    setEditMode(true);
+                    setActiveTab('personal');
+                  }}
+                  className="bg-white/20 hover:bg-white/30 text-white px-8 py-3 rounded-full font-semibold backdrop-blur-sm transition-all flex items-center gap-2 border border-white/40 shadow-lg"
+                >
+                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"></path>
+                  </svg>
+                  Modifier
+                </button>
+              ) : (
+                <button
+                  onClick={() => setEditMode(false)}
+                  className="bg-white/20 hover:bg-white/30 text-white px-8 py-3 rounded-full font-semibold backdrop-blur-sm transition-all flex items-center gap-2 border border-white/40 shadow-lg"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                  Annuler
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

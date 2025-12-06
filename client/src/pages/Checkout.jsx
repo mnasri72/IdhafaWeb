@@ -48,7 +48,7 @@ const Checkout = () => {
   const loadCart = () => {
     const savedCart = JSON.parse(localStorage.getItem('cart') || '[]');
     setCart(savedCart);
-    const sum = savedCart.reduce((acc, item) => acc + (item.price || 0), 0);
+    const sum = savedCart.reduce((acc, item) => acc + (parseFloat(item.price) || 0), 0);
     setTotal(sum);
   };
 
@@ -209,7 +209,7 @@ const Checkout = () => {
                 <p><strong>Bénéficiaire:</strong> AL-IDHAFA Training Platform</p>
                 <p><strong>IBAN:</strong> TN59 1234 5678 9012 3456 7890</p>
                 <p><strong>BIC:</strong> DTUNTNTT</p>
-                <p><strong>Montant:</strong> {total} DT</p>
+                <p><strong>Montant:</strong> {(total * 1.19).toFixed(2)} DT</p>
                 <p className="text-sm text-gray-600 mt-4">
                   Après votre virement, veuillez nous envoyer une preuve pour confirmer votre paiement.
                 </p>
@@ -264,7 +264,7 @@ const Checkout = () => {
         <div>
           <div className="card p-6 sticky top-4">
             <h3 className="text-lg font-bold mb-4">Résumé de la commande</h3>
-            
+
             <div className="space-y-3 max-h-64 overflow-y-auto mb-4">
               {packInfo ? (
                 <div className="flex justify-between text-sm">
@@ -283,16 +283,20 @@ const Checkout = () => {
 
             <div className="border-t pt-4 space-y-2 mb-6">
               <div className="flex justify-between text-gray-600">
-                <span>Sous-total</span>
-                <span>{total} DT</span>
+                <span>Sous-total (HT)</span>
+                <span>{total.toFixed(2)} DT</span>
+              </div>
+              <div className="flex justify-between text-gray-600">
+                <span>TVA (19%)</span>
+                <span>{(total * 0.19).toFixed(2)} DT</span>
               </div>
               <div className="flex justify-between text-gray-600">
                 <span>Frais de traitement</span>
-                <span>0 DT</span>
+                <span>0.00 DT</span>
               </div>
               <div className="flex justify-between items-center text-lg font-bold border-t pt-2">
-                <span>Total</span>
-                <span className="text-primary-600">{total} DT</span>
+                <span>Total (TTC)</span>
+                <span className="text-primary-600">{(total * 1.19).toFixed(2)} DT</span>
               </div>
             </div>
 
@@ -301,7 +305,7 @@ const Checkout = () => {
               disabled={loading}
               className="btn-primary w-full mb-3 disabled:opacity-50"
             >
-              {loading ? 'Traitement...' : `Payer ${total} DT`}
+              {loading ? 'Traitement...' : `Payer ${(total * 1.19).toFixed(2)} DT`}
             </button>
 
             <button

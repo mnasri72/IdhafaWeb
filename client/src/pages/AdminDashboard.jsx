@@ -192,6 +192,24 @@ const AdminDashboard = () => {
     }
   };
 
+  const handleToggleFeatured = async (training) => {
+    try {
+      // Optimistic update
+      const updatedTrainings = trainings.map(t =>
+        t.id === training.id ? { ...t, is_featured: !t.is_featured } : t
+      );
+      setTrainings(updatedTrainings);
+      setSyncedTrainings(updatedTrainings);
+
+      await trainingsAPI.update(training.id, { is_featured: !training.is_featured });
+      toast.show(training.is_featured ? 'Retiré des vedettes' : 'Mis en vedette', 'success');
+    } catch (error) {
+      console.error('Failed to toggle featured:', error);
+      toast.show('Erreur lors de la mise à jour', 'error');
+      fetchTrainings(); // Revert on error
+    }
+  };
+
   /* ---------------- Tenders ---------------- */
   const fetchTenders = async () => {
     setLoading(true);
@@ -805,6 +823,13 @@ const AdminDashboard = () => {
                               </div>
                             </div>
                             <div className="flex gap-2 ml-4">
+                              <button
+                                onClick={() => handleToggleFeatured(training)}
+                                className={`px-3 py-1 rounded text-sm flex items-center gap-1 transition-colors ${training.is_featured ? 'bg-purple-100 text-purple-700 hover:bg-purple-200' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                                title={training.is_featured ? "Retirer de la vedette" : "Mettre en vedette"}
+                              >
+                                {training.is_featured ? '⭐ En vedette' : '☆ Mettre en vedette'}
+                              </button>
                               <button
                                 onClick={() => setEditingItem(training)}
                                 className="btn-secondary text-sm"

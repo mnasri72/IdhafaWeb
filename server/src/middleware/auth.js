@@ -4,13 +4,13 @@ import pool from '../config/database.js';
 export const authenticate = async (req, res, next) => {
   try {
     const token = req.headers.authorization?.split(' ')[1];
-    
+
     if (!token) {
       return res.status(401).json({ error: 'Authentication required' });
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    
+
     const result = await pool.query(
       'SELECT id, email, role, subscription_status FROM users WHERE id = $1',
       [decoded.userId]
@@ -57,7 +57,7 @@ export const authorize = (...roles) => {
     if (req.user.role === 'admin') {
       return next();
     }
-    
+
     if (!roles.includes(req.user.role)) {
       return res.status(403).json({ error: 'Access denied' });
     }
@@ -68,7 +68,7 @@ export const authorize = (...roles) => {
 export const checkSubscription = async (req, res, next) => {
   try {
     const user = req.user;
-    
+
     // Admin and trainers have unlimited access
     if (user.role === 'admin' || user.role === 'trainer') {
       return next();
@@ -77,10 +77,10 @@ export const checkSubscription = async (req, res, next) => {
     // If user is a company, check company subscription status (admin activation should set statut_abonnement)
     if (user.role === 'company') {
       try {
-        const compRes = await pool.query('SELECT statut_abonnement, awaiting_activation FROM companies WHERE user_id = $1', [user.id]);
+        const compRes = await pool.query('SELECT statut_abonnement FROM companies WHERE user_id = $1', [user.id]);
         if (compRes.rows.length > 0) {
           const c = compRes.rows[0];
-          if (c.statut_abonnement === 'Pack Standard Annuel' && c.awaiting_activation === false) {
+          if (c.statut_abonnement === 'Pack Standard Annuel') {
             return next();
           }
         }
@@ -96,10 +96,10 @@ export const checkSubscription = async (req, res, next) => {
     );
 
     const userData = result.rows[0];
-    
+
     // Check if subscription is active
-    if (userData.subscription_status === 'active' && 
-        new Date(userData.subscription_expires_at) > new Date()) {
+    if (userData.subscription_status === 'active' &&
+      new Date(userData.subscription_expires_at) > new Date()) {
       return next();
     }
 
@@ -113,7 +113,7 @@ export const checkSubscription = async (req, res, next) => {
       return next();
     }
 
-    return res.status(403).json({ 
+    return res.status(403).json({
       error: 'Subscription required',
       message: 'Please upgrade to premium to access this feature'
     });

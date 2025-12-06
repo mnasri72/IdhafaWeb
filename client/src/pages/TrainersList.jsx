@@ -408,8 +408,11 @@ const TrainersList = () => {
                     )}
 
                     {/* Profile Image */}
-                    <div className={`${viewMode === 'list' ? 'w-48 shrink-0' : 'w-full h-48'
-                      } bg-gray-200 flex items-center justify-center overflow-hidden relative`}>
+                    <div
+                      onClick={() => !trainer.isBlurred && openTrainerProfile(trainer.id)}
+                      className={`${viewMode === 'list' ? 'w-48 shrink-0' : 'w-full h-48'
+                        } bg-gray-200 flex items-center justify-center overflow-hidden relative ${!trainer.isBlurred ? 'cursor-pointer hover:opacity-90 transition-opacity' : ''}`}
+                    >
                       {trainer.photo_url ? (
                         <img
                           src={trainer.photo_url}

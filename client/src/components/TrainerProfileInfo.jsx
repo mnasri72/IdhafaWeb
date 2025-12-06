@@ -214,17 +214,37 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
           <h2 className="text-2xl font-bold text-gray-900">Informations Professionnelles</h2>
           <p className="text-gray-600 mt-1">Gérez vos données publiques et paramètres de confidentialité</p>
         </div>
-        {editMode && (
-          <label className="flex items-center gap-2 cursor-pointer select-none text-gray-700 font-medium bg-white px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors">
-            <input
-              type="checkbox"
-              checked={showPrivacySettings}
-              onChange={(e) => setShowPrivacySettings(e.target.checked)}
-              className="w-4 h-4 text-purple-600 rounded focus:ring-purple-500"
-            />
-            <span>Gérer la confidentialité</span>
-          </label>
-        )}
+        <div className="flex gap-3 items-center">
+          {!editMode ? (
+            <button
+              onClick={() => toggleEditMode(true)}
+              className="bg-purple-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-purple-700 transition-colors flex items-center gap-2 shadow-md"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+              Modifier
+            </button>
+          ) : (
+            <>
+              <label className="flex items-center gap-2 cursor-pointer select-none text-gray-700 font-medium bg-white px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={showPrivacySettings}
+                  onChange={(e) => setShowPrivacySettings(e.target.checked)}
+                  className="w-4 h-4 text-purple-600 rounded focus:ring-purple-500"
+                />
+                <span>Gérer la confidentialité</span>
+              </label>
+              <button
+                onClick={() => toggleEditMode(false)}
+                className="bg-white border border-gray-300 text-gray-700 px-6 py-2 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
+              >
+                Annuler
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Privacy Settings Panel */}
@@ -407,10 +427,10 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-3">
                     <span className={`px-4 py-2 rounded-full font-semibold ${formData.availability === 'available'
-                        ? 'bg-green-100 text-green-700'
-                        : formData.availability === 'busy'
-                          ? 'bg-orange-100 text-orange-700'
-                          : 'bg-gray-100 text-gray-700'
+                      ? 'bg-green-100 text-green-700'
+                      : formData.availability === 'busy'
+                        ? 'bg-orange-100 text-orange-700'
+                        : 'bg-gray-100 text-gray-700'
                       }`}>
                       {formData.availability === 'available' ? '✅ Disponible' :
                         formData.availability === 'busy' ? '⏳ Occupé' :
