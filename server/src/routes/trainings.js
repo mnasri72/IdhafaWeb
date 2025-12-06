@@ -488,7 +488,8 @@ router.post('/', authenticate, async (req, res) => {
       price_per_day,
       status,
       scheduled_date,
-      pdf_url
+      pdf_url,
+      trainer_ids // Array of trainer IDs
     } = req.body;
 
     if (!title) {
@@ -577,6 +578,18 @@ router.post('/', authenticate, async (req, res) => {
           await client.query(`
             INSERT INTO training_trainers (training_id, trainer_id)
             VALUES ($1, $2)
+            ON CONFLICT DO NOTHING
+          `, [newTraining.id, trainerId]);
+        }
+      }
+
+      // Handle explicit trainer assignments (admin or trainer)
+      if (trainer_ids && Array.isArray(trainer_ids) && trainer_ids.length > 0) {
+        for (const trainerId of trainer_ids) {
+          await client.query(`
+            INSERT INTO training_trainers (training_id, trainer_id)
+            VALUES ($1, $2)
+            ON CONFLICT DO NOTHING
           `, [newTraining.id, trainerId]);
         }
       }
@@ -667,6 +680,7 @@ router.put('/:id', authenticate, async (req, res) => {
       'title', 'slug', 'description', 'objectives', 'pedagogical_objectives',
       'content', 'methods', 'methodology', 'category_id', 'level', 'type',
       'duration_days', 'duration_hours', 'price', 'format', 'price_per_day', 'hours_per_day',
+
       'status', 'scheduled_date', 'pdf_url', 'image_url', 'is_featured'
     ];
 
@@ -712,6 +726,36 @@ router.put('/:id', authenticate, async (req, res) => {
 
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Training not found' });
+    }
+
+    // Handle trainer updates if provided
+    if (updates.trainer_ids && Array.isArray(updates.trainer_ids)) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+
+        // Remove existing assignments
+        await client.query('DELETE FROM training_trainers WHERE training_id = $1', [id]);
+
+        // Add new assignments
+        if (updates.trainer_ids.length > 0) {
+          for (const trainerId of updates.trainer_ids) {
+            await client.query(`
+              INSERT INTO training_trainers (training_id, trainer_id)
+              VALUES ($1, $2)
+              ON CONFLICT DO NOTHING
+            `, [id, trainerId]);
+          }
+        }
+
+        await client.query('COMMIT');
+      } catch (e) {
+        await client.query('ROLLBACK');
+        console.error('Failed to update training trainers:', e);
+        // Don't fail the whole request, but log it
+      } finally {
+        client.release();
+      }
     }
 
     res.json({ training: result.rows[0] });
