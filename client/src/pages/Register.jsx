@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { getProfilePath } from '../utils/roleHelpers';
 import { useAuth } from '../context/AuthContext';
 import { BASE_URL } from '../services/api';
 
@@ -468,9 +469,9 @@ const Register = () => {
       console.log('Role:', selectedRole, 'emailVerified:', submissionData.emailVerified);
 
       console.log('Calling register function');
-      await register(submissionData);
+      const user = await register(submissionData);
       console.log('Register successful, navigating to dashboard');
-      navigate('/dashboard');
+      navigate(getProfilePath(user));
     } catch (err) {
       console.error('Registration error:', err);
       console.error('Error response:', err.response?.data);

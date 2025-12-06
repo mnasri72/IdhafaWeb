@@ -140,6 +140,15 @@ const routes = [
           </PrivateRoute>
         ),
       },
+      // Student Routes
+      {
+        path: 'profile',
+        element: (
+          <PrivateRoute roles={['student']}>
+            <StudentProfile />
+          </PrivateRoute>
+        ),
+      },
     ],
   },
 ];

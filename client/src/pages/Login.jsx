@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { getProfilePath } from '../utils/roleHelpers';
 import { useAuth } from '../context/AuthContext';
 
 const Login = () => {
@@ -19,11 +20,7 @@ const Login = () => {
 
     try {
       const user = await login(formData.email, formData.password);
-      if (user.role === 'admin') {
-        navigate('/admin');
-      } else {
-        navigate('/dashboard');
-      }
+      navigate(getProfilePath(user));
     } catch (err) {
       setError(err.response?.data?.error || 'Échec de la connexion');
     } finally {
