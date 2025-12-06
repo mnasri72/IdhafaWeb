@@ -1546,6 +1546,7 @@ const TrainingFormModal = ({ training, categories, trainers, onClose, onSuccess 
         duration_days: training.duration_days || '',
         duration_hours: training.duration_hours || '',
         price: training.price || '',
+        price_per_day: training.price_per_day || '',
         status: training.status || 'scheduled',
         scheduled_date: training.scheduled_date || '',
         pdf_url: training.pdf_url || '',
