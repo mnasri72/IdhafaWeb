@@ -1551,6 +1551,7 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
       duration_days: '',
       duration_hours: '',
       price: '',
+      price_per_day: '',
       status: 'scheduled',
       scheduled_date: '',
       pdf_url: '',
@@ -1607,6 +1608,7 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
         duration_days: formData.duration_days ? Number(formData.duration_days) : 0,
         duration_hours: formData.duration_hours ? Number(formData.duration_hours) : 0,
         price: formData.price ? Number(formData.price) : 0,
+        price_per_day: formData.price_per_day ? Number(formData.price_per_day) : 0,
         description: formData.description || null,
         objectives: formData.objectives || null,
         pedagogical_objectives: formData.pedagogical_objectives || null,
@@ -1720,7 +1722,7 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-2">Type</label>
               <select
@@ -1742,12 +1744,21 @@ const TrainingFormModal = ({ training, categories, onClose, onSuccess }) => {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">Prix (DT)</label>
+              <label className="block text-sm font-medium mb-2">Prix Inter-Entreprise (DT)</label>
               <input
                 type="number"
                 className="input-field"
                 value={formData.price}
                 onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2">Prix Intra-Entreprise (DT/Jour)</label>
+              <input
+                type="number"
+                className="input-field"
+                value={formData.price_per_day}
+                onChange={(e) => setFormData({ ...formData, price_per_day: e.target.value })}
               />
             </div>
           </div>
