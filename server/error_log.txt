@@ -1212,3 +1212,711 @@ Stack: ReferenceError: isGuest is not defined
     at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
 SQL: SELECT ... FROM trainers t JOIN users u ...
 Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T00:40:39.067Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:46:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"specialty":"","region":"","search":"","page":"1","limit":"12"}
+
+Timestamp: 2025-12-03T00:40:39.081Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:46:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"specialty":"","region":"","search":"","page":"1","limit":"12"}
+
+Timestamp: 2025-12-03T00:52:31.594Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:46:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T00:52:31.670Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:46:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T00:52:47.301Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:46:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"specialty":"","region":"","search":"","page":"1","limit":"12"}
+
+Timestamp: 2025-12-03T00:52:47.313Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:46:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"specialty":"","region":"","search":"","page":"1","limit":"12"}
+
+Timestamp: 2025-12-03T00:52:53.530Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:46:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T00:52:53.614Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:46:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T00:57:01.034Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T00:57:01.140Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T01:13:22.062Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T01:13:22.084Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T01:18:25.296Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T01:18:25.432Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T01:18:29.287Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"specialty":"","region":"","search":"","page":"1","limit":"12"}
+
+Timestamp: 2025-12-03T01:18:29.297Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"specialty":"","region":"","search":"","page":"1","limit":"12"}
+
+Timestamp: 2025-12-03T12:14:29.458Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:14:29.562Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:14:32.187Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:14:32.267Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:15:01.999Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"specialty":"","region":"","search":"","page":"1","limit":"12"}
+
+Timestamp: 2025-12-03T12:15:02.008Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"specialty":"","region":"","search":"","page":"1","limit":"12"}
+
+Timestamp: 2025-12-03T12:15:04.687Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:15:04.705Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:15:14.052Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:15:14.094Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:15:25.292Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:15:25.328Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:16:01.706Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:16:01.733Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:16:07.838Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"specialty":"","region":"","search":"","page":"1","limit":"12"}
+
+Timestamp: 2025-12-03T12:16:07.869Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"specialty":"","region":"","search":"","page":"1","limit":"12"}
+
+Timestamp: 2025-12-03T12:17:57.444Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:17:57.573Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:27:16.493Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:46:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:27:16.538Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:46:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:55:41.459Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:46:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-03T12:55:41.477Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:46:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-06T13:57:41.247Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-06T13:57:41.305Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-06T13:58:18.897Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-06T13:58:18.970Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-06T13:58:39.703Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-06T13:58:39.746Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-06T13:58:50.859Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"specialty":"","region":"","search":"","page":"1","limit":"12"}
+
+Timestamp: 2025-12-06T13:58:50.873Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"specialty":"","region":"","search":"","page":"1","limit":"12"}
+
+Timestamp: 2025-12-06T13:58:53.736Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
+
+Timestamp: 2025-12-06T13:58:53.787Z
+Error: isGuest is not defined
+Stack: ReferenceError: isGuest is not defined
+    at file:///C:/Users/noure/Documents/idhafa/server/src/routes/trainers.js:12:5
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuthenticate (file:///C:/Users/noure/Documents/idhafa/server/src/middleware/auth.js:34:24)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\noure\Documents\idhafa\server\node_modules\express\lib\router\index.js:346:12)
+SQL: SELECT ... FROM trainers t JOIN users u ...
+Params: {"limit":"3"}
