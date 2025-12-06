@@ -89,7 +89,14 @@ const TrainingCatalog = () => {
   const fetchCategories = async () => {
     try {
       const response = await trainingsAPI.getCategories();
-      setCategories(response.data.categories);
+      const fetchedCategories = response.data.categories || [];
+      
+      // Remove duplicates by using a Map with slug as key
+      const uniqueCategories = Array.from(
+        new Map(fetchedCategories.map(cat => [cat.slug, cat])).values()
+      );
+      
+      setCategories(uniqueCategories);
     } catch (error) {
       console.error('Failed to fetch categories, using mock data:', error);
       setCategories(mockCategories);
@@ -354,8 +361,11 @@ const TrainingCatalog = () => {
                     onChange={(e) => handleFilterChange('category', e.target.value)}
                   >
                     <option value="">Toutes les catégories</option>
-                    {categories.map(cat => (
-                      <option key={cat.id} value={cat.slug}>{cat.name}</option>
+                    {/* Filter unique categories by name (most reliable for display) */}
+                    {Array.from(
+                      new Map(categories.map(cat => [cat.name, cat])).values()
+                    ).map(cat => (
+                      <option key={`${cat.slug}-${cat.name}`} value={cat.slug}>{cat.name}</option>
                     ))}
                   </select>
                 </div>
