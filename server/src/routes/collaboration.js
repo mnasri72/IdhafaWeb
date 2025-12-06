@@ -80,7 +80,7 @@ router.post('/requests', authenticate, async (req, res) => {
       'SELECT user_id FROM trainers WHERE id = $1',
       [trainer_id]
     );
-    
+
     const companyNameResult = await pool.query(
       'SELECT company_name FROM companies WHERE id = $1',
       [company_id]
@@ -89,7 +89,7 @@ router.post('/requests', authenticate, async (req, res) => {
     if (trainerUserResult.rows.length > 0) {
       const trainerUserId = trainerUserResult.rows[0].user_id;
       const companyName = companyNameResult.rows[0]?.company_name || 'Une entreprise';
-      
+
       // Create notification for trainer
       await createNotification(
         trainerUserId,
@@ -246,7 +246,7 @@ router.patch('/requests/:id/status', authenticate, async (req, res) => {
           'SELECT user_id, company_name FROM companies WHERE id = $1',
           [request.company_id]
         );
-        
+
         const trainerNameResult = await pool.query(
           'SELECT first_name, last_name FROM trainers WHERE id = $1',
           [trainer_id]
@@ -256,11 +256,11 @@ router.patch('/requests/:id/status', authenticate, async (req, res) => {
           const companyUserId = companyUserResult.rows[0].user_id;
           const companyName = companyUserResult.rows[0].company_name;
           const trainerName = `${trainerNameResult.rows[0].first_name} ${trainerNameResult.rows[0].last_name}`;
-          
-          const notificationTitle = status === 'accepted' 
-            ? '✅ Demande Acceptée!' 
+
+          const notificationTitle = status === 'accepted'
+            ? '✅ Demande Acceptée!'
             : '❌ Demande Refusée';
-          
+
           const notificationMessage = status === 'accepted'
             ? `${trainerName} a accepté votre demande de collaboration pour: ${request.title}`
             : `${trainerName} a refusé votre demande de collaboration pour: ${request.title}`;
@@ -316,11 +316,14 @@ router.post('/documents', authenticate, upload.single('file'), async (req, res) 
 
     const trainer_id = trainerResult.rows[0].id;
 
+    // Normalize path to use forward slashes for URL
+    const fileUrl = req.file.path.replace(/\\/g, '/');
+
     const result = await pool.query(
-      `INSERT INTO trainer_documents (trainer_id, file_name, file_path, document_type, file_size)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING *`,
-      [trainer_id, req.file.originalname, req.file.path, document_type, req.file.size]
+      `INSERT INTO trainer_documents (trainer_id, title, file_url, type)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *, type as document_type, title as file_name, file_url as file_path`,
+      [trainer_id, req.file.originalname, fileUrl, document_type]
     );
 
     res.status(201).json({ document: result.rows[0] });
@@ -348,7 +351,10 @@ router.get('/documents', authenticate, async (req, res) => {
     const trainer_id = trainerResult.rows[0].id;
 
     const result = await pool.query(
-      'SELECT * FROM trainer_documents WHERE trainer_id = $1 ORDER BY created_at DESC',
+      `SELECT *, type as document_type, title as file_name, file_url as file_path 
+       FROM trainer_documents 
+       WHERE trainer_id = $1 
+       ORDER BY created_at DESC`,
       [trainer_id]
     );
 
@@ -389,7 +395,10 @@ router.get('/documents/trainer/:trainerId', authenticate, async (req, res) => {
     }
 
     const result = await pool.query(
-      'SELECT * FROM trainer_documents WHERE trainer_id = $1 ORDER BY created_at DESC',
+      `SELECT *, type as document_type, title as file_name, file_url as file_path 
+       FROM trainer_documents 
+       WHERE trainer_id = $1 
+       ORDER BY created_at DESC`,
       [trainerId]
     );
 
@@ -420,7 +429,7 @@ router.delete('/documents/:id', authenticate, async (req, res) => {
 
     // Get document to delete file
     const docResult = await pool.query(
-      'SELECT file_path FROM trainer_documents WHERE id = $1 AND trainer_id = $2',
+      'SELECT file_url FROM trainer_documents WHERE id = $1 AND trainer_id = $2',
       [id, trainer_id]
     );
 
@@ -429,7 +438,7 @@ router.delete('/documents/:id', authenticate, async (req, res) => {
     }
 
     // Delete file from filesystem
-    const filePath = docResult.rows[0].file_path;
+    const filePath = docResult.rows[0].file_url;
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }
