@@ -509,6 +509,20 @@ const runMigrations = async () => {
   } catch (err) {
     console.log('Note: trainer_documents constraints check:', err.message.substring(0, 100));
   }
+  // Migration 15: Add price_per_day column to trainings table
+  try {
+    await pool.query(`
+      ALTER TABLE trainings
+      ADD COLUMN IF NOT EXISTS price_per_day DECIMAL(10, 2) DEFAULT 0
+    `);
+    console.log('✓ Added price_per_day column to trainings table');
+  } catch (err) {
+    if (err.message.includes('already exists')) {
+      console.log('✓ price_per_day column already exists');
+    } else {
+      console.log('Note: price_per_day column check:', err.message.substring(0, 100));
+    }
+  }
 };
 
 export default runMigrations;

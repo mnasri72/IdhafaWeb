@@ -17,6 +17,7 @@ const EditTrainingModal = ({ training, onClose, onSave }) => {
         duration_days: 0,
         duration_hours: 0,
         price: 0,
+        price_per_day: 0,
         status: 'scheduled',
         scheduled_date: '',
         objectives: '',
@@ -39,6 +40,7 @@ const EditTrainingModal = ({ training, onClose, onSave }) => {
                 duration_days: training.duration_days || 0,
                 duration_hours: training.duration_hours || 0,
                 price: training.price || 0,
+                price_per_day: training.price_per_day || 0,
                 status: training.status || 'scheduled',
                 scheduled_date: training.scheduled_date ? training.scheduled_date.split('T')[0] : '',
                 objectives: training.objectives || '',
@@ -200,6 +202,18 @@ const EditTrainingModal = ({ training, onClose, onSave }) => {
                                     type="number"
                                     name="price"
                                     value={formData.price}
+                                    onChange={handleInputChange}
+                                    min="0"
+                                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Prix Intra-Entreprise (DT/Jour)</label>
+                                <input
+                                    type="number"
+                                    name="price_per_day"
+                                    value={formData.price_per_day}
                                     onChange={handleInputChange}
                                     min="0"
                                     className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent"
