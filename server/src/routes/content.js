@@ -89,4 +89,82 @@ router.post('/upload-image', authenticate, authorize('admin'), async (req, res) 
     }
 });
 
+// Ensure site_settings table exists
+const ensureSettingsTable = async () => {
+    try {
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS site_settings (
+                key VARCHAR(50) PRIMARY KEY,
+                value TEXT,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+    } catch (error) {
+        console.warn('site_settings table setup error:', error.message);
+    }
+};
+
+// Get logo URL (Public)
+router.get('/logo', async (req, res) => {
+    try {
+        await ensureSettingsTable();
+        const result = await pool.query('SELECT value FROM site_settings WHERE key = $1', ['logo_url']);
+        if (result.rows.length > 0) {
+            res.json({ url: result.rows[0].value });
+        } else {
+            res.json({ url: null });
+        }
+    } catch (error) {
+        console.error('Error fetching logo:', error);
+        res.status(500).json({ error: 'Failed to fetch logo' });
+    }
+});
+
+// Update logo (Admin only)
+router.post('/logo', authenticate, authorize('admin'), async (req, res) => {
+    try {
+        await ensureSettingsTable();
+        const { image } = req.body; // base64
+
+        if (!image) {
+            return res.status(400).json({ error: 'Image is required' });
+        }
+
+        // Save image to disk
+        const fs = await import('fs');
+        const path = await import('path');
+        const crypto = await import('crypto');
+
+        const buffer = Buffer.from(image.split(',')[1], 'base64');
+        const randomName = crypto.randomBytes(16).toString('hex');
+        const match = image.match(/^data:image\/(\w+);base64,/);
+        const ext = match ? match[1] : 'png';
+        const newFileName = `logo-${randomName}.${ext}`;
+        const uploadDir = 'uploads/content';
+
+        if (!fs.existsSync(uploadDir)) {
+            fs.mkdirSync(uploadDir, { recursive: true });
+        }
+
+        const filePath = path.join(uploadDir, newFileName);
+        fs.writeFileSync(filePath, buffer);
+
+        const fileUrl = `/uploads/content/${newFileName}`;
+
+        // Save URL to DB
+        await pool.query(
+            `INSERT INTO site_settings (key, value, updated_at)
+             VALUES ($1, $2, NOW())
+             ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = NOW()`,
+            ['logo_url', fileUrl]
+        );
+
+        res.json({ url: fileUrl, message: 'Logo updated successfully' });
+
+    } catch (error) {
+        console.error('Error updating logo:', error);
+        res.status(500).json({ error: 'Failed to update logo' });
+    }
+});
+
 export default router;

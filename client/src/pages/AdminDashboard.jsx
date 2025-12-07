@@ -6,6 +6,7 @@ import EditUserRoleModal from '../components/EditUserRoleModal';
 import { useToast } from '../components/ToastContext';
 import SearchableSelect from '../components/SearchableSelect';
 import PaymentsTab from '../components/PaymentsTab';
+import LogoManager from '../components/LogoManager';
 
 const AdminDashboard = () => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -1350,6 +1351,8 @@ const AdminDashboard = () => {
                       <h2 className="text-2xl font-semibold">Gestion du Contenu (Page d'Accueil)</h2>
                       <button className="btn-secondary" onClick={fetchContent}>Actualiser</button>
                     </div>
+
+                    <LogoManager />
 
                     {loading ? (
                       <div className="text-center py-12">Chargement...</div>
