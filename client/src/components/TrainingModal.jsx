@@ -35,13 +35,12 @@ const TrainingModal = ({ training, trainers, onClose }) => {
         cart.push({
             id: training.id,
             title: training.title,
-            price: training.price || 0,
-            duration_days: training.duration_days,
-            duration_hours: training.duration_hours,
+            price: training.type === 'a_la_carte' ? (training.price || 0) : calculatePrice(),
             duration_days: training.duration_days,
             duration_hours: training.duration_hours,
             category_name: training.category_name,
-            type: training.type // Pass type for tax calculation
+            type: training.type,
+            mode: training.type === 'a_la_carte' ? 'single' : pricingMode
         });
 
         localStorage.setItem('cart', JSON.stringify(cart));
@@ -56,17 +55,18 @@ const TrainingModal = ({ training, trainers, onClose }) => {
 
         let cart = JSON.parse(localStorage.getItem('cart') || '[]');
 
-        // Remove existing item if present to ensure we save the latest details (e.g. type)
+        // Remove existing item if present to ensure we save the latest details
         cart = cart.filter(item => item.id !== training.id);
 
         cart.push({
             id: training.id,
             title: training.title,
-            price: training.price || 0,
+            price: training.type === 'a_la_carte' ? (training.price || 0) : calculatePrice(),
             duration_days: training.duration_days,
             duration_hours: training.duration_hours,
             category_name: training.category_name,
-            type: training.type // Pass type for tax calculation
+            type: training.type,
+            mode: training.type === 'a_la_carte' ? 'single' : pricingMode
         });
 
         localStorage.setItem('cart', JSON.stringify(cart));
@@ -392,35 +392,44 @@ const TrainingModal = ({ training, trainers, onClose }) => {
 
                                 {/* Price Card with Inter/Intra Toggle */}
                                 <div className="bg-gradient-to-br from-primary-50 to-primary-100 rounded-xl p-6 border-2 border-primary-300 sticky top-8">
-                                    {/* Pricing Mode Toggle */}
-                                    <div className="flex gap-2 mb-4">
-                                        <button
-                                            onClick={() => setPricingMode('inter')}
-                                            className={`flex-1 py-2 px-3 rounded-lg font-semibold text-sm transition-all ${pricingMode === 'inter'
-                                                ? 'bg-primary-600 text-white shadow-md'
-                                                : 'bg-white text-gray-700 hover:bg-gray-100'
-                                                }`}
-                                        >
-                                            Inter-entreprise
-                                        </button>
-                                        <button
-                                            onClick={() => setPricingMode('intra')}
-                                            className={`flex-1 py-2 px-3 rounded-lg font-semibold text-sm transition-all ${pricingMode === 'intra'
-                                                ? 'bg-primary-600 text-white shadow-md'
-                                                : 'bg-white text-gray-700 hover:bg-gray-100'
-                                                }`}
-                                        >
-                                            Intra-entreprise
-                                        </button>
-                                    </div>
+                                    {/* Pricing Mode Toggle - Hide if A la carte */}
+                                    {training.type !== 'a_la_carte' && (
+                                        <div className="flex gap-2 mb-4">
+                                            <button
+                                                onClick={() => setPricingMode('inter')}
+                                                className={`flex-1 py-2 px-3 rounded-lg font-semibold text-sm transition-all ${pricingMode === 'inter'
+                                                    ? 'bg-primary-600 text-white shadow-md'
+                                                    : 'bg-white text-gray-700 hover:bg-gray-100'
+                                                    }`}
+                                            >
+                                                Inter-entreprise
+                                            </button>
+                                            <button
+                                                onClick={() => setPricingMode('intra')}
+                                                className={`flex-1 py-2 px-3 rounded-lg font-semibold text-sm transition-all ${pricingMode === 'intra'
+                                                    ? 'bg-primary-600 text-white shadow-md'
+                                                    : 'bg-white text-gray-700 hover:bg-gray-100'
+                                                    }`}
+                                            >
+                                                Intra-entreprise
+                                            </button>
+                                        </div>
+                                    )}
 
                                     <div className="text-center mb-4">
-                                        <p className="text-gray-600 text-sm font-medium mb-2">
-                                            {pricingMode === 'inter' ? 'Prix par personne' : 'Prix par jour'}
-                                        </p>
+                                        {training.type !== 'a_la_carte' && (
+                                            <p className="text-gray-600 text-sm font-medium mb-2">
+                                                {pricingMode === 'inter' ? 'Prix par personne' : 'Prix par jour'}
+                                            </p>
+                                        )}
                                         <p className="text-4xl font-bold text-primary-600 mb-1">
-                                            {calculatePrice()} DT
+                                            {training.type === 'a_la_carte' ? (training.price || 0) : calculatePrice()} DT
                                         </p>
+                                        {training.type === 'a_la_carte' && (
+                                            <p className="text-green-600 text-sm font-semibold mt-1">
+                                                Prix net (TVA 0%)
+                                            </p>
+                                        )}
                                     </div>
 
                                     <div className="space-y-3 py-4 border-y border-primary-200">

@@ -10,6 +10,7 @@ const Checkout = () => {
   const { user } = useAuth();
   const toast = useToast();
   const [cart, setCart] = useState([]);
+  const [quantities, setQuantities] = useState({}); // Store quantity for each item
   const [total, setTotal] = useState(0);
   const [taxTotal, setTaxTotal] = useState(0);
   const [packInfo, setPackInfo] = useState(null);
@@ -54,20 +55,74 @@ const Checkout = () => {
     const savedCart = JSON.parse(localStorage.getItem('cart') || '[]');
     setCart(savedCart);
 
-    // Calculate total
-    const sum = savedCart.reduce((acc, item) => acc + (parseFloat(item.price) || 0), 0);
+    // Initialize quantities if not set
+    const initialQuantities = {};
+    savedCart.forEach(item => {
+      if (item.mode === 'intra') {
+        initialQuantities[item.id] = 5;
+      } else {
+        initialQuantities[item.id] = 1;
+      }
+    });
+    setQuantities(prev => ({ ...initialQuantities, ...prev }));
+
+    calculateTotals(savedCart, { ...initialQuantities, ...quantities });
+    return savedCart;
+  };
+
+  const calculateTotals = (cartItems, qtyMap) => {
+    const sum = cartItems.reduce((acc, item) => {
+      const qty = qtyMap[item.id] || (item.mode === 'intra' ? 5 : 1);
+      const price = parseFloat(item.price) || 0;
+
+      if (item.mode === 'intra') {
+        const duration = item.duration_days || 1;
+        return acc + (price * duration);
+      } else {
+        return acc + (price * qty);
+      }
+    }, 0);
+
     setTotal(sum);
 
-    // Calculate tax based on item type
-    const tax = savedCart.reduce((acc, item) => {
+    const tax = cartItems.reduce((acc, item) => {
+      const qty = qtyMap[item.id] || (item.mode === 'intra' ? 5 : 1);
+      const price = parseFloat(item.price) || 0;
+      let itemTotal = 0;
+
+      if (item.mode === 'intra') {
+        const duration = item.duration_days || 1;
+        itemTotal = price * duration;
+      } else {
+        itemTotal = price * qty;
+      }
+
       if (item.type === 'a_la_carte') {
         return acc;
       }
-      return acc + ((parseFloat(item.price) || 0) * 0.19);
+      return acc + (itemTotal * 0.19);
     }, 0);
-    setTaxTotal(tax);
 
-    return savedCart;
+    setTaxTotal(tax);
+  };
+
+  const updateQuantity = (itemId, newQty) => {
+    const qty = parseInt(newQty);
+    const item = cart.find(i => i.id === itemId);
+    if (!item) return;
+
+    let finalQty = qty;
+    if (isNaN(finalQty) || finalQty < 1) finalQty = 1;
+
+    if (item.mode === 'intra') {
+      if (finalQty < 5) finalQty = 5;
+    } else if (item.mode === 'inter') {
+      if (finalQty > 4) finalQty = 4;
+    }
+
+    const newQuantities = { ...quantities, [itemId]: finalQty };
+    setQuantities(newQuantities);
+    calculateTotals(cart, newQuantities);
   };
 
   const handleInputChange = (e) => {
@@ -103,9 +158,7 @@ const Checkout = () => {
       if (paymentMethod === 'transfer') {
         // Call backend to finalize offline payment
         const res = await abonnementAPI.finalizeOffline();
-        const order = res.data?.order;
         toast.show('Commande enregistrée, instructions envoyées par email.', 'success');
-        // Remove cart if this was a pack purchase
         localStorage.removeItem('cart');
         // Optionally refresh company profile to reflect awaiting activation
         try { await api.get('/companies/profile'); } catch (e) { /* ignore */ }
@@ -120,6 +173,7 @@ const Checkout = () => {
         }, 2000);
       }
     } catch (error) {
+      console.error(error);
       toast.show('Erreur lors du paiement', 'error');
     } finally {
       setLoading(false);
@@ -291,9 +345,40 @@ const Checkout = () => {
                 </div>
               ) : (
                 cart.map(item => (
-                  <div key={item.id} className="flex justify-between text-sm">
-                    <span>{item.title}</span>
-                    <span className="font-medium">{item.price ? `${item.price} DT` : 'Gratuit'}</span>
+                  <div key={item.id} className="border-b last:border-0 pb-3 mb-3">
+                    <div className="flex justify-between text-sm mb-2">
+                      <span className="font-semibold">{item.title}</span>
+                      <span className="font-medium">
+                        {item.mode === 'intra'
+                          ? `${item.price} DT / jour`
+                          : `${item.price} DT${item.mode === 'single' ? '' : ' / pers'}`}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between items-center text-xs text-gray-600">
+                      <div className="flex items-center gap-2">
+                        <label>Participants:</label>
+                        <input
+                          type="number"
+                          min={item.mode === 'intra' ? 5 : 1}
+                          max={item.mode === 'inter' ? 4 : undefined}
+                          value={quantities[item.id] || (item.mode === 'intra' ? 5 : 1)}
+                          onChange={(e) => updateQuantity(item.id, e.target.value)}
+                          className="w-16 p-1 border rounded text-center"
+                        />
+                        {item.mode === 'intra' && <span className="text-gray-400">(Min. 5)</span>}
+                        {item.mode === 'inter' && <span className="text-gray-400">(Max 4)</span>}
+                      </div>
+
+                      <div className="font-bold">
+                        {item.mode === 'intra'
+                          ? `${(item.price * (item.duration_days || 1)).toFixed(2)} DT`
+                          : `${(item.price * (quantities[item.id] || 1)).toFixed(2)} DT`}
+                      </div>
+                    </div>
+                    <div className="text-xs text-gray-500 mt-1">
+                      Type: {item.type === 'a_la_carte' ? 'À la carte (0% Tax)' : 'Continue (19% Tax)'} • Mode: {item.mode === 'intra' ? 'Intra-entreprise' : (item.mode === 'single' ? 'Standard' : 'Inter-entreprise')}
+                    </div>
                   </div>
                 ))
               )}
