@@ -97,6 +97,14 @@ const TrainingModal = ({ training, trainers, onClose }) => {
         return labels[format] || format;
     };
 
+    const getTypeLabel = (type) => {
+        const labels = {
+            continue: 'Formation Continue',
+            a_la_carte: 'Formation à la carte'
+        };
+        return labels[type] || type;
+    };
+
     // Calculate hours per day
     const hoursPerDay = training.hours_per_day || (training.duration_days > 0
         ? Math.round(training.duration_hours / training.duration_days)
@@ -197,6 +205,11 @@ const TrainingModal = ({ training, trainers, onClose }) => {
                                 {training.format && (
                                     <span className="bg-blue-500/80 backdrop-blur-md px-3 py-1 rounded-lg text-sm font-semibold text-white border border-white/30 flex items-center gap-2">
                                         💻 {getFormatLabel(training.format)}
+                                    </span>
+                                )}
+                                {training.type && (
+                                    <span className="bg-purple-500/80 backdrop-blur-md px-3 py-1 rounded-lg text-sm font-semibold text-white border border-white/30 flex items-center gap-2">
+                                        🎓 {getTypeLabel(training.type)}
                                     </span>
                                 )}
                             </div>
