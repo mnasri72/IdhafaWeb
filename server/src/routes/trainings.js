@@ -235,6 +235,9 @@ const router = express.Router();
   try {
     await pool.query('ALTER TABLE trainings ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT false');
     await pool.query('ALTER TABLE trainings ADD COLUMN IF NOT EXISTS sales_count INTEGER DEFAULT 0');
+    // Fix: Add missing columns for hours_per_day and format
+    await pool.query('ALTER TABLE trainings ADD COLUMN IF NOT EXISTS hours_per_day INTEGER DEFAULT 0');
+    await pool.query('ALTER TABLE trainings ADD COLUMN IF NOT EXISTS format VARCHAR(50) DEFAULT \'online\'');
     console.log('Trainings table columns verified');
   } catch (e) {
     console.error('Error verifying training columns:', e);
@@ -548,8 +551,10 @@ router.post('/', authenticate, async (req, res) => {
         INSERT INTO trainings (
           title, slug, description, objectives, pedagogical_objectives,
           content, methods, methodology, category_id, level, type,
-          duration_days, duration_hours, price, price_per_day, status, scheduled_date, pdf_url, image_url, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW(), NOW())
+          duration_days, duration_hours, price, price_per_day, status, scheduled_date, pdf_url, image_url, 
+          hours_per_day, format,
+          created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, NOW(), NOW())
         RETURNING *
       `, [
         title,
@@ -570,7 +575,9 @@ router.post('/', authenticate, async (req, res) => {
         statusValue,
         scheduledDate,
         pdfUrl,
-        finalImageUrl
+        finalImageUrl,
+        toInt(req.body.hours_per_day, 0),
+        toNullIfEmpty(req.body.format) || 'online'
       ]);
 
       const newTraining = result.rows[0];
