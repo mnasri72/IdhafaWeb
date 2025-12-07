@@ -431,28 +431,7 @@ const TrainingCatalog = () => {
                   </select>
                 </div>
 
-                {/* Price Range */}
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-purple-600 flex items-center justify-center text-white font-bold shadow-md">
-                        $
-                      </div>
-                      <span className="font-bold text-gray-800 text-lg">Fourchette de prix</span>
-                    </div>
-                    <span className="text-purple-600 font-bold text-lg">
-                      {filters.priceRange[0]} - {filters.priceRange[1]} DT
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="200"
-                    max="10000"
-                    value={filters.priceRange[1]}
-                    onChange={(e) => handleFilterChange('priceRange', [filters.priceRange[0], parseInt(e.target.value)])}
-                    className="w-full h-3 bg-purple-100 rounded-full appearance-none cursor-pointer accent-blue-600 hover:accent-blue-700 transition-all"
-                  />
-                </div>
+
 
 
               </div>
