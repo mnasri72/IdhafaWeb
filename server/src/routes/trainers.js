@@ -7,7 +7,7 @@ const router = express.Router();
 // Get all trainers with filters (public, with blur indicator for non-subscribed users)
 router.get('/', optionalAuthenticate, async (req, res) => {
   try {
-    const { specialty, region, search, page = 1, limit = 12 } = req.query;
+    const { specialty, region, search, page = 1, limit = 12, category, years_experience, cv_type, professional_status, availability } = req.query;
 
     // Initialize variables
     const isGuest = !req.user;
@@ -74,6 +74,42 @@ router.get('/', optionalAuthenticate, async (req, res) => {
       whereConditions.push(`t.specialties @> $${paramIndex}::text[]`);
       params.push([specialty]);
       paramIndex++;
+    }
+
+    // Filter by category (using domain)
+    if (category && category.trim()) {
+      whereConditions.push(`t.domaine ILIKE $${paramIndex}`);
+      params.push(`%${category}%`);
+      paramIndex++;
+    }
+
+    // Filter by years_experience
+    if (years_experience) {
+       if (years_experience === '0-2') whereConditions.push(`t.years_experience BETWEEN 0 AND 2`);
+       else if (years_experience === '3-5') whereConditions.push(`t.years_experience BETWEEN 3 AND 5`);
+       else if (years_experience === '5-10') whereConditions.push(`t.years_experience BETWEEN 5 AND 10`);
+       else if (years_experience === '10+') whereConditions.push(`t.years_experience >= 10`);
+    }
+
+    // Filter by cv_type
+    if (cv_type && cv_type !== 'all' && cv_type !== '') {
+      whereConditions.push(`t.cv_type ILIKE $${paramIndex}`);
+      params.push(`%${cv_type}%`);
+      paramIndex++;
+    }
+
+    // Filter by professional_status
+    if (professional_status && professional_status !== '') {
+      whereConditions.push(`t.social_status ILIKE $${paramIndex}`);
+      params.push(`%${professional_status}%`);
+      paramIndex++;
+    }
+
+    // Filter by availability
+    if (availability && availability !== '') {
+       whereConditions.push(`t.availability_status ILIKE $${paramIndex}`);
+       params.push(`%${availability}%`);
+       paramIndex++;
     }
 
     // Filter by search (name or domain)
@@ -560,6 +596,7 @@ const ensureTrainerProfileColumns = async () => {
     await pool.query(`
       ALTER TABLE trainers
       ADD COLUMN IF NOT EXISTS phone2 VARCHAR(20),
+      ADD COLUMN IF NOT EXISTS cv_type VARCHAR(50),
   ADD COLUMN IF NOT EXISTS phone VARCHAR(20),
     ADD COLUMN IF NOT EXISTS cin VARCHAR(8),
       ADD COLUMN IF NOT EXISTS civilite VARCHAR(10),
