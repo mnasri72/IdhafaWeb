@@ -2,18 +2,32 @@ import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isAdmin, getProfilePath } from '../utils/roleHelpers';
 import { useState, useEffect } from 'react';
+import api from '../services/api';
 
 const Layout = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [cartCount, setCartCount] = useState(0);
+  const [logo, setLogo] = useState(null);
 
   useEffect(() => {
     updateCartCount();
+    fetchLogo();
     // Listen for storage changes (cart updates)
     window.addEventListener('storage', updateCartCount);
     return () => window.removeEventListener('storage', updateCartCount);
   }, []);
+
+  const fetchLogo = async () => {
+    try {
+      const res = await api.get('/content/logo');
+      if (res.data.url) {
+        setLogo(res.data.url);
+      }
+    } catch (error) {
+      console.error('Error fetching logo:', error);
+    }
+  };
 
   const updateCartCount = () => {
     const cart = JSON.parse(localStorage.getItem('cart') || '[]');
@@ -31,9 +45,17 @@ const Layout = () => {
         <div className="container mx-auto px-4">
           <div className="flex justify-between items-center h-16">
             <Link to="/" className="flex items-center space-x-2">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-xl">A</span>
-              </div>
+              {logo ? (
+                <img
+                  src={logo.startsWith('http') ? logo : `${import.meta.env.VITE_API_URL}${logo}`}
+                  alt="AL-IDHAFA"
+                  className="h-10 w-auto object-contain"
+                />
+              ) : (
+                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+                  <span className="text-white font-bold text-xl">A</span>
+                </div>
+              )}
               <span className="text-xl font-bold text-gray-800">AL-IDHAFA</span>
             </Link>
 

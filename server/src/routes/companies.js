@@ -34,7 +34,7 @@ function generateOrderReference() {
 }
 
 // Finalize offline payment (virement bancaire)
-router.post('/abonnement/finaliser', authenticate, async (req, res) => {
+router.post('/subscription/finalize-offline', authenticate, async (req, res) => {
   try {
     await ensureCompaniesTable();
     await ensureCompanyOrdersTable();
@@ -91,8 +91,8 @@ router.post('/abonnement/finaliser', authenticate, async (req, res) => {
   }
 });
 
-// GET /api/companies/abonnement/info - returns pack info and payment details (RIB)
-router.get('/abonnement/info', authenticate, async (req, res) => {
+// GET /api/companies/subscription/info - returns pack info and payment details (RIB)
+router.get('/subscription/info', authenticate, async (req, res) => {
   try {
     await ensureCompaniesTable();
 

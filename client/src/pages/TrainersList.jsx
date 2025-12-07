@@ -305,11 +305,11 @@ const TrainersList = () => {
         {/* Wave */}
         <div className="absolute bottom-0 left-0 right-0">
           <svg className="w-full h-20 md:h-32" viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
-            <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient2)"/>
+            <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient2)" />
             <defs>
               <linearGradient id="wave-gradient2" x1="720" y1="0" x2="720" y2="120" gradientUnits="userSpaceOnUse">
-                <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1"/>
-                <stop offset="1" stopColor="rgb(248 250 252)"/>
+                <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1" />
+                <stop offset="1" stopColor="rgb(248 250 252)" />
               </linearGradient>
             </defs>
           </svg>
@@ -319,7 +319,7 @@ const TrainersList = () => {
       {/* Main Content */}
       <div className="container mx-auto px-4 py-12 relative z-10">
         <div className="flex flex-col lg:flex-row gap-8">
-          
+
           {/* Filters Sidebar */}
           <div className="lg:w-80 flex-shrink-0">
             <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border border-blue-100/50 p-7 sticky top-24">
@@ -456,180 +456,186 @@ const TrainersList = () => {
                   ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
                   : "flex flex-col gap-6"
                 }>
-                  {trainers.map(trainer => (
-                    <div
-                      key={trainer.id}
-                      className={`group bg-white/80 backdrop-blur-xl rounded-3xl border-2 border-blue-100/50 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:border-blue-300 transition-all duration-500 cursor-pointer overflow-hidden relative ${viewMode === 'list' ? 'flex flex-col md:flex-row' : 'flex flex-col'}`}
-                    >
-                      {/* Blur Overlay for Locked Trainers */}
-                      {trainer.isBlurred && (
-                        <div className="absolute inset-0 backdrop-blur-md bg-white/40 z-20 flex items-center justify-center">
-                          <div className="bg-white/95 backdrop-blur-sm p-8 rounded-3xl shadow-2xl text-center max-w-xs border-2 border-blue-200">
-                            <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xl">
-                              <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                              </svg>
-                            </div>
-                            <h4 className="font-black text-xl mb-3 text-gray-900">Profil Verrouillé</h4>
-                            {!user ? (
-                              <>
-                                <p className="text-sm text-gray-600 mb-6 leading-relaxed">
-                                  Créez un compte pour débloquer ce profil
-                                </p>
-                                <div className="flex gap-3">
-                                  <a href="/register" className="flex-1 px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-bold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all shadow-lg">
-                                    S'inscrire
-                                  </a>
-                                  <a href="/login" className="flex-1 px-4 py-3 bg-gray-100 text-gray-700 text-sm font-bold rounded-xl hover:bg-gray-200 transition-all">
-                                    Connexion
-                                  </a>
-                                </div>
-                              </>
-                            ) : trainer.canUnlock ? (
-                              <>
-                                <p className="text-sm text-gray-600 mb-2">
-                                  Utilisez une consultation gratuite
-                                </p>
-                                <p className="text-xs text-blue-600 font-bold mb-5">
-                                  {companyLimits.freeViewsRemaining} consultations restantes
-                                </p>
-                                <button
-                                  onClick={() => openTrainerProfile(trainer.id)}
-                                  className="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-black rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all shadow-xl"
-                                >
-                                  Débloquer ({companyLimits.freeViewsRemaining}/10)
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <p className="text-sm text-gray-600 mb-5">
-                                  Vous avez utilisé vos 10 consultations
-                                </p>
-                                <a href="/abonnement" className="block px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-black rounded-xl hover:from-emerald-700 hover:to-teal-700 transition-all shadow-xl">
-                                  Souscrire un Pack
-                                </a>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      )}
+                  {trainers.map((t, index) => {
+                    const isBlurred = index >= clearVisibleCount;
+                    const canUnlock = user && companyLimits.freeViewsRemaining > 0;
+                    const trainer = { ...t, isBlurred, canUnlock };
 
-                      {/* Profile Image */}
+                    return (
                       <div
-                        onClick={() => !trainer.isBlurred && openTrainerProfile(trainer.id)}
-                        className={`${viewMode === 'list' ? 'w-full md:w-80 h-56 md:h-auto' : 'w-full h-60'} relative overflow-hidden ${!trainer.isBlurred ? 'cursor-pointer' : ''}`}
+                        key={trainer.id}
+                        className={`group bg-white/80 backdrop-blur-xl rounded-3xl border-2 border-blue-100/50 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:border-blue-300 transition-all duration-500 cursor-pointer overflow-hidden relative ${viewMode === 'list' ? 'flex flex-col md:flex-row' : 'flex flex-col'}`}
                       >
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent z-10 group-hover:from-blue-900/50 transition-all duration-500"></div>
-                        {trainer.photo_url ? (
-                          <img
-                            src={trainer.photo_url}
-                            alt={`${trainer.first_name} ${trainer.last_name}`}
-                            className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-400 via-indigo-400 to-purple-500 text-white text-5xl font-black">
-                            {trainer.first_name?.[0]}{trainer.last_name?.[0]}
+                        {/* Blur Overlay for Locked Trainers */}
+                        {trainer.isBlurred && (
+                          <div className="absolute inset-0 backdrop-blur-md bg-white/40 z-20 flex items-center justify-center">
+                            <div className="bg-white/95 backdrop-blur-sm p-8 rounded-3xl shadow-2xl text-center max-w-xs border-2 border-blue-200">
+                              <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xl">
+                                <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                </svg>
+                              </div>
+                              <h4 className="font-black text-xl mb-3 text-gray-900">Profil Verrouillé</h4>
+                              {!user ? (
+                                <>
+                                  <p className="text-sm text-gray-600 mb-6 leading-relaxed">
+                                    Créez un compte pour débloquer ce profil
+                                  </p>
+                                  <div className="flex gap-3">
+                                    <a href="/register" className="flex-1 px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-bold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all shadow-lg">
+                                      S'inscrire
+                                    </a>
+                                    <a href="/login" className="flex-1 px-4 py-3 bg-gray-100 text-gray-700 text-sm font-bold rounded-xl hover:bg-gray-200 transition-all">
+                                      Connexion
+                                    </a>
+                                  </div>
+                                </>
+                              ) : trainer.canUnlock ? (
+                                <>
+                                  <p className="text-sm text-gray-600 mb-2">
+                                    Utilisez une consultation gratuite
+                                  </p>
+                                  <p className="text-xs text-blue-600 font-bold mb-5">
+                                    {companyLimits.freeViewsRemaining} consultations restantes
+                                  </p>
+                                  <button
+                                    onClick={() => openTrainerProfile(trainer.id)}
+                                    className="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-black rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all shadow-xl"
+                                  >
+                                    Débloquer ({companyLimits.freeViewsRemaining}/10)
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <p className="text-sm text-gray-600 mb-5">
+                                    Vous avez utilisé vos 10 consultations
+                                  </p>
+                                  <a href="/abonnement" className="block px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-black rounded-xl hover:from-emerald-700 hover:to-teal-700 transition-all shadow-xl">
+                                    Souscrire un Pack
+                                  </a>
+                                </>
+                              )}
+                            </div>
                           </div>
                         )}
 
-                        {/* Favorite Button */}
-                        {!trainer.isBlurred && (
-                          <button
-                            onClick={(e) => toggleFavorite(e, trainer.id)}
-                            className="absolute top-5 right-5 z-20 p-3 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl hover:bg-white transition-all transform hover:scale-125 active:scale-95"
-                            title={favorites.includes(trainer.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                          >
-                            <svg
-                              className={`w-6 h-6 ${favorites.includes(trainer.id) ? 'text-rose-500 fill-current' : 'text-gray-400'} transition-colors`}
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                              strokeWidth={2}
+                        {/* Profile Image */}
+                        <div
+                          onClick={() => !trainer.isBlurred && openTrainerProfile(trainer.id)}
+                          className={`${viewMode === 'list' ? 'w-full md:w-80 h-56 md:h-auto' : 'w-full h-60'} relative overflow-hidden ${!trainer.isBlurred ? 'cursor-pointer' : ''}`}
+                        >
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent z-10 group-hover:from-blue-900/50 transition-all duration-500"></div>
+                          {trainer.photo_url ? (
+                            <img
+                              src={trainer.photo_url}
+                              alt={`${trainer.first_name} ${trainer.last_name}`}
+                              className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-400 via-indigo-400 to-purple-500 text-white text-5xl font-black">
+                              {trainer.first_name?.[0]}{trainer.last_name?.[0]}
+                            </div>
+                          )}
+
+                          {/* Favorite Button */}
+                          {!trainer.isBlurred && (
+                            <button
+                              onClick={(e) => toggleFavorite(e, trainer.id)}
+                              className="absolute top-5 right-5 z-20 p-3 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl hover:bg-white transition-all transform hover:scale-125 active:scale-95"
+                              title={favorites.includes(trainer.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
                             >
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                            </svg>
-                          </button>
-                        )}
+                              <svg
+                                className={`w-6 h-6 ${favorites.includes(trainer.id) ? 'text-rose-500 fill-current' : 'text-gray-400'} transition-colors`}
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                                strokeWidth={2}
+                              >
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                              </svg>
+                            </button>
+                          )}
 
-                        {/* Intervention Badge */}
-                        <div className="absolute bottom-5 left-5 z-20 px-4 py-2 bg-white/95 backdrop-blur-md rounded-xl shadow-xl border-2 border-blue-200">
-                          <span className="text-blue-600 font-black text-sm">
-                            {trainer.intervention_count || 0} interventions
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Card Content */}
-                      <div className="flex-1 p-7 flex flex-col">
-                        <div className="flex-1">
-                          {/* Name */}
-                          <h3 className="text-2xl font-black text-gray-900 mb-4 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-blue-600 group-hover:to-indigo-600 transition-all">
-                            {trainer.first_name} {trainer.last_name}
-                          </h3>
-
-                          {/* Rating */}
-                          <div className="flex items-center gap-3 mb-5">
-                            <div className="flex text-xl">{renderStars(Math.round(trainer.rating || 0))}</div>
-                            <span className="text-sm font-bold text-gray-500">
-                              ({trainer.total_reviews || 0} avis)
+                          {/* Intervention Badge */}
+                          <div className="absolute bottom-5 left-5 z-20 px-4 py-2 bg-white/95 backdrop-blur-md rounded-xl shadow-xl border-2 border-blue-200">
+                            <span className="text-blue-600 font-black text-sm">
+                              {trainer.intervention_count || 0} interventions
                             </span>
                           </div>
-
-                          {/* Status Indicators */}
-                          <div className="space-y-3 mb-6">
-                            <div className="flex items-center gap-3 text-sm">
-                              <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-                                <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
-                                  <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
-                                  <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
-                                </svg>
-                              </div>
-                              <span className={`font-semibold ${trainer.email !== 'N/A' ? 'text-gray-700' : 'text-gray-400'}`}>
-                                {trainer.email !== 'N/A' ? 'Email vérifié' : 'Abonnement requis'}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-3 text-sm">
-                              <div className="w-8 h-8 bg-emerald-100 rounded-lg flex items-center justify-center">
-                                <svg className="w-4 h-4 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
-                                  <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z" />
-                                </svg>
-                              </div>
-                              <span className={`font-semibold ${trainer.phone !== 'N/A' ? 'text-gray-700' : 'text-gray-400'}`}>
-                                {trainer.phone !== 'N/A' ? 'Téléphone vérifié' : 'Abonnement requis'}
-                              </span>
-                            </div>
-                          </div>
                         </div>
 
-                        {/* Buttons */}
-                        {!trainer.isBlurred && (
-                          <div className="space-y-3 pt-6 border-t-2 border-gray-100">
-                            <button
-                              onClick={() => openTrainerProfile(trainer.id)}
-                              className="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-black rounded-2xl hover:from-blue-700 hover:to-indigo-700 transition-all shadow-xl shadow-blue-200 hover:shadow-2xl hover:shadow-blue-300 transform hover:scale-105 active:scale-95"
-                            >
-                              Voir le profil complet
-                            </button>
+                        {/* Card Content */}
+                        <div className="flex-1 p-7 flex flex-col">
+                          <div className="flex-1">
+                            {/* Name */}
+                            <h3 className="text-2xl font-black text-gray-900 mb-4 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-blue-600 group-hover:to-indigo-600 transition-all">
+                              {trainer.first_name} {trainer.last_name}
+                            </h3>
 
-                            {user && user.role === 'company' && (
-                              <button
-                                onClick={() => {
-                                  setSelectedTrainer(trainer);
-                                  setShowCollaborationModal(true);
-                                }}
-                                className="w-full px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-black rounded-2xl hover:from-emerald-700 hover:to-teal-700 transition-all shadow-xl shadow-emerald-200 hover:shadow-2xl hover:shadow-emerald-300 transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2"
-                              >
-                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                                </svg>
-                                Demande de Collaboration
-                              </button>
-                            )}
+                            {/* Rating */}
+                            <div className="flex items-center gap-3 mb-5">
+                              <div className="flex text-xl">{renderStars(Math.round(trainer.rating || 0))}</div>
+                              <span className="text-sm font-bold text-gray-500">
+                                ({trainer.total_reviews || 0} avis)
+                              </span>
+                            </div>
+
+                            {/* Status Indicators */}
+                            <div className="space-y-3 mb-6">
+                              <div className="flex items-center gap-3 text-sm">
+                                <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                                  <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                                    <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
+                                    <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
+                                  </svg>
+                                </div>
+                                <span className={`font-semibold ${trainer.email !== 'N/A' ? 'text-gray-700' : 'text-gray-400'}`}>
+                                  {trainer.email !== 'N/A' ? 'Email vérifié' : 'Abonnement requis'}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-3 text-sm">
+                                <div className="w-8 h-8 bg-emerald-100 rounded-lg flex items-center justify-center">
+                                  <svg className="w-4 h-4 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
+                                    <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z" />
+                                  </svg>
+                                </div>
+                                <span className={`font-semibold ${trainer.phone !== 'N/A' ? 'text-gray-700' : 'text-gray-400'}`}>
+                                  {trainer.phone !== 'N/A' ? 'Téléphone vérifié' : 'Abonnement requis'}
+                                </span>
+                              </div>
+                            </div>
                           </div>
-                        )}
+
+                          {/* Buttons */}
+                          {!trainer.isBlurred && (
+                            <div className="space-y-3 pt-6 border-t-2 border-gray-100">
+                              <button
+                                onClick={() => openTrainerProfile(trainer.id)}
+                                className="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-black rounded-2xl hover:from-blue-700 hover:to-indigo-700 transition-all shadow-xl shadow-blue-200 hover:shadow-2xl hover:shadow-blue-300 transform hover:scale-105 active:scale-95"
+                              >
+                                Voir le profil complet
+                              </button>
+
+                              {user && user.role === 'company' && (
+                                <button
+                                  onClick={() => {
+                                    setSelectedTrainer(trainer);
+                                    setShowCollaborationModal(true);
+                                  }}
+                                  className="w-full px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-black rounded-2xl hover:from-emerald-700 hover:to-teal-700 transition-all shadow-xl shadow-emerald-200 hover:shadow-2xl hover:shadow-emerald-300 transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2"
+                                >
+                                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                  </svg>
+                                  Demande de Collaboration
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {/* Info Banner */}
