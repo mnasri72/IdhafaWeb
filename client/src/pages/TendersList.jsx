@@ -20,7 +20,7 @@ const TendersList = () => {
   const [accessDenied, setAccessDenied] = useState(false);
   const [limitReached, setLimitReached] = useState(false);
   const [limitMessage, setLimitMessage] = useState('');
-  
+
   const [filters, setFilters] = useState({
     category: '',
     search: '',
@@ -55,7 +55,7 @@ const TendersList = () => {
 
   const toggleFavorite = async (e, trainingId) => {
     e.stopPropagation();
-    
+
     if (!user) {
       toast.show('Veuillez vous connecter pour ajouter des favoris', 'error');
       return;
@@ -87,7 +87,11 @@ const TendersList = () => {
   const fetchCategories = async () => {
     try {
       const response = await tendersAPI.getCategories();
-      setCategories(response.data.categories);
+      // Deduplicate categories based on name to prevent visual duplicate dropdown options
+      const uniqueCategories = Array.from(
+        new Map(response.data.categories.map(cat => [cat.name.trim(), cat])).values()
+      );
+      setCategories(uniqueCategories);
     } catch (error) {
       console.error('Failed to fetch categories:', error);
     }
@@ -177,16 +181,7 @@ const TendersList = () => {
     return Math.ceil((new Date(deadline) - new Date()) / (1000 * 60 * 60 * 24));
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50/30 to-teal-50/30 flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-20 h-20 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin mb-6 shadow-lg mx-auto"></div>
-          <p className="text-gray-600 font-bold text-lg">Chargement des appels d'offres...</p>
-        </div>
-      </div>
-    );
-  }
+
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50/30 to-teal-50/30">
@@ -257,11 +252,11 @@ const TendersList = () => {
         {/* Wave */}
         <div className="absolute bottom-0 left-0 right-0">
           <svg className="w-full h-20 md:h-32" viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
-            <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient4)"/>
+            <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient4)" />
             <defs>
               <linearGradient id="wave-gradient4" x1="720" y1="0" x2="720" y2="120" gradientUnits="userSpaceOnUse">
-                <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1"/>
-                <stop offset="1" stopColor="rgb(248 250 252)"/>
+                <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1" />
+                <stop offset="1" stopColor="rgb(248 250 252)" />
               </linearGradient>
             </defs>
           </svg>
@@ -271,7 +266,7 @@ const TendersList = () => {
       {/* Main Content */}
       <div className="container mx-auto px-4 py-12 relative z-10">
         <div className="flex flex-col lg:flex-row gap-8">
-          
+
           {/* Filters Sidebar */}
           <div className="lg:w-80 flex-shrink-0">
             <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border border-emerald-100/50 p-7 sticky top-24">
@@ -321,12 +316,21 @@ const TendersList = () => {
                     </svg>
                     Localisation
                   </label>
-                  <select className="w-full px-4 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-xl text-gray-700 font-medium focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all outline-none cursor-pointer hover:border-emerald-300">
+                  <select
+                    className="w-full px-4 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-xl text-gray-700 font-medium focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all outline-none cursor-pointer hover:border-emerald-300"
+                    value={filters.location || ''}
+                    onChange={(e) => handleFilterChange('location', e.target.value)}
+                  >
                     <option value="">Toutes les régions</option>
-                    <option value="tunis">📍 Tunis</option>
-                    <option value="sfax">📍 Sfax</option>
-                    <option value="sousse">📍 Sousse</option>
-                    <option value="kasserine">📍 Kasserine</option>
+                    {[
+                      "Ariana", "Béja", "Ben Arous", "Bizerte", "Gabès", "Gafsa",
+                      "Jendouba", "Kairouan", "Kasserine", "Kébili", "Le Kef",
+                      "Mahdia", "La Manouba", "Médenine", "Monastir", "Nabeul",
+                      "Sfax", "Sidi Bouzid", "Siliana", "Sousse", "Tataouine",
+                      "Tozeur", "Tunis", "Zaghouan"
+                    ].map(city => (
+                      <option key={city} value={city}>📍 {city}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -391,6 +395,11 @@ const TendersList = () => {
                     Se connecter
                   </a>
                 </div>
+              </div>
+            ) : loading ? (
+              <div className="flex flex-col items-center justify-center py-20">
+                <div className="w-16 h-16 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin mb-6"></div>
+                <p className="text-gray-600 font-bold">Chargement des offres...</p>
               </div>
             ) : (
               <>
