@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { trainersAPI } from '../services/api';
+import { trainersAPI, trainingsAPI } from '../services/api';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import TrainerProfileModal from '../components/TrainerProfileModal';
@@ -26,11 +26,17 @@ const TrainersList = () => {
   const [isGuest, setIsGuest] = useState(false);
   const [clearVisibleCount, setClearVisibleCount] = useState(5);
   const [favorites, setFavorites] = useState([]);
+  const [categories, setCategories] = useState([]);
 
   const [filters, setFilters] = useState({
     specialty: '',
     region: '',
-    search: ''
+    search: '',
+    category: '',
+    years_experience: '',
+    cv_type: '',
+    professional_status: '',
+    availability: ''
   });
 
   const [pagination, setPagination] = useState({
@@ -42,6 +48,7 @@ const TrainersList = () => {
   const toast = useToast();
 
   useEffect(() => {
+    fetchCategories();
     fetchTrainers();
     if (user && user.role === 'company') {
       fetchCompanyLimits();
@@ -122,6 +129,18 @@ const TrainersList = () => {
     }
   }, [trainers]);
 
+  const fetchCategories = async () => {
+    try {
+      const response = await trainingsAPI.getCategories();
+      const uniqueCategories = Array.from(
+        new Map((response.data.categories || []).map(cat => [cat.name, cat])).values()
+      );
+      setCategories(uniqueCategories);
+    } catch (error) {
+      console.warn('Failed to fetch categories:', error);
+    }
+  };
+
   const fetchTrainers = async () => {
     setLoading(true);
     try {
@@ -161,7 +180,10 @@ const TrainersList = () => {
   };
 
   const resetFilters = () => {
-    setFilters({ specialty: '', region: '', search: '' });
+    setFilters({ 
+      specialty: '', region: '', search: '',
+      category: '', years_experience: '', cv_type: '', professional_status: '', availability: '' 
+    });
     setPagination(prev => ({ ...prev, page: 1 }));
   };
 
@@ -358,20 +380,40 @@ const TrainersList = () => {
                   />
                 </div>
 
-                {/* Region Filter */}
+                {/* Category Filter */}
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
+                    <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z" />
+                    </svg>
+                    Catégorie
+                  </label>
+                  <select
+                    className="w-full px-4 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-xl text-gray-700 font-medium focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all outline-none cursor-pointer hover:border-blue-300"
+                    value={filters.category}
+                    onChange={(e) => handleFilterChange('category', e.target.value)}
+                  >
+                    <option value="">Toutes les catégories</option>
+                    {categories.map(cat => (
+                      <option key={cat.id || cat.slug} value={cat.name}>{cat.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Region Filter (Renamed to Ville) */}
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
                     <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
                       <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
                     </svg>
-                    Région
+                    Ville
                   </label>
                   <select
                     className="w-full px-4 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-xl text-gray-700 font-medium focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all outline-none cursor-pointer hover:border-blue-300"
                     value={filters.region}
                     onChange={(e) => handleFilterChange('region', e.target.value)}
                   >
-                    <option value="">Toutes les régions</option>
+                    <option value="">Toutes les villes</option>
                     <option value="tunis">📍 Tunis</option>
                     <option value="sfax">📍 Sfax</option>
                     <option value="sousse">📍 Sousse</option>
@@ -395,6 +437,86 @@ const TrainersList = () => {
                     placeholder="Ex: React, Python..."
                     className="w-full px-4 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-xl text-gray-700 font-medium focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all outline-none hover:border-blue-300"
                   />
+                </div>
+
+                {/* Years Experience Filter */}
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
+                    <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+                    </svg>
+                    Années d'expérience
+                  </label>
+                  <select
+                    className="w-full px-4 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-xl text-gray-700 font-medium focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all outline-none cursor-pointer hover:border-blue-300"
+                    value={filters.years_experience}
+                    onChange={(e) => handleFilterChange('years_experience', e.target.value)}
+                  >
+                    <option value="">Tous les niveaux</option>
+                    <option value="0-2">0-2 ans</option>
+                    <option value="3-5">3-5 ans</option>
+                    <option value="5-10">5-10 ans</option>
+                    <option value="10+">+10 ans</option>
+                  </select>
+                </div>
+
+                {/* CV Type Filter */}
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
+                    <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
+                    </svg>
+                    Type de CV
+                  </label>
+                  <select
+                    className="w-full px-4 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-xl text-gray-700 font-medium focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all outline-none cursor-pointer hover:border-blue-300"
+                    value={filters.cv_type}
+                    onChange={(e) => handleFilterChange('cv_type', e.target.value)}
+                  >
+                    <option value="all">Les deux (Malek & Standard)</option>
+                    <option value="malek">Malek</option>
+                    <option value="standard">Standard</option>
+                  </select>
+                </div>
+
+                {/* Professional Status Filter */}
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
+                    <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M6 6V5a3 3 0 013-3h2a3 3 0 013 3v1h2a2 2 0 012 2v3.57A22.952 22.952 0 0110 13a22.95 22.95 0 01-8-1.43V8a2 2 0 012-2h2zm2-1a1 1 0 011-1h2a1 1 0 011 1v1H8V5zm1 5a1 1 0 011-1h.01a1 1 0 110 2H10a1 1 0 01-1-1z" clipRule="evenodd" />
+                      <path d="M2 13.692V16a2 2 0 002 2h12a2 2 0 002-2v-2.308A24.974 24.974 0 0110 15c-2.796 0-5.487-.46-8-1.308z" />
+                    </svg>
+                    État Professionnel
+                  </label>
+                  <select
+                    className="w-full px-4 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-xl text-gray-700 font-medium focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all outline-none cursor-pointer hover:border-blue-300"
+                    value={filters.professional_status}
+                    onChange={(e) => handleFilterChange('professional_status', e.target.value)}
+                  >
+                    <option value="">Tout</option>
+                    <option value="Indépendant">Indépendant</option>
+                    <option value="Étatique">Étatique</option>
+                  </select>
+                </div>
+
+                {/* Availability Filter */}
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
+                    <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd" />
+                    </svg>
+                    Disponibilité
+                  </label>
+                  <select
+                    className="w-full px-4 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-xl text-gray-700 font-medium focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all outline-none cursor-pointer hover:border-blue-300"
+                    value={filters.availability}
+                    onChange={(e) => handleFilterChange('availability', e.target.value)}
+                  >
+                    <option value="">Tout</option>
+                    <option value="disponible">Disponible</option>
+                    <option value="indisponible">Indisponible</option>
+                    <option value="occupé">Occupé</option>
+                  </select>
                 </div>
               </div>
             </div>
