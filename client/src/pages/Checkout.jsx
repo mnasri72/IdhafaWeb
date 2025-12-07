@@ -11,6 +11,7 @@ const Checkout = () => {
   const toast = useToast();
   const [cart, setCart] = useState([]);
   const [total, setTotal] = useState(0);
+  const [taxTotal, setTaxTotal] = useState(0);
   const [packInfo, setPackInfo] = useState(null);
   const [loading, setLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('card');
@@ -29,8 +30,10 @@ const Checkout = () => {
       navigate('/login');
       return;
     }
-    loadCart();
-    loadPackInfo();
+    const cartItems = loadCart();
+    if (!cartItems || cartItems.length === 0) {
+      loadPackInfo();
+    }
   }, [user, navigate]);
 
   const loadPackInfo = async () => {
@@ -38,7 +41,9 @@ const Checkout = () => {
       const { data } = await abonnementAPI.getInfo();
       setPackInfo(data.pack || null);
       if (data.pack && data.pack.amount) {
-        setTotal(Number(data.pack.amount));
+        const amount = Number(data.pack.amount);
+        setTotal(amount);
+        setTaxTotal(amount * 0.19); // Packs are subject to 19% tax
       }
     } catch (err) {
       console.error('Failed to load pack info:', err?.response?.data || err.message);
@@ -48,8 +53,21 @@ const Checkout = () => {
   const loadCart = () => {
     const savedCart = JSON.parse(localStorage.getItem('cart') || '[]');
     setCart(savedCart);
+
+    // Calculate total
     const sum = savedCart.reduce((acc, item) => acc + (parseFloat(item.price) || 0), 0);
     setTotal(sum);
+
+    // Calculate tax based on item type
+    const tax = savedCart.reduce((acc, item) => {
+      if (item.type === 'a_la_carte') {
+        return acc;
+      }
+      return acc + ((parseFloat(item.price) || 0) * 0.19);
+    }, 0);
+    setTaxTotal(tax);
+
+    return savedCart;
   };
 
   const handleInputChange = (e) => {
@@ -209,7 +227,7 @@ const Checkout = () => {
                 <p><strong>Bénéficiaire:</strong> AL-IDHAFA Training Platform</p>
                 <p><strong>IBAN:</strong> TN59 1234 5678 9012 3456 7890</p>
                 <p><strong>BIC:</strong> DTUNTNTT</p>
-                <p><strong>Montant:</strong> {(total * 1.19).toFixed(2)} DT</p>
+                <p><strong>Montant:</strong> {(total + taxTotal).toFixed(2)} DT</p>
                 <p className="text-sm text-gray-600 mt-4">
                   Après votre virement, veuillez nous envoyer une preuve pour confirmer votre paiement.
                 </p>
@@ -288,7 +306,7 @@ const Checkout = () => {
               </div>
               <div className="flex justify-between text-gray-600">
                 <span>TVA (19%)</span>
-                <span>{(total * 0.19).toFixed(2)} DT</span>
+                <span>{(taxTotal).toFixed(2)} DT</span>
               </div>
               <div className="flex justify-between text-gray-600">
                 <span>Frais de traitement</span>
@@ -296,7 +314,7 @@ const Checkout = () => {
               </div>
               <div className="flex justify-between items-center text-lg font-bold border-t pt-2">
                 <span>Total (TTC)</span>
-                <span className="text-primary-600">{(total * 1.19).toFixed(2)} DT</span>
+                <span className="text-primary-600">{(total + taxTotal).toFixed(2)} DT</span>
               </div>
             </div>
 
@@ -305,7 +323,7 @@ const Checkout = () => {
               disabled={loading}
               className="btn-primary w-full mb-3 disabled:opacity-50"
             >
-              {loading ? 'Traitement...' : `Payer ${(total * 1.19).toFixed(2)} DT`}
+              {loading ? 'Traitement...' : `Payer ${(total + taxTotal).toFixed(2)} DT`}
             </button>
 
             <button

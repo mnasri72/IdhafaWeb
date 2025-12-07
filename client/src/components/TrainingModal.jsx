@@ -38,7 +38,10 @@ const TrainingModal = ({ training, trainers, onClose }) => {
             price: training.price || 0,
             duration_days: training.duration_days,
             duration_hours: training.duration_hours,
-            category_name: training.category_name
+            duration_days: training.duration_days,
+            duration_hours: training.duration_hours,
+            category_name: training.category_name,
+            type: training.type // Pass type for tax calculation
         });
 
         localStorage.setItem('cart', JSON.stringify(cart));
@@ -51,20 +54,22 @@ const TrainingModal = ({ training, trainers, onClose }) => {
             return;
         }
 
-        const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+        let cart = JSON.parse(localStorage.getItem('cart') || '[]');
 
-        if (!cart.some(item => item.id === training.id)) {
-            cart.push({
-                id: training.id,
-                title: training.title,
-                price: training.price || 0,
-                duration_days: training.duration_days,
-                duration_hours: training.duration_hours,
-                category_name: training.category_name
-            });
-            localStorage.setItem('cart', JSON.stringify(cart));
-        }
+        // Remove existing item if present to ensure we save the latest details (e.g. type)
+        cart = cart.filter(item => item.id !== training.id);
 
+        cart.push({
+            id: training.id,
+            title: training.title,
+            price: training.price || 0,
+            duration_days: training.duration_days,
+            duration_hours: training.duration_hours,
+            category_name: training.category_name,
+            type: training.type // Pass type for tax calculation
+        });
+
+        localStorage.setItem('cart', JSON.stringify(cart));
         window.location.href = '/checkout';
     };
 
