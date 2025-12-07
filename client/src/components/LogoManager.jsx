@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import api from '../services/api';
+import api, { BASE_URL } from '../services/api';
 import { useToast } from '../components/ToastContext';
 
 const LogoManager = () => {
@@ -123,7 +123,7 @@ const LogoManager = () => {
                         ) : logo ? (
                             <div className="relative w-full h-full p-4 flex items-center justify-center">
                                 <img
-                                    src={logo.startsWith('http') ? logo : `${import.meta.env.VITE_API_URL}${logo}`}
+                                    src={logo.startsWith('http') ? logo : `${BASE_URL}${logo}`}
                                     alt="Logo actuel"
                                     className="max-w-full max-h-full object-contain"
                                 />

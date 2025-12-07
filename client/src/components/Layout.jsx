@@ -2,7 +2,7 @@ import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isAdmin, getProfilePath } from '../utils/roleHelpers';
 import { useState, useEffect } from 'react';
-import api from '../services/api';
+import api, { BASE_URL } from '../services/api';
 
 const Layout = () => {
   const { user, logout } = useAuth();
@@ -47,7 +47,7 @@ const Layout = () => {
             <Link to="/" className="flex items-center space-x-2">
               {logo ? (
                 <img
-                  src={logo.startsWith('http') ? logo : `${import.meta.env.VITE_API_URL}${logo}`}
+                  src={logo.startsWith('http') ? logo : `${BASE_URL}${logo}`}
                   alt="AL-IDHAFA"
                   className="h-10 w-auto object-contain"
                 />
