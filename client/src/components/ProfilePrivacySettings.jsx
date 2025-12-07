@@ -19,7 +19,11 @@ const ProfilePrivacySettings = ({ isOpen, onClose }) => {
     showInstagram: true,
     showFacebook: true,
     showLinkedin: true,
-    showWhatsapp: true
+    showWhatsapp: true,
+    showYearsExperience: true,
+    showProfessionalStatus: true,
+    showCity: true,
+    showDomainFocus: true
   });
 
   useEffect(() => {
@@ -67,7 +71,8 @@ const ProfilePrivacySettings = ({ isOpen, onClose }) => {
       description: 'Contrôlez la visibilité de vos informations de contact',
       settings: [
         { key: 'showPhone', label: 'Afficher le téléphone', description: 'Les autres users peuvent voir votre numéro' },
-        { key: 'showEmail', label: 'Afficher l\'email', description: 'Les autres users peuvent voir votre adresse email' }
+        { key: 'showEmail', label: 'Afficher l\'email', description: 'Les autres users peuvent voir votre adresse email' },
+        { key: 'showCity', label: 'Afficher la ville', description: 'Votre ville est visible sur votre profil' }
       ]
     },
     {
@@ -87,7 +92,10 @@ const ProfilePrivacySettings = ({ isOpen, onClose }) => {
       settings: [
         { key: 'showAvailability', label: 'Afficher la disponibilité', description: 'Votre statut de disponibilité est visible' },
         { key: 'showHourlyRate', label: 'Afficher le tarif horaire', description: 'Votre tarif est visible aux autres trainers' },
-        { key: 'showRating', label: 'Afficher les évaluations', description: 'Vos notes et avis clients sont visibles' }
+        { key: 'showRating', label: 'Afficher les évaluations', description: 'Vos notes et avis clients sont visibles' },
+        { key: 'showYearsExperience', label: 'Afficher les années d\'expérience', description: 'Votre niveau d\'expérience est visible' },
+        { key: 'showProfessionalStatus', label: 'Afficher l\'état professionnel', description: 'Votre statut (Freelance, En poste...) est visible' },
+        { key: 'showDomainFocus', label: 'Afficher la spécialisation', description: 'Votre domaine d\'expertise principal est visible' }
       ]
     },
     {

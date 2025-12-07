@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useToast } from './ToastContext';
+import { BASE_URL } from '../services/api';
 
 const PortfolioModal = ({ isOpen, onClose, onSave, project = null }) => {
   const toast = useToast();
-  const [formData, setFormData] = useState(project || {
+  
+  // Initialize form data
+  const [formData, setFormData] = useState({
     title: '',
     year: new Date().getFullYear(),
     description: '',
@@ -11,6 +14,28 @@ const PortfolioModal = ({ isOpen, onClose, onSave, project = null }) => {
     image: null,
     imagePreview: null
   });
+
+  // Update form data when project prop changes or modal opens
+  useEffect(() => {
+    if (project) {
+      setFormData({
+        ...project,
+        tags: project.tags || [],
+        image: null, // Reset file input
+        imagePreview: project.image_url ? (project.image_url.startsWith('http') ? project.image_url : `${BASE_URL}${project.image_url}`) : null
+      });
+    } else {
+      setFormData({
+        title: '',
+        year: new Date().getFullYear(),
+        description: '',
+        tags: [],
+        image: null,
+        imagePreview: null
+      });
+    }
+  }, [project, isOpen]);
+
   const [tagInput, setTagInput] = useState('');
   const [dragActive, setDragActive] = useState(false);
 
@@ -209,102 +234,126 @@ const PortfolioModal = ({ isOpen, onClose, onSave, project = null }) => {
             )}
           </div>
 
-          {/* Image/PDF Upload with Drag & Drop */}
+          {/* Image Upload */}
+          <div>
+             <label className="block text-sm font-medium text-gray-700 mb-2">
+              Image du projet (Optionnel)
+            </label>
+            <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 flex flex-col items-center justify-center text-center hover:bg-gray-50 transition-colors relative">
+               <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const file = e.target.files[0];
+                  if(file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                       setFormData(prev => ({...prev, image: file, imagePreview: reader.result}));
+                    };
+                    reader.readAsDataURL(file);
+                  }
+                }}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              />
+              {formData.imagePreview ? (
+                <div className="relative w-full h-48">
+                  <img src={formData.imagePreview} alt="Preview" className="w-full h-full object-cover rounded-lg" />
+                   <button 
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setFormData(prev => ({...prev, image: null, imagePreview: null}));
+                    }}
+                    className="absolute top-2 right-2 bg-red-500 text-white p-1 rounded-full hover:bg-red-600 z-10"
+                   >
+                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                   </button>
+                </div>
+              ) : (
+                <>
+                  <svg className="w-12 h-12 text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <p className="text-sm text-gray-600">Glissez une image ou cliquez pour upload</p>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* README Upload */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Image / PDF du projet
+              Fichier README (Optionnel)
             </label>
-            
-            {!formData.imagePreview ? (
-              <div
-                onDragEnter={handleDrag}
-                onDragLeave={handleDrag}
-                onDragOver={handleDrag}
-                onDrop={handleDrop}
-                className={`relative border-3 border-dashed rounded-xl p-8 text-center transition-all duration-300 ${
-                  dragActive
-                    ? 'border-purple-500 bg-purple-50 scale-105'
-                    : 'border-gray-300 bg-gray-50 hover:border-purple-400 hover:bg-purple-50'
-                }`}
-              >
+             <div className="flex items-center gap-4">
+              <label className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors shadow-sm">
+                <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span className="text-sm font-medium text-gray-700">Choisir un fichier...</span>
                 <input
                   type="file"
-                  accept="image/*,.pdf"
-                  onChange={handleImageUpload}
-                  className="absolute inset-0 opacity-0 cursor-pointer"
+                  accept=".md,.txt,.pdf"
+                  onChange={(e) => setFormData(prev => ({ ...prev, readme: e.target.files[0] }))}
+                  className="hidden"
                 />
-                <div className="pointer-events-none">
-                  <div className="text-5xl mb-3">
-                    {dragActive ? '📥' : '🖼️'}
-                  </div>
-                  <h3 className="text-lg font-bold text-gray-900 mb-2">
-                    {dragActive ? 'Déposez votre image ici' : 'Glissez-déposez votre image'}
-                  </h3>
-                  <p className="text-sm text-gray-600 mb-4">
-                    ou cliquez pour sélectionner
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    Format: Image (JPG, PNG, GIF, WebP) ou PDF | Max 10MB
-                  </p>
+              </label>
+              {formData.readme && (
+                <div className="flex items-center gap-2 text-sm text-gray-600 bg-gray-100 px-3 py-1 rounded-md">
+                   <span>{formData.readme.name || 'Fichier sélectionné'}</span>
+                   <button 
+                    type="button" 
+                    onClick={() => setFormData(prev => ({...prev, readme: null}))}
+                    className="text-red-500 hover:text-red-700"
+                   >
+                     ✕
+                   </button>
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {formData.image && formData.image.type === 'application/pdf' ? (
-                  <div className="bg-gradient-to-br from-red-50 to-red-100 border-2 border-red-300 rounded-xl p-6 flex items-center gap-4 shadow-md">
-                    <span className="text-5xl">📄</span>
-                    <div className="flex-1 text-left">
-                      <p className="font-bold text-red-900 text-lg">{formData.image.name}</p>
-                      <p className="text-sm text-red-700">PDF - {(formData.image.size / 1024 / 1024).toFixed(2)}MB</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setFormData(prev => ({ ...prev, image: null, imagePreview: null }))}
-                      className="bg-red-500 hover:bg-red-600 text-white p-2 rounded-lg transition"
-                      title="Supprimer"
-                    >
-                      🗑️
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <img
-                      src={formData.imagePreview}
-                      alt="Preview"
-                      className="w-full h-64 object-cover rounded-xl border-2 border-gray-200 shadow-lg"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setFormData(prev => ({ ...prev, image: null, imagePreview: null }))}
-                      className="w-full bg-red-500 hover:bg-red-600 text-white py-2 rounded-lg font-medium transition flex items-center justify-center gap-2"
-                    >
-                      <span>🗑️</span> Supprimer l'image
-                    </button>
-                  </div>
-                )}
-                
-                {/* Drag to change */}
-                <div
-                  onDragEnter={handleDrag}
-                  onDragLeave={handleDrag}
-                  onDragOver={handleDrag}
-                  onDrop={handleDrop}
-                  className={`border-2 border-dashed rounded-lg p-4 text-center transition-all ${
-                    dragActive
-                      ? 'border-purple-500 bg-purple-50'
-                      : 'border-gray-300 bg-gray-50 hover:border-purple-400'
-                  }`}
-                >
-                  <input
-                    type="file"
-                    accept="image/*,.pdf"
-                    onChange={handleImageUpload}
-                    className="absolute opacity-0 cursor-pointer"
-                  />
-                  <p className="text-sm text-gray-600">Glissez une nouvelle image ou cliquez pour remplacer</p>
+              )}
+              {/* Show existing readme indicator if editing and no new file selected */}
+              {!formData.readme && formData.readme_url && (
+                 <span className="text-xs text-green-600 font-medium">Fichier existant (sera conservé)</span>
+              )}
+            </div>
+             <p className="text-xs text-gray-500 mt-1">Formats acceptés: .md, .txt, .pdf</p>
+          </div>
+
+          {/* Video Upload */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Vidéo de démonstration (Optionnel)
+            </label>
+            <div className="flex items-center gap-4">
+               <label className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors shadow-sm">
+                <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span className="text-sm font-medium text-gray-700">Choisir une vidéo...</span>
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm"
+                  onChange={(e) => setFormData(prev => ({ ...prev, video: e.target.files[0] }))}
+                  className="hidden"
+                />
+              </label>
+               {formData.video && (
+                <div className="flex items-center gap-2 text-sm text-gray-600 bg-gray-100 px-3 py-1 rounded-md">
+                   <span>{formData.video.name || 'Vidéo sélectionnée'}</span>
+                    <button 
+                    type="button" 
+                    onClick={() => setFormData(prev => ({...prev, video: null}))}
+                    className="text-red-500 hover:text-red-700"
+                   >
+                     ✕
+                   </button>
                 </div>
-              </div>
-            )}
+              )}
+               {/* Show existing video indicator if editing and no new file selected */}
+              {!formData.video && formData.video_url && (
+                 <span className="text-xs text-green-600 font-medium">Vidéo existante (sera conservée)</span>
+              )}
+            </div>
+            <p className="text-xs text-gray-500 mt-1">Formats acceptés: MP4, WebM (Max 50MB)</p>
           </div>
 
           {/* Buttons */}

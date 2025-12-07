@@ -43,6 +43,7 @@ export const tendersAPI = {
 
 // Trainers API
 export const trainersAPI = {
+  getCities: () => api.get('/trainers/cities'),
   getAll: (params) => api.get('/trainers', { params }),
   getById: (id) => api.get(`/trainers/${id}`),
   invite: (id, message) => api.post(`/trainers/${id}/invite`, { message }),

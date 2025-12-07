@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { trainersAPI, trainingsAPI } from '../services/api';
+import { tunisianCities } from '../data/tunisianCities';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import TrainerProfileModal from '../components/TrainerProfileModal';
@@ -26,6 +27,7 @@ const TrainersList = () => {
   const [isGuest, setIsGuest] = useState(false);
   const [clearVisibleCount, setClearVisibleCount] = useState(5);
   const [favorites, setFavorites] = useState([]);
+  const [cities, setCities] = useState([]);
   const [categories, setCategories] = useState([]);
 
   const [filters, setFilters] = useState({
@@ -49,6 +51,7 @@ const TrainersList = () => {
 
   useEffect(() => {
     fetchCategories();
+    fetchCities();
     fetchTrainers();
     if (user && user.role === 'company') {
       fetchCompanyLimits();
@@ -138,6 +141,15 @@ const TrainersList = () => {
       setCategories(uniqueCategories);
     } catch (error) {
       console.warn('Failed to fetch categories:', error);
+    }
+  };
+
+  const fetchCities = async () => {
+    try {
+      const response = await trainersAPI.getCities();
+      setCities(response.data.cities || []);
+    } catch (error) {
+      console.warn('Failed to fetch cities:', error);
     }
   };
 
@@ -413,12 +425,10 @@ const TrainersList = () => {
                     value={filters.region}
                     onChange={(e) => handleFilterChange('region', e.target.value)}
                   >
-                    <option value="">Toutes les villes</option>
-                    <option value="tunis">📍 Tunis</option>
-                    <option value="sfax">📍 Sfax</option>
-                    <option value="sousse">📍 Sousse</option>
-                    <option value="kasserine">📍 Kasserine</option>
-                    <option value="gabes">📍 Gabès</option>
+                    <option value="">Toutes les régions</option>
+                    {tunisianCities.map((city, index) => (
+                      <option key={index} value={city}>📍 {city}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -494,8 +504,13 @@ const TrainersList = () => {
                     onChange={(e) => handleFilterChange('professional_status', e.target.value)}
                   >
                     <option value="">Tout</option>
-                    <option value="Indépendant">Indépendant</option>
-                    <option value="Étatique">Étatique</option>
+                    <option value="En poste">En poste</option>
+                    <option value="En recherche active">En recherche active</option>
+                    <option value="Freelance">Freelance</option>
+                    <option value="Consultant">Consultant</option>
+                    <option value="Etudiant">Etudiant</option>
+                    <option value="Retraité">Retraité</option>
+                    <option value="Autre">Autre</option>
                   </select>
                 </div>
 
@@ -864,7 +879,25 @@ const TrainersList = () => {
       {showModal && selectedTrainer && (
         <TrainerProfileModal
           trainer={selectedTrainer.trainer}
+          documents={selectedTrainer.trainer.documents}
           reviews={selectedTrainer.reviews}
+          privacySettings={{
+            showEmail: selectedTrainer.trainer.show_email,
+            showPhone: selectedTrainer.trainer.show_phone,
+            showPhoto: selectedTrainer.trainer.show_photo,
+            showRating: selectedTrainer.trainer.show_rating,
+            showAvailability: selectedTrainer.trainer.show_availability,
+            showHourlyRate: selectedTrainer.trainer.show_hourly_rate,
+            showReviews: selectedTrainer.trainer.show_reviews,
+            showInstagram: selectedTrainer.trainer.show_instagram,
+            showFacebook: selectedTrainer.trainer.show_facebook,
+            showLinkedin: selectedTrainer.trainer.show_linkedin,
+            showWhatsapp: selectedTrainer.trainer.show_whatsapp,
+            showYearsExperience: selectedTrainer.trainer.show_years_experience,
+            showProfessionalStatus: selectedTrainer.trainer.show_professional_status,
+            showCity: selectedTrainer.trainer.show_city,
+            showDomainFocus: selectedTrainer.trainer.show_domain_focus,
+          }}
           onClose={() => {
             setShowModal(false);
             setSelectedTrainer(null);

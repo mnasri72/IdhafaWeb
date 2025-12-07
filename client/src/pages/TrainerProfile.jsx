@@ -63,7 +63,11 @@ const TrainerProfile = () => {
     showInstagram: true,
     showFacebook: true,
     showLinkedin: true,
-    showWhatsapp: true
+    showWhatsapp: true,
+    showYearsExperience: true,
+    showProfessionalStatus: true,
+    showCity: true,
+    showDomainFocus: true
   });
 
   useEffect(() => {
@@ -96,6 +100,12 @@ const TrainerProfile = () => {
     } catch (error) {
       console.error('Failed to load privacy settings:', error);
     }
+  };
+
+  // Called when the privacy settings modal closes to sync state
+  const handlePrivacyModalClose = async () => {
+    setPrivacyModalOpen(false);
+    await loadPrivacySettings();
   };
 
   const handlePrivacyToggle = async (field) => {
@@ -280,12 +290,58 @@ const TrainerProfile = () => {
   const handleSavePersonalInfo = async (formData) => {
     setLoading(true);
     try {
+      const current = trainerData || {};
+
+      // Sync specialties: Merge formData (strings) with state (objects with visibility)
+      let updatedSpecialtiesDetails = [...specialties];
+      
+      // Only merge if formData actually includes specialties (meaning update comes from Info tab)
+      if (formData.specialties && Array.isArray(formData.specialties)) {
+         // 1. Remove items from details that are NOT in formData.specialties (deleted in Info tab)
+         updatedSpecialtiesDetails = updatedSpecialtiesDetails.filter(d => formData.specialties.includes(d.name));
+
+         // 2. Add items from formData.specialties that are NOT in details (added in Info tab)
+         formData.specialties.forEach(specName => {
+             if (!updatedSpecialtiesDetails.some(d => d.name === specName)) {
+                 updatedSpecialtiesDetails.push({ name: specName, visible: true });
+             }
+         });
+      }
+
+      // Construct payload with fallbacks to existing data to prevent wiping fields
       const payload = {
-        ...formData,
-        specialties_details: specialties // Send the full details array
+        // User fields
+        phone: formData.phone ?? user?.phone,
+        phone2: formData.phone2 ?? current.phone2,
+        address: formData.address ?? current.address,
+        cin: formData.cin ?? current.cin,
+        username: formData.username ?? current.username,
+        email: formData.email ?? user?.email,
+
+        // Trainer fields
+        hourlyRate: formData.hourlyRate ?? current.hourly_rate,
+        availability: formData.availability ?? current.availability_status,
+        availability_date: formData.availability_date ?? current.availability_date,
+        yearsExperience: formData.yearsExperience ?? current.years_experience,
+        domainFocus: formData.domainFocus ?? current.domain_focus,
+        certifications: formData.certifications ?? current.certifications,
+        bio: formData.bio ?? current.bio,
+        instagram: formData.instagram ?? current.instagram,
+        facebook: formData.facebook ?? current.facebook,
+        linkedin: formData.linkedin ?? current.linkedin,
+        whatsapp: formData.whatsapp ?? current.whatsapp,
+        professionalStatus: formData.professionalStatus ?? current.professional_status,
+        city: formData.city ?? current.city,
+
+        // Specialties - use the merged list
+        specialties_details: updatedSpecialtiesDetails
       };
 
       await api.put('/trainers-profile/profile', payload);
+      
+      // Update local state immediately for responsiveness
+      setSpecialties(updatedSpecialtiesDetails);
+      
       toast.show('Profil mis à jour avec succès', 'success');
       await loadTrainerData();
       await refreshUser();
@@ -537,8 +593,13 @@ const TrainerProfile = () => {
 
             <ProfilePrivacySettings
               isOpen={privacyModalOpen}
-              onClose={() => setPrivacyModalOpen(false)}
+              onClose={handlePrivacyModalClose}
             />
+
+            {/* Portfolio Tab */}
+            {activeTab === 'portfolio' && (
+              <Portfolio editMode={editMode} />
+            )}
 
             {/* Specialties Tab */}
             {activeTab === 'specialties' && (

@@ -649,6 +649,17 @@ const ensureDomainSuggestionsTable = async () => {
   `);
 };
 
+// Get unique cities
+router.get('/cities', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT DISTINCT city FROM trainers WHERE city IS NOT NULL ORDER BY city');
+    res.json({ cities: result.rows.map(r => r.city) });
+  } catch (error) {
+    console.error('Get cities error:', error);
+    res.status(500).json({ error: 'Failed to fetch cities' });
+  }
+});
+
 // Get domain suggestions
 router.get('/domain-suggestions', authenticate, async (req, res) => {
   try {
@@ -1368,7 +1379,10 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
         t.*,
         COALESCE(t.rating, 0)::float AS rating,
         u.first_name, u.last_name, u.email, u.phone, u.created_at as member_since,
-        tps.show_email, tps.show_phone, tps.show_photo, tps.show_rating, tps.show_availability
+        tps.show_email, tps.show_phone, tps.show_photo, tps.show_rating, tps.show_availability,
+        tps.show_hourly_rate, tps.show_reviews, tps.show_instagram, tps.show_facebook,
+        tps.show_linkedin, tps.show_whatsapp, tps.show_years_experience,
+        tps.show_professional_status, tps.show_city, tps.show_domain_focus
       FROM trainers t
       JOIN users u ON t.user_id = u.id
       LEFT JOIN trainer_privacy_settings tps ON t.user_id = tps.trainer_id
@@ -1405,6 +1419,23 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
     `, [trainerId]);
 
     trainer.availabilities = availResult.rows;
+
+    const documentsResult = await pool.query(`
+      SELECT * FROM trainer_documents 
+      WHERE trainer_id = $1 AND is_visible = TRUE
+      ORDER BY 
+        CASE 
+          WHEN type = 'cv_standard' THEN 1
+          WHEN type = 'cv_malek' THEN 2
+          WHEN type = 'badge_malek' THEN 3
+          ELSE 4
+        END,
+        created_at DESC
+    `, [trainerId]);
+
+    // Attach documents to trainer object so frontend receives them
+    // We prioritize these documents over any legacy 'documents' JSON column
+    trainer.documents = documentsResult.rows;
 
     // Privacy and Masking Logic
     const isAdmin = req.user && req.user.role === 'admin';

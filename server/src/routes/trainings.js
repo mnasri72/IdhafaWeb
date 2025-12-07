@@ -356,6 +356,30 @@ router.get('/categories/all', async (req, res) => {
   }
 });
 
+// Create training category (trainer or admin)
+router.post('/categories', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const { name } = req.body;
+    if (!name) return res.status(400).json({ error: 'Name is required' });
+
+    const slug = name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+
+    const result = await pool.query(
+      'INSERT INTO training_categories (name, slug) VALUES ($1, $2) ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING *',
+      [name, slug]
+    );
+
+    res.json({ category: result.rows[0] });
+  } catch (error) {
+    console.error('Create category error:', error);
+    res.status(500).json({ error: 'Failed to create category' });
+  }
+});
+
 // Get single training with trainers (PUBLIC READ; mask sensitive fields if not subscribed)
 router.get('/:id', async (req, res) => {
   try {

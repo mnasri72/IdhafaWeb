@@ -25,9 +25,11 @@ const storage = multer.diskStorage({
 const upload = multer({
   storage: storage,
   limits: {
-    fileSize: 5 * 1024 * 1024 // 5MB limit
+    fileSize: 200 * 1024 * 1024 // 200MB limit
   },
   fileFilter: (req, file, cb) => {
+    console.log(`[Multer] Processing file: ${file.originalname} (${file.mimetype}) for field: ${file.fieldname}`);
+    
     if (file.fieldname === 'cv' || file.fieldname === 'cv_malek') {
       if (file.mimetype === 'application/pdf' ||
         file.mimetype === 'application/msword' ||
@@ -36,12 +38,26 @@ const upload = multer({
       } else {
         cb(new Error('Format de fichier non supporté. Utilisez PDF, DOC ou DOCX.'));
       }
-    } else if (file.fieldname === 'badge_malek') {
+    } else if (file.fieldname === 'badge_malek' || file.fieldname === 'image') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
         cb(new Error('Format de fichier non supporté. Utilisez une image.'));
       }
+    } else if (file.fieldname === 'video') {
+       if (file.mimetype.startsWith('video/') || file.mimetype === 'application/octet-stream') {
+         cb(null, true);
+       } else {
+         cb(new Error(`Format de fichier non supporté pour la vidéo: ${file.mimetype}`));
+       }
+    } else if (file.fieldname === 'readme') {
+        // Accept text, markdown, or PDF for readme
+        // Also accept octet-stream as some systems upload markdown/text as generic binary
+        if (file.mimetype.startsWith('text/') || file.mimetype === 'application/pdf' || file.mimetype === 'application/octet-stream') {
+          cb(null, true);
+        } else {
+          cb(null, true); // Fallback to allowing it if we aren't sure, to avoid frustrating the user
+        }
     } else {
       cb(null, true);
     }
@@ -116,7 +132,12 @@ router.get('/settings/privacy', authenticate, async (req, res) => {
         showInstagram: row.show_instagram,
         showFacebook: row.show_facebook,
         showLinkedin: row.show_linkedin,
-        showWhatsapp: row.show_whatsapp
+
+        showWhatsapp: row.show_whatsapp,
+        showYearsExperience: row.show_years_experience,
+        showProfessionalStatus: row.show_professional_status,
+        showCity: row.show_city,
+        showDomainFocus: row.show_domain_focus
       };
     }
 
@@ -148,7 +169,11 @@ router.put('/settings/privacy', authenticate, async (req, res) => {
       showInstagram = true,
       showFacebook = true,
       showLinkedin = true,
-      showWhatsapp = true
+      showWhatsapp = true,
+      showYearsExperience = true,
+      showProfessionalStatus = true,
+      showCity = true,
+      showDomainFocus = true
     } = req.body;
 
     // Check if settings exist
@@ -175,18 +200,22 @@ router.put('/settings/privacy', authenticate, async (req, res) => {
              show_facebook = $12,
              show_linkedin = $13,
              show_whatsapp = $14,
+             show_years_experience = $15,
+             show_professional_status = $16,
+             show_city = $17,
+             show_domain_focus = $18,
              updated_at = NOW()
-         WHERE trainer_id = $15
+         WHERE trainer_id = $19
          RETURNING *`,
-        [showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews, showInstagram, showFacebook, showLinkedin, showWhatsapp, req.user.id]
+        [showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews, showInstagram, showFacebook, showLinkedin, showWhatsapp, showYearsExperience, showProfessionalStatus, showCity, showDomainFocus, req.user.id]
       );
     } else {
       result = await pool.query(
         `INSERT INTO trainer_privacy_settings
-         (trainer_id, show_phone, show_email, show_photo, show_rating, show_availability, show_hourly_rate, allow_direct_messages, allow_profile_views, show_profile_in_search, show_reviews, show_instagram, show_facebook, show_linkedin, show_whatsapp, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW())
+         (trainer_id, show_phone, show_email, show_photo, show_rating, show_availability, show_hourly_rate, allow_direct_messages, allow_profile_views, show_profile_in_search, show_reviews, show_instagram, show_facebook, show_linkedin, show_whatsapp, show_years_experience, show_professional_status, show_city, show_domain_focus, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW(), NOW())
          RETURNING *`,
-        [req.user.id, showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews, showInstagram, showFacebook, showLinkedin, showWhatsapp]
+        [req.user.id, showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews, showInstagram, showFacebook, showLinkedin, showWhatsapp, showYearsExperience, showProfessionalStatus, showCity, showDomainFocus]
       );
     }
 
@@ -202,7 +231,11 @@ router.put('/settings/privacy', authenticate, async (req, res) => {
         allowDirectMessages,
         allowProfileViews,
         showProfileInSearch,
-        showReviews
+        showReviews,
+        showYearsExperience,
+        showProfessionalStatus,
+        showCity,
+        showDomainFocus
       }
     });
   } catch (error) {
@@ -240,7 +273,9 @@ router.put('/profile', authenticate, async (req, res) => {
       instagram,
       facebook,
       linkedin,
-      whatsapp
+      whatsapp,
+      professionalStatus,
+      city
     } = req.body;
 
     console.log('Updating trainer profile for user:', req.user.id);
@@ -318,8 +353,10 @@ router.put('/profile', authenticate, async (req, res) => {
             whatsapp = $13,
             address = $14,
             phone2 = $15,
+            professional_status = $16,
+            city = $17,
             updated_at = NOW()
-        WHERE user_id = $16
+        WHERE user_id = $18
         RETURNING *`,
         [
           hourlyRate ? parseFloat(hourlyRate) : null,
@@ -337,6 +374,8 @@ router.put('/profile', authenticate, async (req, res) => {
           whatsapp || null,
           address || null,
           phone2 || null,
+          professionalStatus || null,
+          city || null,
           req.user.id
         ]
       );
@@ -344,8 +383,8 @@ router.put('/profile', authenticate, async (req, res) => {
     } else {
       // Create new trainer profile
       result = await pool.query(
-        `INSERT INTO trainers (user_id, hourly_rate, availability_status, availability_date, specialties, specialties_details, years_experience, domain_focus, certifications, bio, instagram, facebook, linkedin, whatsapp, address, phone2, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6::JSONB, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), NOW())
+        `INSERT INTO trainers (user_id, hourly_rate, availability_status, availability_date, specialties, specialties_details, years_experience, domain_focus, certifications, bio, instagram, facebook, linkedin, whatsapp, address, phone2, professional_status, city, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6::JSONB, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW(), NOW())
         RETURNING *`,
         [
           req.user.id,
@@ -363,7 +402,9 @@ router.put('/profile', authenticate, async (req, res) => {
           linkedin || null,
           whatsapp || null,
           address || null,
-          phone2 || null
+          phone2 || null,
+          professionalStatus || null,
+          city || null
         ]
       );
       console.log('Created new trainer profile');
@@ -1435,6 +1476,236 @@ router.get('/dashboard/metrics', authenticate, async (req, res) => {
   } catch (error) {
     console.error('❌ [Dashboard] Error fetching metrics:', error.message);
     res.status(500).json({ error: 'Failed to fetch metrics' });
+  }
+});
+
+
+// ============================================
+// PORTFOLIO MANAGEMENT
+// ============================================
+
+// Get trainer portfolio projects
+router.get('/profile/portfolio', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can access portfolio' });
+    }
+
+    const trainerResult = await pool.query(
+      'SELECT id FROM trainers WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (trainerResult.rows.length === 0) {
+      return res.json({ success: true, projects: [] });
+    }
+
+    const trainerId = trainerResult.rows[0].id;
+
+    const result = await pool.query(
+      `SELECT * FROM trainer_portfolio_projects 
+       WHERE trainer_id = $1 
+       ORDER BY year DESC, created_at DESC`,
+      [trainerId]
+    );
+
+    res.json({ success: true, projects: result.rows });
+  } catch (error) {
+    console.error('Error fetching portfolio:', error);
+    res.status(500).json({ error: 'Failed to fetch portfolio projects' });
+  }
+});
+
+// Create new portfolio project
+router.post('/profile/portfolio', authenticate, upload.fields([
+  { name: 'image', maxCount: 1 },
+  { name: 'readme', maxCount: 1 },
+  { name: 'video', maxCount: 1 }
+]), async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can create portfolio projects' });
+    }
+
+    const { title, year, description, tags } = req.body;
+    let tagsArray = [];
+    if (tags) {
+      tagsArray = typeof tags === 'string' ? tags.split(',').map(t => t.trim()) : tags;
+    }
+
+    // Get trainer ID
+    const trainerResult = await pool.query(
+      'SELECT id FROM trainers WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (trainerResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer profile not found' });
+    }
+
+    const trainerId = trainerResult.rows[0].id;
+    let imageUrl = null;
+    let readmeUrl = null;
+    let videoUrl = null;
+
+    if (req.files['image']) imageUrl = `/uploads/documents/${req.files['image'][0].filename}`;
+    if (req.files['readme']) readmeUrl = `/uploads/documents/${req.files['readme'][0].filename}`;
+    if (req.files['video']) videoUrl = `/uploads/documents/${req.files['video'][0].filename}`;
+
+    const result = await pool.query(
+      `INSERT INTO trainer_portfolio_projects 
+       (trainer_id, title, year, description, tags, image_url, readme_url, video_url, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
+       RETURNING *`,
+      [trainerId, title, year ? parseInt(year) : null, description, tagsArray, imageUrl, readmeUrl, videoUrl]
+    );
+
+    res.json({
+      success: true,
+      project: result.rows[0],
+      message: 'Project created successfully'
+    });
+  } catch (error) {
+    console.error('Error creating project:', error);
+    res.status(500).json({ error: 'Failed to create project' });
+  }
+});
+
+// Update portfolio project
+router.put('/profile/portfolio/:id', authenticate, upload.fields([
+  { name: 'image', maxCount: 1 },
+  { name: 'readme', maxCount: 1 },
+  { name: 'video', maxCount: 1 }
+]), async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can update portfolio projects' });
+    }
+
+    const { id } = req.params;
+    const { title, year, description, tags } = req.body;
+
+    // Get trainer ID
+    const trainerResult = await pool.query(
+      'SELECT id FROM trainers WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (trainerResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer profile not found' });
+    }
+
+    const trainerId = trainerResult.rows[0].id;
+    
+    // Build update query dynamically
+    let updateFields = [];
+    let updateValues = [];
+    let paramIndex = 1;
+
+    if (title !== undefined) {
+      updateFields.push(`title = $${paramIndex++}`);
+      updateValues.push(title);
+    }
+    if (year !== undefined) {
+      updateFields.push(`year = $${paramIndex++}`);
+      updateValues.push(parseInt(year));
+    }
+    if (description !== undefined) {
+      updateFields.push(`description = $${paramIndex++}`);
+      updateValues.push(description);
+    }
+    if (tags !== undefined) {
+      let tagsArray = typeof tags === 'string' ? tags.split(',').map(t => t.trim()) : tags;
+      updateFields.push(`tags = $${paramIndex++}`);
+      updateValues.push(tagsArray);
+    }
+    
+    // Handle files
+    if (req.files) {
+      if (req.files['image']) {
+        updateFields.push(`image_url = $${paramIndex++}`);
+        updateValues.push(`/uploads/documents/${req.files['image'][0].filename}`);
+      }
+      if (req.files['readme']) {
+        updateFields.push(`readme_url = $${paramIndex++}`);
+        updateValues.push(`/uploads/documents/${req.files['readme'][0].filename}`);
+      }
+      if (req.files['video']) {
+        updateFields.push(`video_url = $${paramIndex++}`);
+        updateValues.push(`/uploads/documents/${req.files['video'][0].filename}`);
+      }
+    }
+
+    updateFields.push(`updated_at = NOW()`);
+
+    // Add ID and trainerId to constraints
+    updateValues.push(id);
+    updateValues.push(trainerId);
+
+    const query = `
+      UPDATE trainer_portfolio_projects
+      SET ${updateFields.join(', ')}
+      WHERE id = $${paramIndex++} AND trainer_id = $${paramIndex++}
+      RETURNING *
+    `;
+
+    const result = await pool.query(query, updateValues);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Project not found' });
+    }
+
+    res.json({
+      success: true,
+      project: result.rows[0],
+      message: 'Project updated successfully'
+    });
+
+  } catch (error) {
+    console.error('Error updating project:', error);
+    res.status(500).json({ error: 'Failed to update project' });
+  }
+});
+
+// Delete portfolio project
+router.delete('/profile/portfolio/:id', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can delete portfolio projects' });
+    }
+
+    const { id } = req.params;
+
+    const trainerResult = await pool.query(
+      'SELECT id FROM trainers WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (trainerResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer profile not found' });
+    }
+
+    const trainerId = trainerResult.rows[0].id;
+
+    const result = await pool.query(
+      `DELETE FROM trainer_portfolio_projects 
+       WHERE id = $1 AND trainer_id = $2
+       RETURNING *`,
+      [id, trainerId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Project not found' });
+    }
+
+    res.json({
+      success: true,
+      message: 'Project deleted successfully'
+    });
+
+  } catch (error) {
+    console.error('Error deleting project:', error);
+    res.status(500).json({ error: 'Failed to delete project' });
   }
 });
 

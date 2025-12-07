@@ -28,7 +28,9 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
     instagram: user?.instagram || trainerData?.instagram || '',
     facebook: user?.facebook || trainerData?.facebook || '',
     linkedin: user?.linkedin || trainerData?.linkedin || '',
-    whatsapp: user?.whatsapp || trainerData?.whatsapp || ''
+    whatsapp: user?.whatsapp || trainerData?.whatsapp || '',
+    professionalStatus: trainerData?.professional_status || '',
+    city: trainerData?.city || ''
   });
 
   // CIN validation state
@@ -58,6 +60,61 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
     const numericOnly = value.replace(/[^0-9]/g, '').slice(0, 8);
     setModalForm(prev => ({ ...prev, cin: numericOnly }));
     setModalCinError(validateCIN(numericOnly));
+  };
+
+  // Categories and Status State
+  const [categories, setCategories] = useState([]);
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  
+  // Professional Status Options
+  const professionalStatusOptions = [
+    'En poste',
+    'En recherche active',
+    'Freelance',
+    'Consultant',
+    'Etudiant',
+    'Retraité',
+    'Autre'
+  ];
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  const fetchCategories = async () => {
+    try {
+      const response = await api.get('/trainings/categories/all');
+      if (response.data.categories) {
+        setCategories(response.data.categories);
+      }
+    } catch (error) {
+      console.error('Failed to fetch categories:', error);
+    }
+  };
+
+  const handleAddCategory = async () => {
+    if (!newCategoryName.trim()) {
+      toast.show('Veuillez entrer un nom de catégorie', 'error');
+      return;
+    }
+    
+    setLoading(true);
+    try {
+      const response = await api.post('/trainings/categories', { name: newCategoryName });
+      const newCategory = response.data.category;
+      
+      setCategories(prev => [...prev, newCategory]);
+      setFormData(prev => ({ ...prev, domainFocus: newCategory.name }));
+      setNewCategoryName('');
+      setIsAddingCategory(false);
+      toast.show('Catégorie ajoutée avec succès', 'success');
+    } catch (error) {
+      console.error('Failed to add category:', error);
+      toast.show('Erreur lors de l\'ajout de la catégorie', 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Modal form (for "Editer mes informations")
@@ -91,7 +148,9 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
         instagram: trainerData.instagram || formData.instagram,
         facebook: trainerData.facebook || formData.facebook,
         linkedin: trainerData.linkedin || formData.linkedin,
-        whatsapp: trainerData.whatsapp || formData.whatsapp
+        whatsapp: trainerData.whatsapp || formData.whatsapp,
+        professionalStatus: trainerData.professional_status || formData.professionalStatus,
+        city: trainerData.city || formData.city
       };
       setFormData(newFormData);
       // Clear CIN error when loading fresh data (not in edit mode)
@@ -199,7 +258,9 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
         instagram: formData.instagram,
         facebook: formData.facebook,
         linkedin: formData.linkedin,
-        whatsapp: formData.whatsapp
+        whatsapp: formData.whatsapp,
+        professionalStatus: formData.professionalStatus,
+        city: formData.city
       });
       // After parent saved and refreshed trainerData, ensure we switch to view mode
       if (typeof toggleEditMode === 'function') toggleEditMode(false);
@@ -263,7 +324,11 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
               { key: 'showInstagram', label: 'Afficher le profil Instagram', icon: '📸' },
               { key: 'showFacebook', label: 'Afficher le profil Facebook', icon: '👥' },
               { key: 'showLinkedin', label: 'Afficher le profil LinkedIn', icon: '💼' },
-              { key: 'showWhatsapp', label: 'Afficher le numéro WhatsApp', icon: '💬' }
+              { key: 'showWhatsapp', label: 'Afficher le numéro WhatsApp', icon: '💬' },
+              { key: 'showYearsExperience', label: 'Afficher les années d\'expérience', icon: '📊' },
+              { key: 'showProfessionalStatus', label: 'Afficher l\'état professionnel', icon: '💼' },
+              { key: 'showCity', label: 'Afficher la ville', icon: '🏙️' },
+              { key: 'showDomainFocus', label: 'Afficher la spécialisation', icon: '🎯' }
             ].map(setting => (
               <label key={setting.key} className="flex items-center gap-3 p-3 rounded-lg hover:bg-white/50 cursor-pointer transition-colors">
                 <input
@@ -371,6 +436,23 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
               />
             </div>
 
+            {/* Ville */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">🏙️ Ville</label>
+              <div className="relative">
+                <input
+                  type="text"
+                  value={formData.city}
+                  onChange={(e) => handleInputChange('city', e.target.value)}
+                  placeholder="Votre ville"
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                />
+                <div className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold ${privacySettings?.showCity ? 'text-green-600' : 'text-gray-400'}`}>
+                  {privacySettings?.showCity ? '✓ Public' : 'Caché'}
+                </div>
+              </div>
+            </div>
+
             {/* CIN */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">🆔 CIN (8 chiffres)</label>
@@ -404,18 +486,47 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
               />
             </div>
 
+            {/* Professional Status */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">💼 État Professionnel</label>
+              <div className="relative">
+                <select
+                  value={formData.professionalStatus}
+                  onChange={(e) => handleInputChange('professionalStatus', e.target.value)}
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white appearance-none"
+                >
+                  <option value="">Sélectionner un statut</option>
+                  {professionalStatusOptions.map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </select>
+                <div className="absolute right-8 top-1/2 -translate-y-1/2 pointer-events-none">▼</div>
+                <div className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold ${privacySettings?.showProfessionalStatus ? 'text-green-600' : 'text-gray-400'}`}>
+                   {/* Indicator might overlap with dropdown arrow, placed carefully or just use color border */}
+                </div>
+                <div className={`absolute -top-6 right-0 text-xs font-semibold ${privacySettings?.showProfessionalStatus ? 'text-green-600' : 'text-gray-500'}`}>
+                  {privacySettings?.showProfessionalStatus ? '✓ Public' : 'Caché'}
+                </div>
+              </div>
+            </div>
+
             {/* Years of Experience */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">📊 Années d'Expérience</label>
-              <input
-                type="number"
-                min="0"
-                max="70"
-                value={formData.yearsExperience}
-                onChange={(e) => handleInputChange('yearsExperience', e.target.value)}
-                placeholder="5"
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              />
+              <div className="relative">
+                <input
+                  type="number"
+                  min="0"
+                  max="70"
+                  value={formData.yearsExperience}
+                  onChange={(e) => handleInputChange('yearsExperience', e.target.value)}
+                  placeholder="5"
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                />
+                <div className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold ${privacySettings?.showYearsExperience ? 'text-green-600' : 'text-gray-400'}`}>
+                  {privacySettings?.showYearsExperience ? '✓ Public' : 'Caché'}
+                </div>
+              </div>
             </div>
 
             {/* Availability - Auto-computed */}
@@ -455,17 +566,68 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
               </div>
             </div>
 
-            {/* Domain Focus */}
+            {/* Domain Focus (Category) */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">🎯 Domaine Spécialisé</label>
-              <input
-                type="text"
-                value={formData.domainFocus}
-                onChange={(e) => handleInputChange('domainFocus', e.target.value)}
-                placeholder="Ex: Développement Web, IA, DevOps"
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              />
+              <label className="block text-sm font-medium text-gray-700 mb-2">🎯 Domaine Spécialisé (Catégorie)</label>
+              {!isAddingCategory ? (
+                <div className="flex gap-2">
+                  <select
+                    value={categories.some(c => c.name === formData.domainFocus) ? formData.domainFocus : (formData.domainFocus ? 'other_existing' : '')}
+                    onChange={(e) => {
+                      if (e.target.value === 'new_custom_category') {
+                        setIsAddingCategory(true);
+                      } else if (e.target.value === 'other_existing') {
+                         // Keep current value if it doesn't match list (legacy data)
+                      } else {
+                        handleInputChange('domainFocus', e.target.value);
+                      }
+                    }}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white"
+                  >
+                    <option value="">Sélectionner une catégorie</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.name}>{cat.name}</option>
+                    ))}
+                    {/* If existing value is not in list, show it optionally or force user to change? Let's assume we want them to pick valid ones, but preserve legacy if needed */}
+                    {formData.domainFocus && !categories.some(c => c.name === formData.domainFocus) && (
+                      <option value="other_existing" hidden>{formData.domainFocus}</option>
+                    )}
+                    <option value="new_custom_category" className="font-semibold text-purple-600">+ Autre (Ajouter)</option>
+                  </select>
+                  <div className={`flex items-center text-xs font-semibold px-2 ${privacySettings?.showDomainFocus ? 'text-green-600' : 'text-gray-400'}`}>
+                     {privacySettings?.showDomainFocus ? '✓ Public' : 'Caché'}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex gap-2 animate-fade-in">
+                  <input
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="Nom de la nouvelle catégorie"
+                    className="flex-1 px-4 py-2.5 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                  />
+                  <button
+                    onClick={handleAddCategory}
+                    disabled={loading || !newCategoryName.trim()}
+                    className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
+                  >
+                    Ajouter
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsAddingCategory(false);
+                      setNewCategoryName('');
+                    }}
+                    className="px-4 py-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200"
+                  >
+                    Annuler
+                  </button>
+                </div>
+              )}
             </div>
+
+
 
             {/* Certifications */}
             <div>
@@ -580,7 +742,10 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
           {formData.address && (
             <div className="bg-gradient-to-br from-gray-50 to-gray-100 p-5 rounded-lg border border-gray-200">
               <p className="text-xs text-gray-600 font-medium mb-1">🏠 ADRESSE</p>
-              <p className="text-lg font-semibold text-gray-900 break-words">{formData.address}</p>
+              <p className="text-lg font-semibold text-gray-900 break-words">
+                {formData.address}
+                {(formData.city && privacySettings?.showCity) && <span className="block text-gray-600 text-base">{formData.city}</span>}
+              </p>
             </div>
           )}
 
@@ -595,12 +760,25 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
             </div>
           )}
 
-          {/* Years Experience */}
-          {formData.yearsExperience && (
-            <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 p-5 rounded-lg border border-indigo-200">
-              <p className="text-xs text-gray-600 font-medium mb-1">📊 EXPÉRIENCE</p>
-              <p className="text-lg font-semibold text-gray-900">{formData.yearsExperience} ans</p>
+          {/* Years Experience & Status */}
+          {(formData.yearsExperience || formData.professionalStatus) && (
+            (privacySettings?.showYearsExperience || privacySettings?.showProfessionalStatus) && (
+            <div className={`bg-gradient-to-br from-indigo-50 to-indigo-100 p-5 rounded-lg border border-indigo-200 ${(!formData.yearsExperience || !privacySettings?.showYearsExperience) && (!formData.professionalStatus || !privacySettings?.showProfessionalStatus) ? 'hidden' : ''}`}>
+              {(formData.yearsExperience && privacySettings?.showYearsExperience) && (
+                <>
+                  <p className="text-xs text-gray-600 font-medium mb-1">📊 EXPÉRIENCE</p>
+                  <p className="text-lg font-semibold text-gray-900">{formData.yearsExperience} ans</p>
+                </>
+              )}
+              
+              {(formData.professionalStatus && privacySettings?.showProfessionalStatus) && (
+                <div className={`${(formData.yearsExperience && privacySettings?.showYearsExperience) ? 'mt-2 pt-2 border-t border-indigo-200' : ''}`}>
+                   <p className="text-xs text-gray-600 font-medium mb-1">💼 STATUT</p>
+                   <p className="text-base font-medium text-indigo-900">{formData.professionalStatus}</p>
+                </div>
+              )}
             </div>
+            )
           )}
 
           {/* Availability */}
@@ -620,12 +798,14 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
           )}
 
           {/* Domain Focus */}
-          {formData.domainFocus && (
+          {(formData.domainFocus && privacySettings?.showDomainFocus) && (
             <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-5 rounded-lg border border-purple-200">
               <p className="text-xs text-gray-600 font-medium mb-1">🎯 SPÉCIALISATION</p>
               <p className="text-lg font-semibold text-gray-900">{formData.domainFocus}</p>
             </div>
           )}
+
+
 
           {/* Certifications */}
           {formData.certifications && (

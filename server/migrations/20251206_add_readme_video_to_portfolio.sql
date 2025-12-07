@@ -1,0 +1,3 @@
+ALTER TABLE trainer_portfolio_projects
+ADD COLUMN IF NOT EXISTS readme_url VARCHAR(512),
+ADD COLUMN IF NOT EXISTS video_url VARCHAR(512);

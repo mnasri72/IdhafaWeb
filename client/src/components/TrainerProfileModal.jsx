@@ -15,6 +15,27 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
   const [trainerData, setTrainerData] = useState(trainer);
   const [isClosing, setIsClosing] = useState(false);
 
+  // Portfolio State
+  const [portfolioProjects, setPortfolioProjects] = useState([
+    {
+      id: 1,
+      title: 'E-Learning Platform',
+      description: 'A comprehensive Learning Management System (LMS) designed for remote education. Features include video streaming, quizzes, and progress tracking.',
+      image: 'https://images.unsplash.com/photo-1501504905252-473c47e087f8?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80',
+      technologies: ['React', 'Node.js', 'MongoDB', 'AWS']
+    },
+    {
+      id: 2,
+      title: 'Finance Dashboard',
+      description: 'Real-time financial analytics dashboard for corporate users. Visualizes stock trends, expenses, and predictive modeling.',
+      image: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80',
+      technologies: ['Vue.js', 'D3.js', 'Firebase']
+    }
+  ]);
+  const [showPortfolioModal, setShowPortfolioModal] = useState(false);
+  const [selectedProject, setSelectedProject] = useState(portfolioProjects[0] || null);
+  const [newProject, setNewProject] = useState({ title: '', description: '', technologies: '', image: null, imageUrl: '' });
+
   const handleClose = () => {
     setIsClosing(true);
     setTimeout(() => {
@@ -209,8 +230,63 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                   </div>
                 )}
 
+                {/* Professional Details Grid */}
+                {(
+                  (privacySettings.showYearsExperience !== false && trainerData.years_experience != null) ||
+                  (privacySettings.showProfessionalStatus !== false && trainerData.professional_status) ||
+                  (privacySettings.showCity !== false && trainerData.city) ||
+                  (privacySettings.showDomainFocus !== false && trainerData.domain_focus)
+                ) && (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    {privacySettings.showYearsExperience !== false && trainerData.years_experience != null && (
+                      <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3">
+                        <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        </div>
+                        <div>
+                          <p className="text-xs text-slate-500 font-medium uppercase">Expérience</p>
+                          <p className="font-semibold text-slate-900">{trainerData.years_experience} ans</p>
+                        </div>
+                      </div>
+                    )}
+                    {privacySettings.showProfessionalStatus !== false && trainerData.professional_status && (
+                      <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3">
+                        <div className="p-2 bg-purple-50 text-purple-600 rounded-lg">
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                        </div>
+                        <div>
+                          <p className="text-xs text-slate-500 font-medium uppercase">Statut</p>
+                          <p className="font-semibold text-slate-900">{trainerData.professional_status}</p>
+                        </div>
+                      </div>
+                    )}
+                    {privacySettings.showCity !== false && trainerData.city && (
+                      <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3">
+                        <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        </div>
+                        <div>
+                          <p className="text-xs text-slate-500 font-medium uppercase">Ville</p>
+                          <p className="font-semibold text-slate-900">{trainerData.city}</p>
+                        </div>
+                      </div>
+                    )}
+                    {privacySettings.showDomainFocus !== false && trainerData.domain_focus && (
+                      <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3">
+                        <div className="p-2 bg-amber-50 text-amber-600 rounded-lg">
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                        </div>
+                        <div>
+                          <p className="text-xs text-slate-500 font-medium uppercase">Spécialisation</p>
+                          <p className="font-semibold text-slate-900">{trainerData.domain_focus}</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Specialties */}
-                {trainerData.specialties && trainerData.specialties.length > 0 && (
+                {trainerData.specialties && trainerData.specialties.length > 0 && privacySettings.showDomainFocus !== false && (
                   <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
                     <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
                       <span className="p-2 rounded-lg bg-violet-100 text-violet-600">
