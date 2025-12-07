@@ -236,6 +236,50 @@ router.get('/', optionalAuthenticate, async (req, res) => {
       return trainerData;
     });
 
+    // Fetch availability data for all trainers and compute their status
+    const trainerIds = trainers.map(t => t.id);
+    if (trainerIds.length > 0) {
+      const availabilitiesResult = await pool.query(`
+        SELECT trainer_id, available
+        FROM trainer_availabilities
+        WHERE trainer_id = ANY($1::int[])
+        AND date >= date_trunc('month', CURRENT_DATE)
+      `, [trainerIds]);
+
+      // Group availabilities by trainer_id
+      const availabilitiesByTrainer = {};
+      availabilitiesResult.rows.forEach(row => {
+        if (!availabilitiesByTrainer[row.trainer_id]) {
+          availabilitiesByTrainer[row.trainer_id] = [];
+        }
+        availabilitiesByTrainer[row.trainer_id].push(row);
+      });
+
+      // Compute availability_status for each trainer
+      trainers.forEach(trainer => {
+        const trainerAvailabilities = availabilitiesByTrainer[trainer.id] || [];
+        
+        if (trainerAvailabilities.length > 0) {
+          const availableCount = trainerAvailabilities.filter(a => a.available === true).length;
+          const unavailableCount = trainerAvailabilities.filter(a => a.available === false).length;
+          const totalDays = trainerAvailabilities.length;
+
+          if (unavailableCount >= totalDays * 0.7) {
+            trainer.availability_status = 'unavailable';
+          } else if (availableCount >= totalDays * 0.7) {
+            trainer.availability_status = 'available';
+          } else if (availableCount > 0 || unavailableCount > 0) {
+            trainer.availability_status = 'busy';
+          } else {
+            trainer.availability_status = 'undefined';
+          }
+        } else {
+          // No availability data - keep existing status or set to undefined
+          trainer.availability_status = trainer.availability_status || 'undefined';
+        }
+      });
+    }
+
     res.json({
       trainers,
       isGuest,
@@ -253,6 +297,27 @@ router.get('/', optionalAuthenticate, async (req, res) => {
   } catch (error) {
     console.error('Get trainer error:', error);
     res.status(500).json({ error: 'Failed to fetch trainer' });
+  }
+});
+
+
+// Get trainer's portfolio (public)
+router.get('/:id/portfolio', optionalAuthenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Fetch projects linked to this trainer ID
+    const result = await pool.query(
+      `SELECT * FROM trainer_portfolio_projects 
+       WHERE trainer_id = $1 
+       ORDER BY year DESC, created_at DESC`,
+      [id]
+    );
+
+    res.json({ success: true, projects: result.rows });
+  } catch (error) {
+    console.error('Get trainer portfolio error:', error);
+    res.status(500).json({ error: 'Failed to fetch portfolio' });
   }
 });
 
@@ -1382,7 +1447,7 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
         tps.show_email, tps.show_phone, tps.show_photo, tps.show_rating, tps.show_availability,
         tps.show_hourly_rate, tps.show_reviews, tps.show_instagram, tps.show_facebook,
         tps.show_linkedin, tps.show_whatsapp, tps.show_years_experience,
-        tps.show_professional_status, tps.show_city, tps.show_domain_focus
+        tps.show_professional_status, tps.show_city, tps.show_domain_focus, tps.show_portfolio
       FROM trainers t
       JOIN users u ON t.user_id = u.id
       LEFT JOIN trainer_privacy_settings tps ON t.user_id = tps.trainer_id
@@ -1458,6 +1523,30 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
     const isOwnProfile = req.user && req.user.id == trainer.user_id;
     if (!isAdmin && !hasActivePaidSubscription && !isUnlocked && !isOwnProfile) {
       safeTrainer.cv_url = null;
+    }
+
+    // Compute availability_status based on trainer_availabilities
+    if (trainer.availabilities && trainer.availabilities.length > 0) {
+      const availableCount = trainer.availabilities.filter(a => a.available === true).length;
+      const unavailableCount = trainer.availabilities.filter(a => a.available === false).length;
+      const totalDays = trainer.availabilities.length;
+
+      if (unavailableCount >= totalDays * 0.7) {
+        // More than 70% unavailable -> unavailable
+        safeTrainer.availability_status = 'unavailable';
+      } else if (availableCount >= totalDays * 0.7) {
+        // More than 70% available -> available
+        safeTrainer.availability_status = 'available';
+      } else if (availableCount > 0 || unavailableCount > 0) {
+        // Mix of available and unavailable -> busy (partially available)
+        safeTrainer.availability_status = 'busy';
+      } else {
+        // No data or all undefined
+        safeTrainer.availability_status = 'undefined';
+      }
+    } else {
+      // No availability data
+      safeTrainer.availability_status = trainer.availability_status || 'undefined';
     }
 
     res.json({

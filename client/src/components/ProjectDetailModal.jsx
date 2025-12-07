@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { BASE_URL } from '../services/api';
 
 const ProjectDetailModal = ({ isOpen, onClose, project, onEdit, editMode }) => {
   const [animate, setAnimate] = useState(false);
@@ -143,6 +144,48 @@ const ProjectDetailModal = ({ isOpen, onClose, project, onEdit, editMode }) => {
                 ))}
               </div>
             </div>
+
+            {/* Media Section */}
+            {(project.video_url || project.readme_url) && (
+              <div className="mb-10">
+                 <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-100 to-purple-50 flex items-center justify-center">
+                    <span className="text-lg">🎬</span>
+                  </div>
+                  <h3 className="text-sm font-bold text-gray-800 uppercase tracking-widest">
+                    Médias & Documentation
+                  </h3>
+                </div>
+                <div className="ml-13 space-y-6">
+                   {project.video_url && (
+                      <div className="rounded-2xl overflow-hidden shadow-lg border-2 border-slate-100">
+                        <video controls className="w-full aspect-video bg-black" src={project.video_url.startsWith('http') ? project.video_url : `${BASE_URL}${project.video_url}`}>
+                            Votre navigateur ne supporte pas la lecture de vidéos.
+                        </video>
+                      </div>
+                   )}
+                   {project.readme_url && (
+                      <a 
+                        href={project.readme_url.startsWith('http') ? project.readme_url : `${BASE_URL}${project.readme_url}`}
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-purple-200 transition-all group"
+                      >
+                         <div className="p-3 bg-white rounded-lg shadow-sm group-hover:scale-110 transition-transform">
+                           📄
+                         </div>
+                         <div>
+                           <h4 className="font-bold text-slate-800">Documentation (README)</h4>
+                           <p className="text-sm text-slate-500">Cliquez pour voir le fichier complet</p>
+                         </div>
+                         <div className="ml-auto text-slate-400 group-hover:text-purple-600">
+                            →
+                         </div>
+                      </a>
+                   )}
+                </div>
+              </div>
+            )}
 
             {/* Divider */}
             <div className="h-px bg-gradient-to-r from-purple-200 via-purple-300 to-transparent mb-10" />

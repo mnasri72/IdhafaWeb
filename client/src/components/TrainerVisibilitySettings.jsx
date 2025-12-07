@@ -54,6 +54,7 @@ export default function TrainerVisibilitySettings() {
           <Toggle label="Afficher le tarif horaire" checked={!!visibility.show_hourly_rate} onChange={v => setVisibility(s => ({ ...s, show_hourly_rate: v }))} />
           <Toggle label="Afficher les documents" checked={!!visibility.show_documents} onChange={v => setVisibility(s => ({ ...s, show_documents: v }))} />
           <Toggle label="Afficher la disponibilité" checked={!!visibility.show_availability} onChange={v => setVisibility(s => ({ ...s, show_availability: v }))} />
+          <Toggle label="Afficher le portfolio" checked={!!visibility.show_portfolio} onChange={v => setVisibility(s => ({ ...s, show_portfolio: v }))} />
         </div>
       )}
 
