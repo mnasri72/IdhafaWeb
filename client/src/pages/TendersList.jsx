@@ -357,7 +357,7 @@ const TendersList = () => {
           <div className="flex-1">
             {/* Search Bar */}
             <div className="bg-white/80 backdrop-blur-xl p-5 rounded-3xl shadow-xl border border-emerald-100/50 mb-8">
-              <div className="relative">
+              <div className="relative z-10">
                 <AutocompleteInput
                   value={filters.search}
                   onChange={(value) => handleFilterChange('search', value)}
