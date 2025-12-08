@@ -18,8 +18,13 @@ router.get('/', optionalAuthenticate, async (req, res) => {
     let freeViewsRemaining = 0;
     let unlockedTrainerIds = [];
 
+    // Admin gets full access
+    if (!isGuest && req.user.role === 'admin') {
+      hasActivePaidSubscription = true;
+      clearVisibleCount = 9999;
+    }
     // Check if user is a company and determine their subscription status
-    if (!isGuest && req.user.role === 'company') {
+    else if (!isGuest && req.user.role === 'company') {
       try {
         const compRow = await pool.query(
           `SELECT id, statut_abonnement, free_profile_views_used 
@@ -85,10 +90,10 @@ router.get('/', optionalAuthenticate, async (req, res) => {
 
     // Filter by years_experience
     if (years_experience) {
-       if (years_experience === '0-2') whereConditions.push(`t.years_experience BETWEEN 0 AND 2`);
-       else if (years_experience === '3-5') whereConditions.push(`t.years_experience BETWEEN 3 AND 5`);
-       else if (years_experience === '5-10') whereConditions.push(`t.years_experience BETWEEN 5 AND 10`);
-       else if (years_experience === '10+') whereConditions.push(`t.years_experience >= 10`);
+      if (years_experience === '0-2') whereConditions.push(`t.years_experience BETWEEN 0 AND 2`);
+      else if (years_experience === '3-5') whereConditions.push(`t.years_experience BETWEEN 3 AND 5`);
+      else if (years_experience === '5-10') whereConditions.push(`t.years_experience BETWEEN 5 AND 10`);
+      else if (years_experience === '10+') whereConditions.push(`t.years_experience >= 10`);
     }
 
     // Filter by cv_type
@@ -107,9 +112,9 @@ router.get('/', optionalAuthenticate, async (req, res) => {
 
     // Filter by availability
     if (availability && availability !== '') {
-       whereConditions.push(`t.availability_status ILIKE $${paramIndex}`);
-       params.push(`%${availability}%`);
-       paramIndex++;
+      whereConditions.push(`t.availability_status ILIKE $${paramIndex}`);
+      params.push(`%${availability}%`);
+      paramIndex++;
     }
 
     // Filter by search (name or domain)
@@ -652,6 +657,9 @@ const ensureDomainSuggestionsTable = async () => {
 // Get unique cities
 router.get('/cities', async (req, res) => {
   try {
+    // Ensure columns exist (including city)
+    await ensureTrainerProfileColumns();
+
     const result = await pool.query('SELECT DISTINCT city FROM trainers WHERE city IS NOT NULL ORDER BY city');
     res.json({ cities: result.rows.map(r => r.city) });
   } catch (error) {
@@ -1285,10 +1293,89 @@ router.post('/upload-doc', authenticate, async (req, res) => {
   }
 });
 
+// Ensure detailed trainer tables exist
+const ensureTrainerDetailTables = async () => {
+  try {
+    // 1. trainer_availabilities
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS trainer_availabilities (
+        id SERIAL PRIMARY KEY,
+        trainer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        date DATE NOT NULL,
+        available BOOLEAN NOT NULL DEFAULT false,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(trainer_id, date)
+      )
+    `);
+
+    // 2. trainer_privacy_settings
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS trainer_privacy_settings (
+        id SERIAL PRIMARY KEY,
+        trainer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        show_phone BOOLEAN DEFAULT TRUE,
+        show_email BOOLEAN DEFAULT TRUE,
+        show_photo BOOLEAN DEFAULT TRUE,
+        show_rating BOOLEAN DEFAULT TRUE,
+        show_availability BOOLEAN DEFAULT TRUE,
+        show_hourly_rate BOOLEAN DEFAULT TRUE,
+        show_documents BOOLEAN DEFAULT TRUE,
+        show_reviews BOOLEAN DEFAULT TRUE,
+        show_instagram BOOLEAN DEFAULT TRUE, 
+        show_facebook BOOLEAN DEFAULT TRUE,
+        show_linkedin BOOLEAN DEFAULT TRUE,
+        show_whatsapp BOOLEAN DEFAULT TRUE,
+        show_years_experience BOOLEAN DEFAULT TRUE,
+        show_professional_status BOOLEAN DEFAULT TRUE,
+        show_city BOOLEAN DEFAULT TRUE,
+        show_domain_focus BOOLEAN DEFAULT TRUE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(trainer_id)
+      )
+    `);
+
+    // Ensure columns exist if table already existed without them
+    await pool.query(`
+      ALTER TABLE trainer_privacy_settings
+      ADD COLUMN IF NOT EXISTS show_instagram BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_facebook BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_linkedin BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_whatsapp BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_years_experience BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_professional_status BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_city BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_domain_focus BOOLEAN DEFAULT TRUE
+    `);
+
+    // 3. trainer_documents
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS trainer_documents (
+        id SERIAL PRIMARY KEY,
+        trainer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        type VARCHAR(50) NOT NULL,
+        title VARCHAR(255),
+        file_url VARCHAR(255) NOT NULL,
+        is_visible BOOLEAN DEFAULT TRUE,
+        is_downloadable BOOLEAN DEFAULT TRUE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+  } catch (error) {
+    console.warn('Ensure trainer detail tables error:', error.message);
+  }
+};
+
 router.get('/:id', optionalAuthenticate, async (req, res) => {
   try {
     const { id } = req.params;
     const trainerId = parseInt(id);
+
+    // Ensure all necessary tables and columns exist
+    await ensureTrainerProfileColumns();
+    await ensureTrainerDetailTables();
 
     // Check access permissions first
     const isGuest = !req.user;
@@ -1396,6 +1483,16 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
     const trainer = result.rows[0];
 
     if (req.user?.id && req.user.id !== trainer.user_id) {
+      // Ensure profile_views table exists
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS profile_views (
+          id SERIAL PRIMARY KEY,
+          viewer_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          viewed_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+
       await pool.query(
         'INSERT INTO profile_views (viewer_id, viewed_id) VALUES ($1, $2)',
         [req.user.id, trainer.user_id]
@@ -1416,7 +1513,7 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
       FROM trainer_availabilities
       WHERE trainer_id = $1
       AND date >= date_trunc('month', CURRENT_DATE)
-    `, [trainerId]);
+    `, [trainer.user_id]);
 
     trainer.availabilities = availResult.rows;
 
@@ -1431,7 +1528,7 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
           ELSE 4
         END,
         created_at DESC
-    `, [trainerId]);
+    `, [trainer.user_id]);
 
     // Attach documents to trainer object so frontend receives them
     // We prioritize these documents over any legacy 'documents' JSON column
