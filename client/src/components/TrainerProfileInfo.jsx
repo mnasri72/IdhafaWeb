@@ -328,7 +328,8 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
               { key: 'showYearsExperience', label: 'Afficher les années d\'expérience', icon: '📊' },
               { key: 'showProfessionalStatus', label: 'Afficher l\'état professionnel', icon: '💼' },
               { key: 'showCity', label: 'Afficher la ville', icon: '🏙️' },
-              { key: 'showDomainFocus', label: 'Afficher la spécialisation', icon: '🎯' }
+              { key: 'showDomainFocus', label: 'Afficher la spécialisation', icon: '🎯' },
+              { key: 'showPortfolio', label: 'Afficher le portfolio', icon: '🎨' }
             ].map(setting => (
               <label key={setting.key} className="flex items-center gap-3 p-3 rounded-lg hover:bg-white/50 cursor-pointer transition-colors">
                 <input

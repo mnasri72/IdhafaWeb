@@ -77,6 +77,9 @@ router.get('/settings/privacy', authenticate, async (req, res) => {
       return res.status(403).json({ error: 'Only trainers can access this' });
     }
 
+    // Ensure column exists
+    await pool.query('ALTER TABLE trainer_privacy_settings ADD COLUMN IF NOT EXISTS show_portfolio BOOLEAN DEFAULT TRUE');
+
     const result = await pool.query(
       `SELECT 
         id,
@@ -93,7 +96,12 @@ router.get('/settings/privacy', authenticate, async (req, res) => {
         show_instagram,
         show_facebook,
         show_linkedin,
-        show_whatsapp
+        show_whatsapp,
+        show_years_experience,
+        show_professional_status,
+        show_city,
+        show_domain_focus,
+        show_portfolio
        FROM trainer_privacy_settings
        WHERE trainer_id = $1`,
       [req.user.id]
@@ -113,7 +121,12 @@ router.get('/settings/privacy', authenticate, async (req, res) => {
       showInstagram: true,
       showFacebook: true,
       showLinkedin: true,
-      showWhatsapp: true
+      showWhatsapp: true,
+      showYearsExperience: true,
+      showProfessionalStatus: true,
+      showCity: true,
+      showDomainFocus: true,
+      showPortfolio: true
     };
 
     if (result.rows.length > 0) {
@@ -132,12 +145,12 @@ router.get('/settings/privacy', authenticate, async (req, res) => {
         showInstagram: row.show_instagram,
         showFacebook: row.show_facebook,
         showLinkedin: row.show_linkedin,
-
         showWhatsapp: row.show_whatsapp,
         showYearsExperience: row.show_years_experience,
         showProfessionalStatus: row.show_professional_status,
         showCity: row.show_city,
-        showDomainFocus: row.show_domain_focus
+        showDomainFocus: row.show_domain_focus,
+        showPortfolio: row.show_portfolio
       };
     }
 
@@ -173,8 +186,12 @@ router.put('/settings/privacy', authenticate, async (req, res) => {
       showYearsExperience = true,
       showProfessionalStatus = true,
       showCity = true,
-      showDomainFocus = true
+      showDomainFocus = true,
+      showPortfolio = true
     } = req.body;
+
+    // Ensure column exists
+    await pool.query('ALTER TABLE trainer_privacy_settings ADD COLUMN IF NOT EXISTS show_portfolio BOOLEAN DEFAULT TRUE');
 
     // Check if settings exist
     const existing = await pool.query(
@@ -204,18 +221,19 @@ router.put('/settings/privacy', authenticate, async (req, res) => {
              show_professional_status = $16,
              show_city = $17,
              show_domain_focus = $18,
+             show_portfolio = $19,
              updated_at = NOW()
-         WHERE trainer_id = $19
+         WHERE trainer_id = $20
          RETURNING *`,
-        [showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews, showInstagram, showFacebook, showLinkedin, showWhatsapp, showYearsExperience, showProfessionalStatus, showCity, showDomainFocus, req.user.id]
+        [showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews, showInstagram, showFacebook, showLinkedin, showWhatsapp, showYearsExperience, showProfessionalStatus, showCity, showDomainFocus, showPortfolio, req.user.id]
       );
     } else {
       result = await pool.query(
         `INSERT INTO trainer_privacy_settings
-         (trainer_id, show_phone, show_email, show_photo, show_rating, show_availability, show_hourly_rate, allow_direct_messages, allow_profile_views, show_profile_in_search, show_reviews, show_instagram, show_facebook, show_linkedin, show_whatsapp, show_years_experience, show_professional_status, show_city, show_domain_focus, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW(), NOW())
+         (trainer_id, show_phone, show_email, show_photo, show_rating, show_availability, show_hourly_rate, allow_direct_messages, allow_profile_views, show_profile_in_search, show_reviews, show_instagram, show_facebook, show_linkedin, show_whatsapp, show_years_experience, show_professional_status, show_city, show_domain_focus, show_portfolio, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW(), NOW())
          RETURNING *`,
-        [req.user.id, showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews, showInstagram, showFacebook, showLinkedin, showWhatsapp, showYearsExperience, showProfessionalStatus, showCity, showDomainFocus]
+        [req.user.id, showPhone, showEmail, showPhoto, showRating, showAvailability, showHourlyRate, allowDirectMessages, allowProfileViews, showProfileInSearch, showReviews, showInstagram, showFacebook, showLinkedin, showWhatsapp, showYearsExperience, showProfessionalStatus, showCity, showDomainFocus, showPortfolio]
       );
     }
 
@@ -235,7 +253,8 @@ router.put('/settings/privacy', authenticate, async (req, res) => {
         showYearsExperience,
         showProfessionalStatus,
         showCity,
-        showDomainFocus
+        showDomainFocus,
+        showPortfolio
       }
     });
   } catch (error) {
@@ -1035,7 +1054,7 @@ router.get('/availabilities', authenticate, async (req, res) => {
     }
 
     const result = await pool.query(
-      `SELECT id, date, available, created_at, updated_at
+      `SELECT id, to_char(date, 'YYYY-MM-DD') as date, available, created_at, updated_at
        FROM trainer_availabilities
        WHERE trainer_id = $1 ${dateFilter}
        ORDER BY date ASC`,
@@ -1113,7 +1132,7 @@ router.post('/availabilities', authenticate, async (req, res) => {
         [req.user.id]
       );
 
-      let computedStatus = 'unavailable';
+      let computedStatus = 'undefined';
       if (futureAvailabilities.rows.length > 0) {
         const availableDates = futureAvailabilities.rows.filter(r => r.available === true);
         const unavailableDates = futureAvailabilities.rows.filter(r => r.available === false);
@@ -1194,7 +1213,7 @@ router.delete('/availabilities/:date', authenticate, async (req, res) => {
       [req.user.id]
     );
 
-    let computedStatus = 'unavailable';
+    let computedStatus = 'undefined';
     if (futureAvailabilities.rows.length > 0) {
       const availableDates = futureAvailabilities.rows.filter(r => r.available === true);
       const unavailableDates = futureAvailabilities.rows.filter(r => r.available === false);

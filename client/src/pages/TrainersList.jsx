@@ -719,6 +719,47 @@ const TrainersList = () => {
 
                             {/* Status Indicators */}
                             <div className="space-y-3 mb-6">
+                              {/* Availability Status */}
+                              {trainer.availability_status && (
+                                <div className="flex items-center gap-3 text-sm">
+                                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                                    trainer.availability_status === 'available' 
+                                      ? 'bg-emerald-100' 
+                                      : trainer.availability_status === 'unavailable'
+                                      ? 'bg-rose-100'
+                                      : trainer.availability_status === 'busy'
+                                      ? 'bg-amber-100'
+                                      : 'bg-slate-100'
+                                  }`}>
+                                    <span className={`text-lg ${
+                                      trainer.availability_status === 'available' 
+                                        ? 'text-emerald-600' 
+                                        : trainer.availability_status === 'unavailable'
+                                        ? 'text-rose-600'
+                                        : trainer.availability_status === 'busy'
+                                        ? 'text-amber-600'
+                                        : 'text-slate-600'
+                                    }`}>
+                                      {trainer.availability_status === 'available' ? '●' : 
+                                       trainer.availability_status === 'unavailable' ? '○' :
+                                       trainer.availability_status === 'busy' ? '◍' : '○'}
+                                    </span>
+                                  </div>
+                                  <span className={`font-semibold ${
+                                    trainer.availability_status === 'available' 
+                                      ? 'text-emerald-700' 
+                                      : trainer.availability_status === 'unavailable'
+                                      ? 'text-rose-700'
+                                      : trainer.availability_status === 'busy'
+                                      ? 'text-amber-700'
+                                      : 'text-slate-600'
+                                  }`}>
+                                    {trainer.availability_status === 'available' ? 'Disponible' : 
+                                     trainer.availability_status === 'unavailable' ? 'Non disponible' :
+                                     trainer.availability_status === 'busy' ? 'Partiellement disponible' : 'Disponibilité non définie'}
+                                  </span>
+                                </div>
+                              )}
                               <div className="flex items-center gap-3 text-sm">
                                 <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
                                   <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
@@ -897,6 +938,7 @@ const TrainersList = () => {
             showProfessionalStatus: selectedTrainer.trainer.show_professional_status,
             showCity: selectedTrainer.trainer.show_city,
             showDomainFocus: selectedTrainer.trainer.show_domain_focus,
+            showPortfolio: selectedTrainer.trainer.show_portfolio,
           }}
           onClose={() => {
             setShowModal(false);
