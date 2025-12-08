@@ -441,7 +441,7 @@ const TrainingCatalog = () => {
           {/* Main Training Grid */}
           <div className="flex-1">
             {/* Search Bar & View Toggle */}
-            <div className="bg-white/80 backdrop-blur-xl p-5 rounded-3xl shadow-xl border border-purple-100/50 mb-8 flex flex-col sm:flex-row gap-4 items-center">
+            <div className="relative z-50 bg-white/80 backdrop-blur-xl p-5 rounded-3xl shadow-xl border border-purple-100/50 mb-8 flex flex-col sm:flex-row gap-4 items-center">
               <div className="flex-1 w-full relative">
                 <AutocompleteInput
                   value={filters.search}
