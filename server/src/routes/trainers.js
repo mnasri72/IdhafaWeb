@@ -65,6 +65,21 @@ router.get('/', optionalAuthenticate, async (req, res) => {
       }
     }
 
+    // Check Global Premium Setting
+    try {
+      const settingsRes = await pool.query("SELECT value FROM platform_settings WHERE key = 'global_premium_enabled'");
+      const globalPremiumEnabled = settingsRes.rows.length > 0 ? settingsRes.rows[0].value : true;
+
+      // If Global Premium Mode is OFF (false), then all SIGNED-IN users get premium access.
+      // Guests still get guest access.
+      if (!globalPremiumEnabled && !isGuest) {
+        hasActivePaidSubscription = true;
+        clearVisibleCount = 9999;
+      }
+    } catch (err) {
+      console.warn('Failed to check global premium setting:', err.message);
+    }
+
     const pageNum = parseInt(page) || 1;
     const limitNum = parseInt(limit) || 12;
     const offset = (pageNum - 1) * limitNum;

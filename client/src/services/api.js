@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const BASE_URL = 'http://localhost:5001';
+export const BASE_URL = 'http://localhost:6002';
 const API_URL = `${BASE_URL}/api`;
 
 const api = axios.create({
@@ -58,7 +58,9 @@ export const adminAPI = {
   approveUser: (id) => api.put(`/admin/users/${id}/approve`),
   listOrders: (params) => api.get('/admin/orders', { params }),
   activateOrder: (id) => api.put(`/admin/orders/${id}/activate`),
-  updateTrainerPermissions: (id, permissions) => api.put(`/admin/users/${id}/permissions`, permissions)
+  updateTrainerPermissions: (id, permissions) => api.put(`/admin/users/${id}/permissions`, permissions),
+  getSettings: () => api.get('/admin/settings'),
+  updateSettings: (key, value) => api.put('/admin/settings', { key, value })
 };
 
 // Collaboration API

@@ -110,28 +110,6 @@ router.get('/', authenticate, async (req, res) => {
       params.push(`%${search}%`);
       paramCount++;
     }
-
-    // Trainer specific logic: Check subscription for limits
-    let maxLimit = parseInt(limit);
-
-    if (req.user.role === 'trainer') {
-      const userRes = await pool.query('SELECT subscription_status FROM users WHERE id = $1', [req.user.id]);
-      const isPremium = userRes.rows.length > 0 && userRes.rows[0].subscription_status === 'active';
-
-      if (!isPremium) {
-        // Free Trainer: Limit to 5 total.
-        maxLimit = 5;
-        // If user tries to page past 5, return empty.
-        if (offset >= 5) {
-          return res.json({
-            tenders: [],
-            pagination: { page: parseInt(page), limit: parseInt(limit), totalCount: 5, totalPages: 1 }
-          });
-        }
-      }
-    }
-
-    query += ` ORDER BY t.created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
     params.push(Math.min(parseInt(limit), maxLimit), offset);
 
     const result = await pool.query(query, params);
@@ -241,7 +219,18 @@ router.post('/', authenticate, async (req, res) => {
 
         // Check subscription limit for Company
         const paidPacks = ['Pack Standard Annuel', 'Pack Premium', 'Pack Enterprise'];
-        const isPaid = paidPacks.includes(company.statut_abonnement);
+        let isPaid = paidPacks.includes(company.statut_abonnement);
+
+        // Override with Global Premium Setting
+        if (!isPaid) {
+          try {
+            const settingsRes = await pool.query("SELECT value FROM platform_settings WHERE key = 'global_premium_enabled'");
+            const globalPremiumEnabled = settingsRes.rows.length > 0 ? settingsRes.rows[0].value : true;
+            if (!globalPremiumEnabled) {
+              isPaid = true;
+            }
+          } catch (err) { console.warn('Global setting check failed', err); }
+        }
 
         if (!isPaid && req.user.role !== 'admin') { // Admin overrides
           const countRes = await pool.query('SELECT COUNT(*) FROM tenders WHERE company_id = $1', [company.id]);

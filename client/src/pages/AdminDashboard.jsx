@@ -62,10 +62,43 @@ const AdminDashboard = () => {
     else if (activeTab === 'orders') fetchOrders();
     else if (activeTab === 'quotation-requests') fetchQuotationRequests();
     else if (activeTab === 'content') fetchContent();
+    else if (activeTab === 'settings') fetchSettings();
 
     // Always fetch all trainers for the dropdown
     fetchAllTrainers();
   }, [activeTab]);
+
+  /* ---------------- Settings ---------------- */
+  const [globalPremiumEnabled, setGlobalPremiumEnabled] = useState(true);
+
+  const fetchSettings = async () => {
+    setLoading(true);
+    try {
+      const { data } = await adminAPI.getSettings();
+      // Default to true if key missing
+      const val = data.settings?.global_premium_enabled;
+      setGlobalPremiumEnabled(val !== undefined ? val : true);
+    } catch (error) {
+      console.error('Failed to fetch settings:', error);
+      toast.show('Échec du chargement des paramètres', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleGlobalPremium = async () => {
+    try {
+      const newValue = !globalPremiumEnabled;
+      // Optimistic update
+      setGlobalPremiumEnabled(newValue);
+      await adminAPI.updateSettings('global_premium_enabled', newValue);
+      toast.show(newValue ? 'Mode Premium Global ACTIVÉ' : 'Mode Premium Global DÉSACTIVÉ (Accès gratuit pour tous)', 'success');
+    } catch (error) {
+      console.error('Failed to update setting:', error);
+      setGlobalPremiumEnabled(!globalPremiumEnabled); // Revert
+      toast.show('Échec de la mise à jour', 'error');
+    }
+  };
 
   const fetchAllTrainers = async () => {
     try {
@@ -1505,6 +1538,7 @@ const AdminDashboard = () => {
                               </button>
                             </div>
                           </form>
+
                         </div>
                       </div>
                     )}
@@ -1513,159 +1547,145 @@ const AdminDashboard = () => {
               }
 
               {/* Settings Tab */}
-              {
-                activeTab === 'settings' && (
-                  <div>
-                    <h2 className="text-2xl font-semibold mb-6">Paramètres</h2>
-                    <p>Paramètres en développement...</p>
+              {activeTab === 'settings' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Paramètres de la Plateforme</h2>
+                    <button className="btn-secondary" onClick={fetchSettings}>Actualiser</button>
                   </div>
-                )
-              }
-            </div >
-          </div >
-        </div >
-      </div >
-    </div >
+
+                  <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-lg font-medium text-gray-900">Mode Premium Global</h3>
+                        <p className="text-sm text-gray-500 mt-1">
+                          Si activé (OFF), tous les utilisateurs connectés auront accès illimité (statut Premium).
+                        </p>
+                      </div>
+                      <div className="flex items-center">
+                        <span className={`mr-3 text-sm font-medium ${!globalPremiumEnabled ? 'text-green-600' : 'text-gray-500'}`}>
+                          {globalPremiumEnabled ? 'Standard (Limité)' : 'Mode Premium (Illimité)'}
+                        </span>
+                        <button
+                          onClick={toggleGlobalPremium}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${!globalPremiumEnabled ? 'bg-green-600' : 'bg-gray-200'}`}
+                        >
+                          <span
+                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${!globalPremiumEnabled ? 'translate-x-6' : 'translate-x-1'}`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };
 
-
 /* ---------------- Training Form Modal ---------------- */
 const TrainingFormModal = ({ training, categories, trainers, onClose, onSuccess }) => {
-  const { show: toastShow } = useToast();
-  const [formData, setFormData] = useState(() => {
-    if (training) {
-      return {
-        title: training.title || '',
-        description: training.description || '',
-        objectives: training.objectives || '',
-        pedagogical_objectives: training.pedagogical_objectives || '',
-        content: training.content || '',
-        methods: training.methods || '',
-        methodology: training.methodology || '',
-        category_id: training.category_id || '',
-        level: training.level || 'beginner',
-        type: training.type || 'continue',
-        format: training.format || 'online',
-        duration_days: training.duration_days || '',
-        hours_per_day: training.hours_per_day || '',
-        duration_hours: training.duration_hours || '',
-        price: training.price || '',
-        price_per_day: training.price_per_day || '',
-        status: training.status || 'scheduled',
-        scheduled_date: training.scheduled_date || '',
-        pdf_url: training.pdf_url || '',
-        image_url: training.image_url || '',
-        trainer_ids: training.trainer_ids || []
-      };
-    }
-    return {
-      title: '',
-      description: '',
-      objectives: '',
-      pedagogical_objectives: '',
-      content: '',
-      methods: '',
-      methodology: '',
-      category_id: '',
-      level: 'beginner',
-      type: 'continue',
-      format: 'online',
-      duration_days: '',
-      hours_per_day: '',
-      duration_hours: '',
-      price: '',
-      price_per_day: '',
-      status: 'scheduled',
-      scheduled_date: '',
-      pdf_url: '',
-      image_url: '',
-      trainer_ids: []
-    };
+  const [formData, setFormData] = useState(training ? {
+    title: training.title || '',
+    description: training.description || '',
+    objectives: training.objectives || '',
+    pedagogical_objectives: training.pedagogical_objectives || '',
+    content: training.content || '',
+    methods: training.methods || '',
+    methodology: training.methodology || '',
+    category_id: training.category_id || '',
+    level: training.level || 'beginner',
+    type: training.type || 'continue',
+    format: training.format || 'online',
+    duration_days: training.duration_days || '',
+    hours_per_day: training.hours_per_day || '',
+    duration_hours: training.duration_hours || '',
+    price: training.price || '',
+    price_per_day: training.price_per_day || '',
+    status: training.status || 'scheduled',
+    scheduled_date: training.scheduled_date || '',
+    pdf_url: training.pdf_url || '',
+    image_url: training.image_url || '',
+    trainer_ids: training.trainer_ids || []
+  } : {
+    title: '',
+    description: '',
+    objectives: '',
+    pedagogical_objectives: '',
+    content: '',
+    methods: '',
+    methodology: '',
+    category_id: '',
+    level: 'beginner',
+    type: 'continue',
+    format: 'online',
+    duration_days: '',
+    hours_per_day: '',
+    duration_hours: '',
+    price: '',
+    price_per_day: '',
+    status: 'scheduled',
+    scheduled_date: '',
+    pdf_url: '',
+    image_url: '',
+    trainer_ids: []
   });
+
   const [loading, setLoading] = useState(false);
+  const toast = useToast();
 
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
-      // Validate file type
       if (!file.type.startsWith('image/')) {
-        toastShow('Veuillez sélectionner une image valide', 'error');
+        toast.show('Veuillez sélectionner une image valide', 'error');
         return;
       }
-
-      // Validate file size (max 500KB for frontend - will be resized on backend)
       if (file.size > 500000) {
-        toastShow('L\'image doit être inférieure à 500KB', 'error');
+        toast.show('L\'image doit être inférieure à 500KB', 'error');
         return;
       }
-
-      // Convert to base64
       const reader = new FileReader();
       reader.onloadend = () => {
         const base64 = reader.result;
-
-        // Validate base64 size (max 650KB to account for encoding overhead)
-        if (base64.length > 650000) {
-          toastShow('L\'image encodée est trop grande', 'error');
-          return;
-        }
-
-        console.log(`Image loaded: ${file.size} bytes, base64: ${base64.length} bytes`);
-        setFormData({ ...formData, image_url: base64 });
+        setFormData(prev => ({ ...prev, image_url: base64 }));
       };
       reader.readAsDataURL(file);
     }
   };
 
-  // ✅ FIX: coerce numbers before sending to backend (prevents 500)
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-
     try {
-      // Prepare base object with all fields
       const submitData = {
-        title: formData.title,
+        ...formData,
         category_id: formData.category_id ? Number(formData.category_id) : null,
-        level: formData.level,
-        type: formData.type,
-        format: formData.format,
-        duration_days: formData.duration_days ? Number(formData.duration_days) : 0,
-        hours_per_day: formData.hours_per_day ? Number(formData.hours_per_day) : 0,
-        duration_hours: formData.duration_hours ? Number(formData.duration_hours) : 0,
-        price: formData.price ? Number(formData.price) : 0,
-        price_per_day: formData.price_per_day ? Number(formData.price_per_day) : 0,
-        description: formData.description || null,
-        objectives: formData.objectives || null,
-        pedagogical_objectives: formData.pedagogical_objectives || null,
-        content: formData.content || null,
-        methods: formData.methods || null,
-        methodology: formData.methodology || null,
-        status: formData.status,
-        scheduled_date: formData.scheduled_date || null,
-        pdf_url: formData.pdf_url || null,
-        image_url: formData.image_url || null,
-        trainer_ids: formData.trainer_ids || []
+        duration_days: Number(formData.duration_days),
+        hours_per_day: Number(formData.hours_per_day),
+        duration_hours: Number(formData.duration_hours),
+        price: Number(formData.price),
+        price_per_day: Number(formData.price_per_day)
       };
 
-      // Send as JSON
-      try {
-        if (training) {
-          await trainingsAPI.update(training.id, submitData);
-        } else {
-          await trainingsAPI.create(submitData);
-        }
-        onSuccess();
-      } catch (error) {
-        console.error('Form submission error:', error);
-        const errorMsg = error.response?.data?.detail || error.response?.data?.error || "Échec de l'opération";
-        toastShow(errorMsg, 'error');
-        setLoading(false);
+      if (training) {
+        await trainingsAPI.update(training.id, submitData);
+        toast.show('Formation mise à jour', 'success');
+      } else {
+        await trainingsAPI.create(submitData);
+        toast.show('Formation créée', 'success');
       }
+      onSuccess && onSuccess();
+      onClose();
     } catch (error) {
-      console.error('Unexpected error:', error);
-      toastShow('Une erreur est survenue', 'error');
+      console.error('Training form error', error);
+      toast.show(error.response?.data?.error || 'Erreur', 'error');
+    } finally {
       setLoading(false);
     }
   };
