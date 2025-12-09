@@ -5,8 +5,20 @@ import { authenticate, optionalAuthenticate, checkSubscription } from '../middle
 const router = express.Router();
 
 // Get public tenders (no authentication required) - for public listing
-router.get('/public/list', async (req, res) => {
+router.get('/public/list', optionalAuthenticate, async (req, res) => {
   try {
+    // Guests cannot see any tenders
+    if (!req.user) {
+      // Optionally returns 403, or just empty list as per "can't see anything"
+      // The prompt says "you can't see anything". Providing empty list is safer for UI not to crash.
+      // But checking 'public/list' usually means public access.
+      // I'll return an empty list to be safe and consistent with "seeing nothing".
+      return res.json({
+        tenders: [],
+        pagination: { page: 1, limit, totalCount: 0, totalPages: 0 }
+      });
+    }
+
     const { category, search, status, page = 1, limit = 12 } = req.query;
     const offset = (page - 1) * limit;
 
@@ -99,8 +111,28 @@ router.get('/', authenticate, async (req, res) => {
       paramCount++;
     }
 
+    // Trainer specific logic: Check subscription for limits
+    let maxLimit = parseInt(limit);
+
+    if (req.user.role === 'trainer') {
+      const userRes = await pool.query('SELECT subscription_status FROM users WHERE id = $1', [req.user.id]);
+      const isPremium = userRes.rows.length > 0 && userRes.rows[0].subscription_status === 'active';
+
+      if (!isPremium) {
+        // Free Trainer: Limit to 5 total.
+        maxLimit = 5;
+        // If user tries to page past 5, return empty.
+        if (offset >= 5) {
+          return res.json({
+            tenders: [],
+            pagination: { page: parseInt(page), limit: parseInt(limit), totalCount: 5, totalPages: 1 }
+          });
+        }
+      }
+    }
+
     query += ` ORDER BY t.created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
-    params.push(limit, offset);
+    params.push(Math.min(parseInt(limit), maxLimit), offset);
 
     const result = await pool.query(query, params);
 
@@ -184,60 +216,73 @@ router.get('/:id', authenticate, async (req, res) => {
   }
 });
 
-  // Create tender (protected)
-  router.post('/', authenticate, async (req, res) => {
-    try {
-      const { title, description, category_id, location, deadline, company_id } = req.body;
+// Create tender (protected)
+router.post('/', authenticate, async (req, res) => {
+  try {
+    const { title, description, category_id, location, deadline, company_id } = req.body;
 
-      let companyIdToUse = company_id;
+    let companyIdToUse = company_id;
 
-      // If no company_id provided, try to get user's company
-      if (!companyIdToUse) {
-        const companyResult = await pool.query(
-          'SELECT id FROM companies WHERE user_id = $1',
-          [req.user.id]
-        );
+    // If no company_id provided, try to get user's company
+    if (!companyIdToUse) {
+      const companyResult = await pool.query(
+        'SELECT id, statut_abonnement FROM companies WHERE user_id = $1',
+        [req.user.id]
+      );
 
-        // For non-admin users, company is required
-        if (companyResult.rows.length === 0 && req.user.role !== 'admin') {
-          return res.status(400).json({ error: 'Company profile required to post tenders' });
+      // For non-admin users, company is required
+      if (companyResult.rows.length === 0 && req.user.role !== 'admin') {
+        return res.status(400).json({ error: 'Company profile required to post tenders' });
+      }
+
+      if (companyResult.rows.length > 0) {
+        const company = companyResult.rows[0];
+        companyIdToUse = company.id;
+
+        // Check subscription limit for Company
+        const paidPacks = ['Pack Standard Annuel', 'Pack Premium', 'Pack Enterprise'];
+        const isPaid = paidPacks.includes(company.statut_abonnement);
+
+        if (!isPaid && req.user.role !== 'admin') { // Admin overrides
+          const countRes = await pool.query('SELECT COUNT(*) FROM tenders WHERE company_id = $1', [company.id]);
+          const count = parseInt(countRes.rows[0].count);
+          if (count >= 1) {
+            return res.status(403).json({ error: 'Free plan limits you to publishing 1 mission. Please upgrade to publish more.' });
+          }
         }
-
-        if (companyResult.rows.length > 0) {
-          companyIdToUse = companyResult.rows[0].id;
-        }
-        // For admin without company, companyIdToUse will be undefined (NULL in DB)
       }
+      // For admin without company, companyIdToUse will be undefined (NULL in DB)
+    }
 
-      // Validate required fields
-      if (!title || !category_id || !location || !deadline) {
-        return res.status(400).json({ error: 'Title, category, location, and deadline are required' });
-      }
+    // Validate required fields
+    if (!title || !category_id || !location || !deadline) {
+      return res.status(400).json({ error: 'Title, category, location, and deadline are required' });
+    }
 
-      // Convert to proper types
-      const categoryId = parseInt(category_id, 10);
-      if (!Number.isFinite(categoryId)) {
-        return res.status(400).json({ error: 'Invalid category_id' });
-      }
+    // Convert to proper types
+    const categoryId = parseInt(category_id, 10);
+    if (!Number.isFinite(categoryId)) {
+      return res.status(400).json({ error: 'Invalid category_id' });
+    }
 
-      const result = await pool.query(`
+    const result = await pool.query(`
         INSERT INTO tenders (title, description, category_id, company_id, location, deadline, status)
         VALUES ($1, $2, $3, $4, $5, $6, 'active')
         RETURNING *
       `, [title, description, categoryId, companyIdToUse || null, location, deadline]);
 
-      res.status(201).json({ tender: result.rows[0] });
-    } catch (error) {
-      console.error('Create tender error:', error);
-      res.status(500).json({ error: 'Failed to create tender', detail: error.message });
-    }
-  });
+    res.status(201).json({ tender: result.rows[0] });
+  } catch (error) {
+    console.error('Create tender error:', error);
+    res.status(500).json({ error: 'Failed to create tender', detail: error.message });
+  }
+});
 
 // Update tender (protected)
 router.put('/:id', authenticate, async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     // Get tender - don't require JOIN for admin check
     const tenderCheck = await pool.query(
       'SELECT id, company_id FROM tenders WHERE id = $1',
@@ -254,7 +299,7 @@ router.put('/:id', authenticate, async (req, res) => {
         'SELECT id FROM companies WHERE id = $1 AND user_id = $2',
         [tenderCheck.rows[0].company_id, req.user.id]
       );
-      
+
       if (companyCheck.rows.length === 0) {
         return res.status(403).json({ error: 'Not authorized' });
       }
@@ -316,7 +361,7 @@ router.put('/:id', authenticate, async (req, res) => {
 router.delete('/:id', authenticate, async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     // Get tender - don't require JOIN for admin check
     const tenderCheck = await pool.query(
       'SELECT id, company_id FROM tenders WHERE id = $1',
@@ -333,7 +378,7 @@ router.delete('/:id', authenticate, async (req, res) => {
         'SELECT id FROM companies WHERE id = $1 AND user_id = $2',
         [tenderCheck.rows[0].company_id, req.user.id]
       );
-      
+
       if (companyCheck.rows.length === 0) {
         return res.status(403).json({ error: 'Not authorized' });
       }

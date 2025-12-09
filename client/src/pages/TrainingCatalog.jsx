@@ -406,9 +406,9 @@ const TrainingCatalog = () => {
                     onChange={(e) => handleFilterChange('learningFormat', e.target.value)}
                   >
                     <option value="">Tous les formats</option>
-                    <option value="presentiel">🏢 Présentiel</option>
-                    <option value="en_ligne">💻 En ligne</option>
-                    <option value="hybride">🔄 Hybride</option>
+                    <option value="onsite">🏢 Présentiel</option>
+                    <option value="online">💻 En ligne</option>
+                    <option value="hybrid">🔄 Hybride</option>
                   </select>
                 </div>
 

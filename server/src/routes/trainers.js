@@ -14,7 +14,7 @@ router.get('/', optionalAuthenticate, async (req, res) => {
     let companyId = null;
     let freeViewsUsed = 0;
     let hasActivePaidSubscription = false;
-    let clearVisibleCount = 5; // Default for guest
+    let clearVisibleCount = isGuest ? 1 : 5; // Guest: 1, Free User (default): 5
     let freeViewsRemaining = 0;
     let unlockedTrainerIds = [];
 
@@ -263,7 +263,7 @@ router.get('/', optionalAuthenticate, async (req, res) => {
       // Compute availability_status for each trainer
       trainers.forEach(trainer => {
         const trainerAvailabilities = availabilitiesByTrainer[trainer.id] || [];
-        
+
         if (trainerAvailabilities.length > 0) {
           const availableCount = trainerAvailabilities.filter(a => a.available === true).length;
           const unavailableCount = trainerAvailabilities.filter(a => a.available === false).length;
@@ -306,9 +306,26 @@ router.get('/', optionalAuthenticate, async (req, res) => {
 });
 
 
+// Ensure portfolio table exists
+const ensurePortfolioTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS trainer_portfolio_projects (
+      id SERIAL PRIMARY KEY,
+      trainer_id INTEGER REFERENCES trainers(id) ON DELETE CASCADE,
+      title VARCHAR(255) NOT NULL,
+      description TEXT,
+      image_url VARCHAR(500),
+      project_url VARCHAR(500),
+      year INTEGER,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+};
+
 // Get trainer's portfolio (public)
 router.get('/:id/portfolio', optionalAuthenticate, async (req, res) => {
   try {
+    await ensurePortfolioTable();
     const { id } = req.params;
 
     // Fetch projects linked to this trainer ID
@@ -803,37 +820,30 @@ router.put('/settings/visibility', authenticate, async (req, res) => {
       show_photo = true,
       show_hourly_rate = true,
       show_documents = true,
-      show_availability = true
+      show_availability = true,
+      show_portfolio = true // Added show_portfolio
     } = req.body;
 
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS trainer_visibility (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-        show_email BOOLEAN DEFAULT TRUE,
-        show_phone BOOLEAN DEFAULT TRUE,
-        show_photo BOOLEAN DEFAULT TRUE,
-        show_hourly_rate BOOLEAN DEFAULT TRUE,
-        show_documents BOOLEAN DEFAULT TRUE,
-        show_availability BOOLEAN DEFAULT TRUE,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
+    // Use trainer_privacy_settings table which matches GET /:id route
+    // Note: this table uses 'trainer_id' which references users(id)
     const upsert = await pool.query(
-      `INSERT INTO trainer_visibility (user_id, show_email, show_phone, show_photo, show_hourly_rate, show_documents, show_availability)
-       VALUES ($1,$2,$3,$4,$5,$6,$7)
-       ON CONFLICT (user_id) DO UPDATE SET
+      `INSERT INTO trainer_privacy_settings (
+         trainer_id, show_email, show_phone, show_photo, show_hourly_rate, 
+         show_documents, show_availability, show_portfolio
+       )
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (trainer_id) DO UPDATE SET
          show_email = EXCLUDED.show_email,
          show_phone = EXCLUDED.show_phone,
          show_photo = EXCLUDED.show_photo,
          show_hourly_rate = EXCLUDED.show_hourly_rate,
          show_documents = EXCLUDED.show_documents,
          show_availability = EXCLUDED.show_availability,
+         show_portfolio = EXCLUDED.show_portfolio,
          updated_at = CURRENT_TIMESTAMP
        RETURNING *
       `,
-      [req.user.id, show_email, show_phone, show_photo, show_hourly_rate, show_documents, show_availability]
+      [req.user.id, show_email, show_phone, show_photo, show_hourly_rate, show_documents, show_availability, show_portfolio]
     );
 
     res.json({ visibility: upsert.rows[0] });
@@ -1411,7 +1421,8 @@ const ensureTrainerDetailTables = async () => {
       ADD COLUMN IF NOT EXISTS show_years_experience BOOLEAN DEFAULT TRUE,
       ADD COLUMN IF NOT EXISTS show_professional_status BOOLEAN DEFAULT TRUE,
       ADD COLUMN IF NOT EXISTS show_city BOOLEAN DEFAULT TRUE,
-      ADD COLUMN IF NOT EXISTS show_domain_focus BOOLEAN DEFAULT TRUE
+      ADD COLUMN IF NOT EXISTS show_domain_focus BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_portfolio BOOLEAN DEFAULT TRUE
     `);
 
     // 3. trainer_documents
