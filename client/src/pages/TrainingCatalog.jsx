@@ -487,7 +487,6 @@ const TrainingCatalog = () => {
               <>
                 <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8' : 'space-y-6'}>
                   {trainings
-                    .slice((pagination.page - 1) * pagination.limit, pagination.page * pagination.limit)
                     .map(training => (
                       <div
                         key={training.id}
@@ -692,7 +691,7 @@ const TrainingCatalog = () => {
                       <p className="text-gray-600 font-semibold">
                         Page <span className="text-purple-600 font-black">{pagination.page}</span> sur <span className="text-purple-600 font-black">{pagination.totalPages}</span>
                         <span className="text-gray-400 mx-2">•</span>
-                        <span className="text-gray-500">{trainings.length} formation{trainings.length > 1 ? 's' : ''} au total</span>
+                        <span className="text-gray-500">{pagination.totalCount} formation{pagination.totalCount > 1 ? 's' : ''} au total</span>
                       </p>
                     </div>
                   </div>
