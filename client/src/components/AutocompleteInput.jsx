@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 
-const AutocompleteInput = ({ 
-  value, 
-  onChange, 
+const AutocompleteInput = ({
+  value,
+  onChange,
   onSelect,
-  suggestions = [], 
+  suggestions = [],
   placeholder = "Rechercher...",
   className = ""
 }) => {
@@ -51,7 +51,7 @@ const AutocompleteInput = ({
   const handleKeyDown = (e) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveSuggestionIndex(prev => 
+      setActiveSuggestionIndex(prev =>
         prev < filteredSuggestions.length - 1 ? prev + 1 : prev
       );
     } else if (e.key === 'ArrowUp') {
@@ -79,18 +79,17 @@ const AutocompleteInput = ({
         className={className}
         autoComplete="off"
       />
-      
+
       {showSuggestions && filteredSuggestions.length > 0 && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+        <div className="absolute z-[9999] w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto">
           {filteredSuggestions.map((suggestion, index) => (
             <div
               key={index}
               onClick={() => handleClick(suggestion)}
-              className={`px-4 py-2 cursor-pointer transition-colors ${
-                index === activeSuggestionIndex
+              className={`px-4 py-2 cursor-pointer transition-colors ${index === activeSuggestionIndex
                   ? 'bg-primary-100 text-primary-900'
                   : 'hover:bg-gray-100'
-              }`}
+                }`}
             >
               {suggestion}
             </div>

@@ -113,6 +113,72 @@ const ensureCompanyOrdersTable = async () => {
   }
 };
 
+// Ensure platform_settings table exists
+const ensureSettingsTable = async () => {
+  try {
+    await pool.query(`
+            CREATE TABLE IF NOT EXISTS platform_settings (
+                key VARCHAR(50) PRIMARY KEY,
+                value JSONB NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+    // Seed default value if not exists
+    await pool.query(`
+            INSERT INTO platform_settings (key, value)
+            VALUES ('global_premium_enabled', 'true'::jsonb)
+            ON CONFLICT (key) DO NOTHING
+        `);
+  } catch (err) {
+    console.warn('ensureSettingsTable error:', err.message);
+  }
+};
+
+
+/* -------------------- PLATFORM SETTINGS -------------------- */
+// GET /api/admin/settings
+router.get('/settings', authenticate, requireAdmin, async (req, res) => {
+  try {
+    await ensureSettingsTable();
+    const result = await pool.query('SELECT * FROM platform_settings');
+    const settings = {};
+    result.rows.forEach(row => {
+      settings[row.key] = row.value;
+    });
+    res.json({ settings });
+  } catch (err) {
+    console.error('Get settings error:', err);
+    res.status(500).json({ error: 'Failed to fetch settings' });
+  }
+});
+
+// PUT /api/admin/settings
+router.put('/settings', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { key, value } = req.body;
+    if (!key || value === undefined) {
+      return res.status(400).json({ error: 'Key and value are required' });
+    }
+
+    await ensureSettingsTable();
+
+    const result = await pool.query(
+      `INSERT INTO platform_settings (key, value)
+             VALUES ($1, $2)
+             ON CONFLICT (key) DO UPDATE SET
+               value = EXCLUDED.value,
+               updated_at = CURRENT_TIMESTAMP
+             RETURNING *`,
+      [key, JSON.stringify(value)]
+    );
+
+    res.json({ setting: result.rows[0] });
+  } catch (err) {
+    console.error('Update settings error:', err);
+    res.status(500).json({ error: 'Failed to update settings' });
+  }
+});
+
 /* -------------------- LIST USERS -------------------- */
 // GET /api/admin/users
 router.get('/users', authenticate, requireAdmin, async (req, res) => {

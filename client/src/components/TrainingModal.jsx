@@ -179,7 +179,7 @@ const TrainingModal = ({ training, trainers, onClose }) => {
             >
                 <div className="pointer-events-auto bg-white rounded-2xl max-w-6xl w-full max-h-[95vh] overflow-hidden shadow-2xl flex flex-col">
                     {/* Header Section with Banner */}
-                    <div className="relative h-64 bg-gradient-to-br from-primary-600 via-primary-500 to-purple-600 overflow-hidden">
+                    <div className="relative h-64 bg-gradient-to-br from-primary-600 via-primary-500 to-purple-600 overflow-hidden flex-shrink-0">
                         {/* Background Image with Blur */}
                         {training.image_url && (
                             <div

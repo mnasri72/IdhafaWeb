@@ -47,12 +47,12 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
       // Looking at previous context, we only saw /trainers-profile/profile/portfolio which is for "me".
       // We likely need to create or use a public route.
       // If it doesn't exist, I need to create it.
-      
+
       // Let's assume for now we can fetch it, or I'll add the route in the next step if I fail.
       // But looking at 'trainersAPI', there is 'getById'. Maybe that includes portfolio?
       // Let's check getById response in next step if needed, but for now I'll try to fetch from a hypothetic endpoint or just assume getById might have it?
       // No, usually it's separate.
-      
+
       // Use a new endpoint I will create/verify: /trainers/:id/portfolio
       const response = await api.get(`/trainers/${trainerId}/portfolio`);
       if (response.data.success) {
@@ -268,20 +268,19 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                       </div>
                     )}
                     {(privacySettings.showAvailability !== false && trainerData.availability_status) && (
-                      <span className={`px-3 py-1 rounded-full border ${
-                        trainerData.availability_status === 'available'
+                      <span className={`px-3 py-1 rounded-full border ${trainerData.availability_status === 'available'
                           ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-100'
                           : trainerData.availability_status === 'undefined'
-                          ? 'bg-slate-500/20 border-slate-400/30 text-slate-100'
-                          : trainerData.availability_status === 'busy'
-                          ? 'bg-amber-500/20 border-amber-400/30 text-amber-100'
-                          : 'bg-rose-500/20 border-rose-400/30 text-rose-100'
+                            ? 'bg-slate-500/20 border-slate-400/30 text-slate-100'
+                            : trainerData.availability_status === 'busy'
+                              ? 'bg-amber-500/20 border-amber-400/30 text-amber-100'
+                              : 'bg-rose-500/20 border-rose-400/30 text-rose-100'
                         }`}>
                         {
                           trainerData.availability_status === 'available' ? '● Disponible' :
-                          trainerData.availability_status === 'undefined' ? '○ Non défini' :
-                          trainerData.availability_status === 'busy' ? '◍ Partiellement disponible' :
-                          '○ Non disponible'
+                            trainerData.availability_status === 'undefined' ? '○ Non défini' :
+                              trainerData.availability_status === 'busy' ? '◍ Partiellement disponible' :
+                                '○ Non disponible'
                         }
                       </span>
                     )}
@@ -320,67 +319,67 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                   trainerData.city ||
                   trainerData.domain_focus
                 ) && (
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 relative">
-                    {/* Privacy overlay for entire Professional Details section */}
-                    {(privacySettings.showYearsExperience === false && privacySettings.showProfessionalStatus === false && privacySettings.showCity === false && privacySettings.showDomainFocus === false) && (
-                      <div className="absolute inset-0 backdrop-blur-sm bg-white/60 z-10 flex items-center justify-center rounded-xl" style={{margin: '-1rem', padding: '1rem'}}>
-                        <div className="bg-white/95 p-4 rounded-xl shadow-xl text-center border-2 border-violet-200">
-                          <div className="w-12 h-12 bg-gradient-to-br from-violet-500 to-indigo-600 rounded-xl flex items-center justify-center mx-auto mb-2 shadow-lg">
-                            <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                            </svg>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 relative">
+                      {/* Privacy overlay for entire Professional Details section */}
+                      {(privacySettings.showYearsExperience === false && privacySettings.showProfessionalStatus === false && privacySettings.showCity === false && privacySettings.showDomainFocus === false) && (
+                        <div className="absolute inset-0 backdrop-blur-sm bg-white/60 z-10 flex items-center justify-center rounded-xl" style={{ margin: '-1rem', padding: '1rem' }}>
+                          <div className="bg-white/95 p-4 rounded-xl shadow-xl text-center border-2 border-violet-200">
+                            <div className="w-12 h-12 bg-gradient-to-br from-violet-500 to-indigo-600 rounded-xl flex items-center justify-center mx-auto mb-2 shadow-lg">
+                              <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                              </svg>
+                            </div>
+                            <p className="font-bold text-sm text-slate-900 mb-1">🔒 Informations Privées</p>
+                            <p className="text-xs text-slate-600">Détails professionnels confidentiels</p>
                           </div>
-                          <p className="font-bold text-sm text-slate-900 mb-1">🔒 Informations Privées</p>
-                          <p className="text-xs text-slate-600">Détails professionnels confidentiels</p>
                         </div>
-                      </div>
-                    )}
-                    {trainerData.years_experience != null && (
-                      <div className={`bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3 ${privacySettings.showYearsExperience === false ? 'opacity-50' : ''}`}>
-                        <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                      )}
+                      {trainerData.years_experience != null && (
+                        <div className={`bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3 ${privacySettings.showYearsExperience === false ? 'opacity-50' : ''}`}>
+                          <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                          </div>
+                          <div>
+                            <p className="text-xs text-slate-500 font-medium uppercase">Expérience</p>
+                            <p className="font-semibold text-slate-900">{privacySettings.showYearsExperience !== false ? trainerData.years_experience : '••'} ans</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-xs text-slate-500 font-medium uppercase">Expérience</p>
-                          <p className="font-semibold text-slate-900">{privacySettings.showYearsExperience !== false ? trainerData.years_experience : '••'} ans</p>
+                      )}
+                      {trainerData.professional_status && (
+                        <div className={`bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3 ${privacySettings.showProfessionalStatus === false ? 'opacity-50' : ''}`}>
+                          <div className="p-2 bg-purple-50 text-purple-600 rounded-lg">
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                          </div>
+                          <div>
+                            <p className="text-xs text-slate-500 font-medium uppercase">Statut</p>
+                            <p className="font-semibold text-slate-900">{privacySettings.showProfessionalStatus !== false ? trainerData.professional_status : '•••••'}</p>
+                          </div>
                         </div>
-                      </div>
-                    )}
-                    {trainerData.professional_status && (
-                      <div className={`bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3 ${privacySettings.showProfessionalStatus === false ? 'opacity-50' : ''}`}>
-                        <div className="p-2 bg-purple-50 text-purple-600 rounded-lg">
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                      )}
+                      {trainerData.city && (
+                        <div className={`bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3 ${privacySettings.showCity === false ? 'opacity-50' : ''}`}>
+                          <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                          </div>
+                          <div>
+                            <p className="text-xs text-slate-500 font-medium uppercase">Ville</p>
+                            <p className="font-semibold text-slate-900">{privacySettings.showCity !== false ? trainerData.city : '•••••'}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-xs text-slate-500 font-medium uppercase">Statut</p>
-                          <p className="font-semibold text-slate-900">{privacySettings.showProfessionalStatus !== false ? trainerData.professional_status : '•••••'}</p>
+                      )}
+                      {trainerData.domain_focus && (
+                        <div className={`bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3 ${privacySettings.showDomainFocus === false ? 'opacity-50' : ''}`}>
+                          <div className="p-2 bg-amber-50 text-amber-600 rounded-lg">
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                          </div>
+                          <div>
+                            <p className="text-xs text-slate-500 font-medium uppercase">Spécialisation</p>
+                            <p className="font-semibold text-slate-900">{privacySettings.showDomainFocus !== false ? trainerData.domain_focus : '•••••'}</p>
+                          </div>
                         </div>
-                      </div>
-                    )}
-                    {trainerData.city && (
-                      <div className={`bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3 ${privacySettings.showCity === false ? 'opacity-50' : ''}`}>
-                        <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-500 font-medium uppercase">Ville</p>
-                          <p className="font-semibold text-slate-900">{privacySettings.showCity !== false ? trainerData.city : '•••••'}</p>
-                        </div>
-                      </div>
-                    )}
-                    {trainerData.domain_focus && (
-                      <div className={`bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3 ${privacySettings.showDomainFocus === false ? 'opacity-50' : ''}`}>
-                        <div className="p-2 bg-amber-50 text-amber-600 rounded-lg">
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-500 font-medium uppercase">Spécialisation</p>
-                          <p className="font-semibold text-slate-900">{privacySettings.showDomainFocus !== false ? trainerData.domain_focus : '•••••'}</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
+                      )}
+                    </div>
+                  )}
 
                 {/* Specialties */}
                 {trainerData.specialties && trainerData.specialties.length > 0 && (
@@ -520,7 +519,7 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                         </span>
                       )}
                     </h3>
-                    
+
                     {/* Blur overlay when portfolio is private */}
                     {privacySettings.showPortfolio === false && (
                       <div className="absolute inset-0 backdrop-blur-md bg-white/40 z-10 flex items-center justify-center rounded-2xl">
@@ -537,41 +536,41 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                         </div>
                       </div>
                     )}
-                    
+
                     <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${privacySettings.showPortfolio === false ? 'pointer-events-none' : ''}`}>
                       {portfolioProjects.map(project => (
-                        <div 
+                        <div
                           key={project.id}
                           onClick={() => privacySettings.showPortfolio !== false && openProjectModal(project)}
                           className="group cursor-pointer bg-slate-50 rounded-xl overflow-hidden border border-slate-200 hover:shadow-md transition-all duration-300 hover:border-violet-200"
                         >
-                           <div className="h-40 bg-slate-200 relative overflow-hidden">
-                              {project.image_url ? (
-                                 <img 
-                                   src={project.image_url.startsWith('http') ? project.image_url : `${BASE_URL}${project.image_url}`} 
-                                   alt={project.title}
-                                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                 />
-                              ) : (
-                                 <div className="w-full h-full flex items-center justify-center text-3xl">📁</div>
-                              )}
-                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-300 flex items-center justify-center opacity-0 group-hover:opacity-100">
-                                 <span className="bg-white/90 backdrop-blur text-slate-900 px-4 py-2 rounded-full font-bold text-sm transform translate-y-2 group-hover:translate-y-0 transition-all duration-300">
-                                   Voir le projet
-                                 </span>
-                              </div>
-                           </div>
-                           <div className="p-4">
-                             <h4 className="font-bold text-slate-900 mb-1 group-hover:text-violet-700 transition-colors">{project.title}</h4>
-                             <p className="text-sm text-slate-500 line-clamp-2">{project.description}</p>
-                             <div className="flex flex-wrap gap-1 mt-3">
-                               {project.tags && project.tags.slice(0, 3).map(tag => (
-                                 <span key={tag} className="text-[10px] px-2 py-1 bg-white border border-slate-200 rounded-md text-slate-600 font-medium">
-                                   {tag}
-                                 </span>
-                               ))}
-                             </div>
-                           </div>
+                          <div className="h-40 bg-slate-200 relative overflow-hidden">
+                            {project.image_url ? (
+                              <img
+                                src={project.image_url.startsWith('http') ? project.image_url : `${BASE_URL}${project.image_url}`}
+                                alt={project.title}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-3xl">📁</div>
+                            )}
+                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-300 flex items-center justify-center opacity-0 group-hover:opacity-100">
+                              <span className="bg-white/90 backdrop-blur text-slate-900 px-4 py-2 rounded-full font-bold text-sm transform translate-y-2 group-hover:translate-y-0 transition-all duration-300">
+                                Voir le projet
+                              </span>
+                            </div>
+                          </div>
+                          <div className="p-4">
+                            <h4 className="font-bold text-slate-900 mb-1 group-hover:text-violet-700 transition-colors">{project.title}</h4>
+                            <p className="text-sm text-slate-500 line-clamp-2">{project.description}</p>
+                            <div className="flex flex-wrap gap-1 mt-3">
+                              {project.tags && project.tags.slice(0, 3).map(tag => (
+                                <span key={tag} className="text-[10px] px-2 py-1 bg-white border border-slate-200 rounded-md text-slate-600 font-medium">
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -657,7 +656,7 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                         <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-xl shadow-sm">📧</div>
                         <div className="min-w-0">
                           <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Email</p>
-                          <p className="text-slate-900 font-medium truncate">{privacySettings.showEmail !== false ? trainerData.email : '••••@••••.••'}</p>
+                          <p className="text-slate-900 font-medium break-all">{privacySettings.showEmail !== false ? trainerData.email : '••••@••••.••'}</p>
                         </div>
                       </div>
                     )}
@@ -686,7 +685,7 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                     <div className="mt-6 pt-6 border-t border-slate-100 relative">
                       <p className="text-xs text-slate-500 font-bold uppercase tracking-wider mb-4">Réseaux Sociaux</p>
                       {(privacySettings.showLinkedin === false && privacySettings.showFacebook === false && privacySettings.showInstagram === false && privacySettings.showWhatsapp === false) && (
-                        <div className="absolute inset-0 backdrop-blur-sm bg-white/60 z-10 flex items-center justify-center rounded-xl" style={{margin: '-1.5rem 0 -1rem 0', padding: '1.5rem 0 1rem 0'}}>
+                        <div className="absolute inset-0 backdrop-blur-sm bg-white/60 z-10 flex items-center justify-center rounded-xl" style={{ margin: '-1.5rem 0 -1rem 0', padding: '1.5rem 0 1rem 0' }}>
                           <div className="bg-white/95 p-3 rounded-xl shadow-lg text-center border border-violet-200">
                             <p className="font-bold text-xs text-slate-900">🔒 Réseaux Privés</p>
                           </div>

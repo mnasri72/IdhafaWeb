@@ -271,7 +271,7 @@ router.get('/my-trainings', authenticate, async (req, res) => {
 // Get all trainings with filters (public)
 router.get('/', async (req, res) => {
   try {
-    const { category, level, type, search, filter, page = 1, limit = 12 } = req.query;
+    const { category, level, type, search, filter, learningFormat, page = 1, limit = 12 } = req.query;
     const offset = (page - 1) * limit;
 
     let query = `
@@ -299,6 +299,12 @@ router.get('/', async (req, res) => {
     if (type) {
       query += ` AND t.type = $${paramCount}`;
       params.push(type);
+      paramCount++;
+    }
+
+    if (learningFormat) {
+      query += ` AND t.format = $${paramCount}`;
+      params.push(learningFormat);
       paramCount++;
     }
 

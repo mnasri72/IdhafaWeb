@@ -192,9 +192,9 @@ const TrainersList = () => {
   };
 
   const resetFilters = () => {
-    setFilters({ 
+    setFilters({
       specialty: '', region: '', search: '',
-      category: '', years_experience: '', cv_type: '', professional_status: '', availability: '' 
+      category: '', years_experience: '', cv_type: '', professional_status: '', availability: ''
     });
     setPagination(prev => ({ ...prev, page: 1 }));
   };
@@ -540,7 +540,7 @@ const TrainersList = () => {
           {/* Main Content */}
           <div className="flex-1">
             {/* Search Bar & View Toggle */}
-            <div className="bg-white/80 backdrop-blur-xl p-5 rounded-3xl shadow-xl border border-blue-100/50 mb-8 flex flex-col sm:flex-row gap-4 items-center">
+            <div className="bg-white/80 backdrop-blur-xl p-5 rounded-3xl shadow-xl border border-blue-100/50 mb-8 flex flex-col sm:flex-row gap-4 items-center relative z-30">
               <div className="flex-1 w-full relative">
                 <AutocompleteInput
                   value={filters.search}
@@ -722,41 +722,38 @@ const TrainersList = () => {
                               {/* Availability Status */}
                               {trainer.availability_status && (
                                 <div className="flex items-center gap-3 text-sm">
-                                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                                    trainer.availability_status === 'available' 
-                                      ? 'bg-emerald-100' 
+                                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${trainer.availability_status === 'available'
+                                      ? 'bg-emerald-100'
                                       : trainer.availability_status === 'unavailable'
-                                      ? 'bg-rose-100'
-                                      : trainer.availability_status === 'busy'
-                                      ? 'bg-amber-100'
-                                      : 'bg-slate-100'
-                                  }`}>
-                                    <span className={`text-lg ${
-                                      trainer.availability_status === 'available' 
-                                        ? 'text-emerald-600' 
-                                        : trainer.availability_status === 'unavailable'
-                                        ? 'text-rose-600'
+                                        ? 'bg-rose-100'
                                         : trainer.availability_status === 'busy'
-                                        ? 'text-amber-600'
-                                        : 'text-slate-600'
+                                          ? 'bg-amber-100'
+                                          : 'bg-slate-100'
                                     }`}>
-                                      {trainer.availability_status === 'available' ? '●' : 
-                                       trainer.availability_status === 'unavailable' ? '○' :
-                                       trainer.availability_status === 'busy' ? '◍' : '○'}
+                                    <span className={`text-lg ${trainer.availability_status === 'available'
+                                        ? 'text-emerald-600'
+                                        : trainer.availability_status === 'unavailable'
+                                          ? 'text-rose-600'
+                                          : trainer.availability_status === 'busy'
+                                            ? 'text-amber-600'
+                                            : 'text-slate-600'
+                                      }`}>
+                                      {trainer.availability_status === 'available' ? '●' :
+                                        trainer.availability_status === 'unavailable' ? '○' :
+                                          trainer.availability_status === 'busy' ? '◍' : '○'}
                                     </span>
                                   </div>
-                                  <span className={`font-semibold ${
-                                    trainer.availability_status === 'available' 
-                                      ? 'text-emerald-700' 
+                                  <span className={`font-semibold ${trainer.availability_status === 'available'
+                                      ? 'text-emerald-700'
                                       : trainer.availability_status === 'unavailable'
-                                      ? 'text-rose-700'
-                                      : trainer.availability_status === 'busy'
-                                      ? 'text-amber-700'
-                                      : 'text-slate-600'
-                                  }`}>
-                                    {trainer.availability_status === 'available' ? 'Disponible' : 
-                                     trainer.availability_status === 'unavailable' ? 'Non disponible' :
-                                     trainer.availability_status === 'busy' ? 'Partiellement disponible' : 'Disponibilité non définie'}
+                                        ? 'text-rose-700'
+                                        : trainer.availability_status === 'busy'
+                                          ? 'text-amber-700'
+                                          : 'text-slate-600'
+                                    }`}>
+                                    {trainer.availability_status === 'available' ? 'Disponible' :
+                                      trainer.availability_status === 'unavailable' ? 'Non disponible' :
+                                        trainer.availability_status === 'busy' ? 'Partiellement disponible' : 'Disponibilité non définie'}
                                   </span>
                                 </div>
                               )}
