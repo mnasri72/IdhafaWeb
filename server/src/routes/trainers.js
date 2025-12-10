@@ -1,6 +1,6 @@
 import express from 'express';
 import pool from '../config/database.js';
-import { authenticate, checkSubscription, optionalAuthenticate } from '../middleware/auth.js';
+import { authenticate, optionalAuthenticate } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -322,62 +322,118 @@ router.get('/:id/portfolio', optionalAuthenticate, async (req, res) => {
 });
 
 // Send invitation to trainer (protected)
-router.post('/:id/invite', authenticate, checkSubscription, async (req, res) => {
+router.post('/:id/invite', authenticate, async (req, res) => {
   try {
     const { id } = req.params;
     const { message } = req.body;
 
+    console.log('═══════════════════════════════════════════════════════');
+    console.log('[Invite] 📨 NEW INVITATION REQUEST');
+    console.log('═══════════════════════════════════════════════════════');
+    console.log(`[Invite] Trainer ID from URL: ${id}`);
+    console.log(`[Invite] Sender User ID: ${req.user.id}`);
+    console.log(`[Invite] Sender Role: ${req.user.role}`);
+    console.log(`[Invite] Sender Email: ${req.user.email}`);
+    console.log(`[Invite] Message length: ${message?.length || 0}`);
+    console.log(`[Invite] Message content: "${message}"`);
+
     // Get trainer's user_id
+    console.log(`[Invite] 🔍 Looking up trainer with ID: ${id}...`);
     const trainerResult = await pool.query('SELECT user_id FROM trainers WHERE id = $1', [id]);
+    
     if (trainerResult.rows.length === 0) {
+      console.log(`[Invite] ❌ ERROR: Trainer with ID ${id} not found in database`);
       return res.status(404).json({ error: 'Trainer not found' });
     }
 
     const receiver_id = trainerResult.rows[0].user_id;
+    console.log(`[Invite] ✅ Found trainer! Trainer user_id: ${receiver_id}`);
+
+    // Get receiver details for logging
+    const receiverDetails = await pool.query('SELECT first_name, last_name, email FROM users WHERE id = $1', [receiver_id]);
+    if (receiverDetails.rows.length > 0) {
+      const r = receiverDetails.rows[0];
+      console.log(`[Invite] Receiver: ${r.first_name} ${r.last_name} (${r.email})`);
+    }
 
     // Check if invitation already exists
+    console.log(`[Invite] 🔍 Checking for existing pending invitation...`);
     const existingInvitation = await pool.query(
-      'SELECT id FROM invitations WHERE sender_id = $1 AND receiver_id = $2 AND status = $3',
+      'SELECT id, message, created_at FROM invitations WHERE sender_id = $1 AND receiver_id = $2 AND status = $3',
       [req.user.id, receiver_id, 'pending']
     );
 
     if (existingInvitation.rows.length > 0) {
-      return res.status(400).json({ error: 'Invitation already sent' });
+      console.log(`[Invite] ⚠️  Found existing pending invitation (ID: ${existingInvitation.rows[0].id})`);
+      console.log(`[Invite] Updating existing invitation with new message`);
+      // Update existing invitation with new message
+      const updatedResult = await pool.query(`
+        UPDATE invitations 
+        SET message = $1, created_at = CURRENT_TIMESTAMP
+        WHERE id = $2
+        RETURNING *
+      `, [message, existingInvitation.rows[0].id]);
+      
+      console.log(`[Invite] ✅ Invitation updated successfully!`);
+      console.log('═══════════════════════════════════════════════════════\n');
+      return res.status(200).json({ 
+        invitation: updatedResult.rows[0],
+        message: 'Invitation mise à jour avec succès'
+      });
     }
+
+    console.log(`[Invite] No existing invitation found, creating new one...`);
 
     // Before creating invitation, if sender is company, check communication counters
     if (req.user.role === 'company') {
+      console.log(`[Invite] 🏢 Sender is a company, checking communication limits...`);
       try {
         const comp = await pool.query('SELECT communications_restantes_formateur, statut_abonnement FROM companies WHERE user_id = $1', [req.user.id]);
         if (comp.rows.length > 0) {
           const c = comp.rows[0];
+          console.log(`[Invite] Company subscription: ${c.statut_abonnement}`);
+          console.log(`[Invite] Communications remaining: ${c.communications_restantes_formateur}`);
+          
           // If company has full pack, skip counter checks
           if (c.statut_abonnement === 'Pack Standard Annuel') {
-            // unlimited communications
+            console.log(`[Invite] ✅ Company has unlimited communications`);
           } else {
             const commRemaining = c.communications_restantes_formateur;
             if (commRemaining <= 0) {
+              console.log(`[Invite] ❌ Communication limit reached! Rejecting invitation.`);
+              console.log('═══════════════════════════════════════════════════════\n');
               return res.status(403).json({ error: 'Communication limit reached. Please upgrade your subscription to send invitations.' });
             }
 
             // Decrement counter
+            console.log(`[Invite] Decrementing communication counter...`);
             await pool.query('UPDATE companies SET communications_restantes_formateur = communications_restantes_formateur - 1 WHERE user_id = $1', [req.user.id]);
+            console.log(`[Invite] ✅ Counter decremented. New remaining: ${commRemaining - 1}`);
           }
+        } else {
+          console.log(`[Invite] ⚠️  No company record found for this user`);
         }
       } catch (err) {
-        console.warn('Failed to check/decrement communication counter:', err.message);
+        console.error(`[Invite] ⚠️  Error checking communication counter:`, err.message);
       }
     }
 
+    console.log(`[Invite] 💾 Creating invitation in database...`);
     const result = await pool.query(`
       INSERT INTO invitations(sender_id, receiver_id, message, status)
     VALUES($1, $2, $3, 'pending')
     RETURNING *
       `, [req.user.id, receiver_id, message]);
 
+    console.log(`[Invite] ✅ SUCCESS! Invitation created with ID: ${result.rows[0].id}`);
+    console.log(`[Invite] Invitation details:`, result.rows[0]);
+    console.log('═══════════════════════════════════════════════════════\n');
+
     res.status(201).json({ invitation: result.rows[0] });
   } catch (error) {
-    console.error('Send invitation error:', error);
+    console.error('[Invite] ❌ CRITICAL ERROR:', error);
+    console.error('[Invite] Error stack:', error.stack);
+    console.log('═══════════════════════════════════════════════════════\n');
     res.status(500).json({ error: 'Failed to send invitation' });
   }
 });
@@ -385,7 +441,17 @@ router.post('/:id/invite', authenticate, checkSubscription, async (req, res) => 
 // Get trainer's invitations (protected)
 router.get('/invitations/received', authenticate, async (req, res) => {
   try {
+    console.log('\n' + '█'.repeat(70));
+    console.log('█  FORCE DEBUG: FETCHING INVITATIONS');
+    console.log('█'.repeat(70));
+    console.log(`█  Logged-in User ID: ${req.user.id}`);
+    console.log(`█  User Role: "${req.user.role}"`);
+    console.log(`█  User Email: ${req.user.email}`);
+    console.log('█'.repeat(70) + '\n');
+    
     const { status, limit = 50, offset = 0 } = req.query;
+    
+    // FORCE FIX 1: Get ALL invitations for this user_id regardless of role
     let query = `
       SELECT i.*, u.first_name, u.last_name, u.email, c.company_name
       FROM invitations i
@@ -394,6 +460,7 @@ router.get('/invitations/received', authenticate, async (req, res) => {
       WHERE i.receiver_id = $1
       `;
     const params = [req.user.id];
+    
     if (status) {
       params.push(status);
       query += ` AND i.status = $${params.length} `;
@@ -401,61 +468,55 @@ router.get('/invitations/received', authenticate, async (req, res) => {
     query += ` ORDER BY i.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2} `;
     params.push(limit, offset);
 
+    console.log('🔍 EXECUTING QUERY:');
+    console.log('   SQL:', query.replace(/\s+/g, ' '));
+    console.log('   Params:', params);
+    console.log('');
+    
     const result = await pool.query(query, params);
-
-    // Return mock data if empty
-    if (result.rows.length === 0 && offset === 0) {
-      const mockInvitations = [
-        {
-          id: 1,
-          sender_id: 999,
-          receiver_id: req.user.id,
-          status: 'pending',
-          message: 'Nous aimerions collaborer avec vous pour notre prochain projet de formation.',
-          first_name: 'Ahmed',
-          last_name: 'Bouali',
-          email: 'ahmed@techsolutions.tn',
-          company_name: 'Tech Solutions Tunisie',
-          created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
-        },
-        {
-          id: 2,
-          sender_id: 998,
-          receiver_id: req.user.id,
-          status: 'pending',
-          message: 'Intéressé par vos services pour former nos équipes en développement web.',
-          first_name: 'Fatima',
-          last_name: 'Ben Hamza',
-          email: 'fatima@innovtech.tn',
-          company_name: 'InnovTech',
-          created_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000)
-        },
-        {
-          id: 3,
-          sender_id: 997,
-          receiver_id: req.user.id,
-          status: 'accepted',
-          message: 'Confirmation de collaboration pour la formation en cloud computing.',
-          first_name: 'Mohamed',
-          last_name: 'Slimen',
-          email: 'mohamed@cloudservices.tn',
-          company_name: 'Cloud Services TN',
-          created_at: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000)
-        }
-      ];
-      return res.json({ invitations: mockInvitations });
+    
+    console.log(`📊 QUERY RESULT: ${result.rows.length} row(s) returned from database\n`);
+    
+    // Return real data or empty array - NO MOCK DATA
+    if (result.rows.length > 0) {
+      console.log('✅ FOUND REAL INVITATIONS:');
+      result.rows.forEach((inv, index) => {
+        console.log(`\n   ${index + 1}. Invitation ID: ${inv.id}`);
+        console.log(`      From: ${inv.company_name || `${inv.first_name} ${inv.last_name}`} (${inv.email})`);
+        console.log(`      Status: ${inv.status}`);
+        console.log(`      Message: "${inv.message?.substring(0, 50)}..."`);
+        console.log(`      Created: ${inv.created_at}`);
+      });
+      console.log('\n✅ RETURNING REAL DATA TO FRONTEND');
+      console.log('█'.repeat(70) + '\n');
+    } else {
+      console.log('📭 NO INVITATIONS FOUND for this trainer');
+      console.log('✅ Returning empty array (no mock data)');
+      console.log('█'.repeat(70) + '\n');
     }
-
-    res.json({ invitations: result.rows });
+    
+    return res.json({ invitations: result.rows });
+    
   } catch (error) {
-    console.error('Get invitations error:', error);
-    res.status(500).json({ error: 'Failed to fetch invitations' });
+    console.error('\n' + '█'.repeat(70));
+    console.error('█  CRITICAL ERROR IN GET /invitations/received');
+    console.error('█'.repeat(70));
+    console.error('Error:', error);
+    console.error('Stack:', error.stack);
+    console.error('█'.repeat(70) + '\n');
+    
+    return res.status(500).json({ 
+      error: 'Failed to fetch invitations',
+      invitations: []
+    });
   }
 });
 
 // Get trainer's sent invitations (protected)
 router.get('/invitations/sent', authenticate, async (req, res) => {
   try {
+    console.log('\n[SENT INVITATIONS] Fetching for user:', req.user.id);
+    
     const { status, limit = 50, offset = 0 } = req.query;
     let query = `
       SELECT i.*, u.first_name, u.last_name, u.email, c.company_name
@@ -473,54 +534,16 @@ router.get('/invitations/sent', authenticate, async (req, res) => {
     params.push(limit, offset);
 
     const result = await pool.query(query, params);
-
-    // Return mock data if empty
-    if (result.rows.length === 0 && offset === 0) {
-      const mockInvitations = [
-        {
-          id: 101,
-          sender_id: req.user.id,
-          receiver_id: 888,
-          status: 'pending',
-          message: 'Souhaitez-vous collaborer sur une formation en machine learning?',
-          first_name: 'Karim',
-          last_name: 'Bennani',
-          email: 'karim@dataexperts.tn',
-          company_name: 'Data Experts Consulting',
-          created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000)
-        },
-        {
-          id: 102,
-          sender_id: req.user.id,
-          receiver_id: 887,
-          status: 'accepted',
-          message: 'Merci pour votre intérêt. Commençons par une première session.',
-          first_name: 'Leila',
-          last_name: 'Amor',
-          email: 'leila@devstudio.tn',
-          company_name: 'Dev Studio',
-          created_at: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
-        },
-        {
-          id: 103,
-          sender_id: req.user.id,
-          receiver_id: 886,
-          status: 'rejected',
-          message: 'Intéressé par une formation en cybersécurité pour votre équipe?',
-          first_name: 'Nabil',
-          last_name: 'Hamadi',
-          email: 'nabil@securetech.tn',
-          company_name: 'SecureTech Solutions',
-          created_at: new Date(Date.now() - 12 * 24 * 60 * 60 * 1000)
-        }
-      ];
-      return res.json({ invitations: mockInvitations });
+    
+    console.log(`[SENT INVITATIONS] Found ${result.rows.length} sent invitations`);
+    if (result.rows.length === 0) {
+      console.log('[SENT INVITATIONS] No sent invitations - returning empty array');
     }
 
     res.json({ invitations: result.rows });
   } catch (error) {
     console.error('Get sent invitations error:', error);
-    res.status(500).json({ error: 'Failed to fetch sent invitations' });
+    res.status(500).json({ error: 'Failed to fetch sent invitations', invitations: [] });
   }
 });
 
@@ -704,13 +727,25 @@ const ensureTrainerProfileColumns = async () => {
 const ensureDomainSuggestionsTable = async () => {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS domain_suggestions(
-                                                                    id SERIAL PRIMARY KEY,
-                                                                    trainer_id INTEGER NOT NULL REFERENCES trainers(id) ON DELETE CASCADE,
-                                                                    domain VARCHAR(255) NOT NULL,
-                                                                    description TEXT,
-                                                                    status VARCHAR(50) DEFAULT 'pending',
-                                                                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                                                                  )
+      id SERIAL PRIMARY KEY,
+      trainer_id INTEGER NOT NULL REFERENCES trainers(id) ON DELETE CASCADE,
+      domain VARCHAR(255) NOT NULL,
+      description TEXT,
+      status VARCHAR(50) DEFAULT 'pending',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+};
+
+// Ensure profile_views table exists
+const ensureProfileViewsTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS profile_views (
+      id SERIAL PRIMARY KEY,
+      viewer_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      viewed_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      viewed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
   `);
 };
 
@@ -839,15 +874,10 @@ router.put('/settings/visibility', authenticate, async (req, res) => {
 // Get profile views list and counters for authenticated trainer
 router.get('/profile/views', authenticate, async (req, res) => {
   try {
+    console.log('\n[PROFILE VIEWS] Fetching for user:', req.user.id);
+    
     // Ensure profile_views table exists
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS profile_views (
-        id SERIAL PRIMARY KEY,
-        viewer_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-        viewed_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
+    await ensureProfileViewsTable();
 
     // Fetch trainer user id (req.user.id is the user's id)
     const totalRes = await pool.query(
@@ -856,16 +886,17 @@ router.get('/profile/views', authenticate, async (req, res) => {
     );
 
     const monthlyRes = await pool.query(
-      `SELECT COUNT(*) FROM profile_views WHERE viewed_id = $1 AND created_at >= date_trunc('month', now())`,
+      `SELECT COUNT(*) FROM profile_views WHERE viewed_id = $1 AND viewed_at >= date_trunc('month', now())`,
       [req.user.id]
     );
 
     const viewsRes = await pool.query(
-      `SELECT pv.id, pv.created_at, u.id as viewer_user_id, u.first_name, u.last_name, u.email, u.role
+      `SELECT pv.id, pv.viewed_at as created_at, u.id as viewer_user_id, u.first_name, u.last_name, u.email, u.role, c.company_name
        FROM profile_views pv
        LEFT JOIN users u ON pv.viewer_id = u.id
+       LEFT JOIN companies c ON c.user_id = u.id
        WHERE pv.viewed_id = $1
-       ORDER BY pv.created_at DESC
+       ORDER BY pv.viewed_at DESC
        LIMIT 200`,
       [req.user.id]
     );
@@ -873,50 +904,16 @@ router.get('/profile/views', authenticate, async (req, res) => {
     const views = viewsRes.rows.map(v => ({
       id: v.id,
       viewerType: v.role || 'guest',
-      viewerName: v.first_name || v.email || 'Guest',
+      viewerName: v.company_name || v.first_name || v.email || 'Visiteur anonyme',
       date: v.created_at
     }));
 
-    let totalViews = parseInt(totalRes.rows[0].count, 10) || 0;
-    let monthlyViews = parseInt(monthlyRes.rows[0].count, 10) || 0;
+    const totalViews = parseInt(totalRes.rows[0].count, 10) || 0;
+    const monthlyViews = parseInt(monthlyRes.rows[0].count, 10) || 0;
 
-    // Return mock data if no real views exist
+    console.log(`[PROFILE VIEWS] Total: ${totalViews}, Monthly: ${monthlyViews}, Recent: ${views.length}`);
     if (views.length === 0) {
-      const mockViews = [
-        {
-          id: 201,
-          viewerType: 'company',
-          viewerName: 'Tech Solutions Tunisie',
-          date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000)
-        },
-        {
-          id: 202,
-          viewerType: 'company',
-          viewerName: 'InnovTech',
-          date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
-        },
-        {
-          id: 203,
-          viewerType: 'company',
-          viewerName: 'Cloud Services TN',
-          date: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000)
-        },
-        {
-          id: 204,
-          viewerType: 'company',
-          viewerName: 'Data Experts Consulting',
-          date: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000)
-        },
-        {
-          id: 205,
-          viewerType: 'guest',
-          viewerName: 'Guest User',
-          date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000)
-        }
-      ];
-      totalViews = 12;
-      monthlyViews = 12;
-      return res.json({ totalViews, monthlyViews, views: mockViews });
+      console.log('[PROFILE VIEWS] No profile views - returning empty array');
     }
 
     res.json({
@@ -926,15 +923,24 @@ router.get('/profile/views', authenticate, async (req, res) => {
     });
   } catch (error) {
     console.error('Get profile views error:', error);
-    res.status(500).json({ error: 'Failed to fetch profile views' });
+    res.status(500).json({ 
+      error: 'Failed to fetch profile views',
+      totalViews: 0,
+      monthlyViews: 0,
+      views: []
+    });
   }
 });
 
 // Get companies that viewed the trainer profile with counts
 router.get('/profile/views/companies', authenticate, async (req, res) => {
   try {
+    console.log('[Profile Views] 📊 Fetching companies viewing profile for user:', req.user.id);
+    
+    await ensureProfileViewsTable();
+
     const result = await pool.query(
-      `SELECT c.id as company_id, c.company_name, u.id as user_id, COUNT(*) as view_count, MAX(pv.created_at) as last_viewed
+      `SELECT c.id as company_id, c.company_name, u.id as user_id, COUNT(*) as view_count, MAX(pv.viewed_at) as last_viewed
        FROM profile_views pv
        JOIN users u ON pv.viewer_id = u.id
        JOIN companies c ON u.id = c.user_id
@@ -976,7 +982,7 @@ router.get('/profile/views/companies', authenticate, async (req, res) => {
     res.json({ companies: result.rows });
   } catch (error) {
     console.error('Get profile view companies error:', error);
-    res.status(500).json({ error: 'Failed to fetch company views' });
+    res.status(500).json({ error: 'Failed to fetch company views', details: error.message });
   }
 });
 

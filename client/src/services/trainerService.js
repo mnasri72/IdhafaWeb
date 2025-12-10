@@ -1,9 +1,4 @@
-import axios from 'axios';
-
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
-  withCredentials: true
-});
+import api from './api';
 
 // Visibility Settings
 export const getVisibilitySettings = () => api.get('/trainers/settings/visibility').then(r => r.data);
@@ -24,12 +19,29 @@ export const updateTrainerPhoto = (photo) => api.put('/trainers-profile/profile/
 export const updateProfileInfo = (payload) => api.put('/trainers-profile/profile/info', payload).then(r => r.data);
 
 // Invitations
-export const getInvitationsReceived = () => api.get('/trainers/invitations/received').then(r => r.data);
+export const getInvitationsReceived = async () => {
+  try {
+    console.log('[TrainerService] 🚀 Calling API: GET /api/trainers/invitations/received');
+    const response = await api.get('/trainers/invitations/received');
+    console.log('[TrainerService] ✅ API Response received:', response);
+    console.log('[TrainerService] 📊 Status:', response.status);
+    console.log('[TrainerService] 📦 Data:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('[TrainerService] ❌ API Call FAILED');
+    console.error('[TrainerService] Error:', error);
+    console.error('[TrainerService] Response:', error.response);
+    console.error('[TrainerService] Status:', error.response?.status);
+    console.error('[TrainerService] Data:', error.response?.data);
+    throw error;
+  }
+};
 export const respondInvitation = (id, status) => api.put(`/trainers/invitations/${id}/respond`, { status }).then(r => r.data);
 export const getInvitationsSent = () => api.get('/trainers/invitations/sent').then(r => r.data);
 
 // Profile Views
-export const getProfileViews = () => api.get('/trainers-profile/profile/views').then(r => r.data);
+export const getProfileViews = () => api.get('/trainers/profile/views').then(r => r.data);
+export const getProfileViewCompanies = () => api.get('/trainers/profile/views/companies').then(r => r.data);
 
 // Domain Suggestions
 export const submitDomainSuggestion = (domains) => api.post('/trainers/domain-suggestions', { domains }).then(r => r.data);
@@ -48,6 +60,7 @@ export default {
   getInvitationsReceived,
   respondInvitation,
   getProfileViews,
+  getProfileViewCompanies,
   submitDomainSuggestion,
   getDomainSuggestions
 };

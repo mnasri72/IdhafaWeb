@@ -21,16 +21,35 @@ const Interactions = () => {
   const loadAll = async () => {
     setLoading(true);
     try {
+      console.log('[Interactions] 📨 Fetching invitations...');
       const [rRec, rSent, rViews] = await Promise.all([
         getInvitationsReceived(),
         getInvitationsSent(),
         getProfileViews()
       ]);
+      
+      console.log('[Interactions] ✅ Raw API Response - Received:', rRec);
+      console.log('[Interactions] ✅ Raw API Response - Sent:', rSent);
+      console.log('[Interactions] 📊 Received invitations count:', rRec.invitations?.length || 0);
+      console.log('[Interactions] 📊 Sent invitations count:', rSent.invitations?.length || 0);
+      
+      if (rRec.invitations && rRec.invitations.length > 0) {
+        console.log('[Interactions] 📧 First invitation details:', rRec.invitations[0]);
+        console.log('[Interactions] 🏢 Companies:', rRec.invitations.map(inv => inv.company_name || `${inv.first_name} ${inv.last_name}`));
+      } else {
+        console.warn('[Interactions] ⚠️ No invitations received - check if backend is returning mock data');
+      }
+      
       setReceived(rRec.invitations || []);
       setSent(rSent.invitations || []);
       setViews(rViews || { totalViews: 0, monthlyViews: 0, views: [] });
+      
+      // Emit event to notify dashboard to refresh metrics
+      console.log('[Interactions] 📢 Emitting interactions:updated event');
+      window.dispatchEvent(new CustomEvent('interactions:updated'));
     } catch (err) {
-      console.error('Failed to load interactions', err);
+      console.error('[Interactions] ❌ Failed to load interactions', err);
+      console.error('[Interactions] Error details:', err.response?.data || err.message);
       toast.show('Erreur lors du chargement des interactions', 'error');
     } finally {
       setLoading(false);
@@ -41,6 +60,11 @@ const Interactions = () => {
     try {
       await respondInvitation(id, status);
       toast.show(`Invitation ${status === 'accepted' ? 'acceptée' : 'refusée'}`, 'success');
+      
+      // Emit event to notify dashboard to refresh metrics (pending count will change)
+      console.log('[Interactions] 📢 Emitting invitation:responded event');
+      window.dispatchEvent(new CustomEvent('invitation:responded', { detail: { status } }));
+      
       // refresh lists
       await loadAll();
     } catch (err) {
@@ -63,25 +87,74 @@ const Interactions = () => {
 
         {activeTab === 'received' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Debug Info (remove in production) */}
+            {process.env.NODE_ENV === 'development' && (
+              <div className="col-span-full bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs">
+                <strong>🔍 Debug Info:</strong> Invitations loaded: {received.length} | 
+                Check browser console for detailed logs
+              </div>
+            )}
             {received.length === 0 && <Card>Aucune invitation reçue.</Card>}
             {received.map(inv => (
               <Card key={inv.id}>
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="text-sm text-gray-600">{inv.company_name || `${inv.first_name} ${inv.last_name}`}</div>
-                    <div className="font-semibold">{inv.message || 'Invitation'}</div>
-                    <div className="text-xs text-gray-400 mt-2">{new Date(inv.created_at).toLocaleString()}</div>
+                <div className="space-y-3">
+                  {/* Company/Sender Info */}
+                  <div className="flex items-center gap-2">
+                    <div className="w-10 h-10 bg-gradient-to-br from-violet-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold">
+                      {inv.company_name ? inv.company_name[0] : (inv.first_name?.[0] || '?')}
+                    </div>
+                    <div>
+                      <div className="font-bold text-lg text-gray-900">
+                        {inv.company_name || `${inv.first_name || ''} ${inv.last_name || ''}`}
+                      </div>
+                      <div className="text-xs text-gray-500">{inv.email}</div>
+                    </div>
                   </div>
-                  <div className="flex flex-col gap-2">
-                    {inv.status === 'pending' && (
-                      <>
-                        <button onClick={() => handleRespond(inv.id, 'accepted')} className="px-3 py-2 bg-green-600 text-white rounded">Accepter</button>
-                        <button onClick={() => handleRespond(inv.id, 'rejected')} className="px-3 py-2 bg-red-600 text-white rounded">Refuser</button>
-                      </>
-                    )}
-                    {inv.status !== 'pending' && (
-                      <span className="text-sm text-gray-600">Statut: {inv.status}</span>
-                    )}
+
+                  {/* Message */}
+                  <div className="bg-gray-50 p-3 rounded-lg border border-gray-100">
+                    <div className="text-sm font-medium text-gray-700 mb-1">Message:</div>
+                    <div className="text-gray-900">{inv.message || 'Invitation à collaborer'}</div>
+                  </div>
+
+                  {/* Date and Actions */}
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs text-gray-400">
+                      {new Date(inv.created_at).toLocaleDateString('fr-FR', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })}
+                    </div>
+                    <div className="flex gap-2">
+                      {inv.status === 'pending' && (
+                        <>
+                          <button 
+                            onClick={() => handleRespond(inv.id, 'accepted')} 
+                            className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
+                          >
+                            ✓ Accepter
+                          </button>
+                          <button 
+                            onClick={() => handleRespond(inv.id, 'rejected')} 
+                            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
+                          >
+                            ✗ Refuser
+                          </button>
+                        </>
+                      )}
+                      {inv.status !== 'pending' && (
+                        <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+                          inv.status === 'accepted' 
+                            ? 'bg-green-100 text-green-700' 
+                            : 'bg-red-100 text-red-700'
+                        }`}>
+                          {inv.status === 'accepted' ? '✓ Acceptée' : '✗ Refusée'}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </Card>
