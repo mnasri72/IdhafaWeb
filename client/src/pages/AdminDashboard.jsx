@@ -1143,6 +1143,7 @@ const AdminDashboard = () => {
                               <th className="px-4 py-3 text-left text-sm font-semibold">Société</th>
                               <th className="px-4 py-3 text-left text-sm font-semibold">Référence</th>
                               <th className="px-4 py-3 text-left text-sm font-semibold">Pack</th>
+                              <th className="px-4 py-3 text-left text-sm font-semibold">Méthode</th>
                               <th className="px-4 py-3 text-left text-sm font-semibold">Montant</th>
                               <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
                               <th className="px-4 py-3 text-left text-sm font-semibold">Créée le</th>
@@ -1151,13 +1152,19 @@ const AdminDashboard = () => {
                           </thead>
                           <tbody className="divide-y">
                             {orders.length === 0 ? (
-                              <tr><td className="px-4 py-6 text-center" colSpan={8}>Aucune commande trouvée.</td></tr>
+                              <tr><td className="px-4 py-6 text-center" colSpan={9}>Aucune commande trouvée.</td></tr>
                             ) : orders.map(order => (
                               <tr key={order.id} className="hover:bg-gray-50">
                                 <td className="px-4 py-3 text-sm">{order.id}</td>
                                 <td className="px-4 py-3 text-sm">{order.company_name || order.company?.name || order.company_domain || '—'}</td>
                                 <td className="px-4 py-3 text-sm">{order.order_reference}</td>
                                 <td className="px-4 py-3 text-sm">{order.pack_name}</td>
+                                <td className="px-4 py-3 text-sm">
+                                  {order.payment_method === 'carte' ?
+                                    <span className="px-2 py-1 bg-purple-100 text-purple-800 rounded text-xs">Carte</span> :
+                                    <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">Virement</span>
+                                  }
+                                </td>
                                 <td className="px-4 py-3 text-sm">{order.amount ? `${order.amount} DT` : '—'}</td>
                                 <td className="px-4 py-3 text-sm capitalize">{order.status || 'pending'}</td>
                                 <td className="px-4 py-3 text-sm">{order.created_at ? new Date(order.created_at).toLocaleString('fr-FR') : '—'}</td>

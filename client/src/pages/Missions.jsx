@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { BASE_URL } from '../services/api';
+import api from '../services/api';
+import BuyCreditsModal from '../components/BuyCreditsModal';
 
 const Missions = () => {
   const navigate = useNavigate();
@@ -12,8 +12,10 @@ const Missions = () => {
   const [userPlan, setUserPlan] = useState('free');
   const [selectedMission, setSelectedMission] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [showBuyCreditsModal, setShowBuyCreditsModal] = useState(false);
   const [modalLoading, setModalLoading] = useState(false);
   const [missionCount, setMissionCount] = useState(0);
+  const [credits, setCredits] = useState(0);
   const [publishedMissions, setPublishedMissions] = useState([]);
   const [formData, setFormData] = useState({
     title: '',
@@ -39,13 +41,14 @@ const Missions = () => {
     fetchMissions();
     if (user && isCompany) {
       fetchCompanyMissionCount();
+      fetchCompanyProfile();
     }
   }, [user, isCompany]);
 
   const fetchMissions = async () => {
     try {
       setLoading(true);
-      const response = await axios.get(`${BASE_URL}/api/missions`);
+      const response = await api.get('/missions');
       const missionsData = response.data.missions || [];
       setMissions(missionsData);
       setUserPlan(response.data.userPlan);
@@ -67,7 +70,7 @@ const Missions = () => {
 
   const fetchCompanyMissionCount = async () => {
     try {
-      const response = await axios.get(`${BASE_URL}/api/missions/my-missions`);
+      const response = await api.get('/missions/company/my-missions');
       setMissionCount(response.data.missionCount || 0);
       setUserPlan(response.data.userPlan || 'free');
     } catch (error) {
@@ -75,18 +78,23 @@ const Missions = () => {
     }
   };
 
+  const fetchCompanyProfile = async () => {
+    try {
+      const res = await api.get('/companies/profile');
+      const c = res.data.company || res.data;
+      setCredits(c.credits || 0);
+    } catch (e) {
+      console.error('Failed to fetch company profile for credits:', e);
+    }
+  };
+
   const handlePublishMission = async (e) => {
     e.preventDefault();
-
-    if (userPlan === 'free' && missionCount >= 1) {
-      alert('Vous avez atteint la limite de missions gratuites (1 mission). Passez à Premium pour publier des missions illimitées.');
-      return;
-    }
 
     try {
       const tagsArray = formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag);
 
-      await axios.post(`${BASE_URL}/api/missions`, {
+      await api.post('/missions', {
         ...formData,
         tags: tagsArray
       });
@@ -104,10 +112,16 @@ const Missions = () => {
       });
       fetchMissions();
       fetchCompanyMissionCount();
+      fetchCompanyProfile();
     } catch (error) {
       console.error('Failed to publish mission:', error);
       if (error.response?.status === 403) {
-        alert(error.response.data.error || 'Vous avez atteint la limite de missions gratuites. Passez à Premium pour publier plus de missions.');
+        if (error.response.data.requiresCredits) {
+          alert(error.response.data.message || 'Solde insuffisant.');
+          setShowBuyCreditsModal(true);
+        } else {
+          alert(error.response.data.error || 'Erreur d\'autorisation.');
+        }
       } else {
         alert('Erreur lors de la publication de la mission');
       }
@@ -115,12 +129,7 @@ const Missions = () => {
   };
 
   const handleOpenPublishModal = () => {
-    if (userPlan === 'free' && missionCount >= 1) {
-      if (confirm('Vous avez atteint la limite de missions gratuites (1 mission). Voulez-vous passer à Premium pour publier des missions illimitées ?')) {
-        navigate('/abonnement');
-      }
-      return;
-    }
+    // Removed legacy limit check
     setShowPublishModal(true);
   };
 
@@ -137,7 +146,7 @@ const Missions = () => {
     try {
       setModalLoading(true);
       setShowModal(true);
-      const response = await axios.get(`${BASE_URL}/api/missions/${mission.id}`);
+      const response = await api.get(`/missions/${mission.id}`);
       setSelectedMission(response.data.mission);
     } catch (error) {
       console.error('Failed to fetch mission details:', error);
@@ -259,17 +268,30 @@ const Missions = () => {
                 </div>
               </div>
             )}
+
+            {/* Company Credits Stat */}
+            {isCompany && (
+              <div className="mt-8 ml-4 inline-flex items-center px-6 py-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xl cursor-pointer hover:bg-white/20 transition-all" onClick={() => setShowBuyCreditsModal(true)}>
+                <div className="w-10 h-10 bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl flex items-center justify-center shadow-lg mr-4">
+                  <span className="text-xl">🪙</span>
+                </div>
+                <div className="text-left">
+                  <div className="text-2xl font-black text-white">{credits}</div>
+                  <div className="text-xs font-medium text-orange-100">Crédits (Recharger)</div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Wave */}
         <div className="absolute bottom-0 left-0 right-0">
           <svg className="w-full h-20 md:h-32" viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
-            <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient3)"/>
+            <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient3)" />
             <defs>
               <linearGradient id="wave-gradient3" x1="720" y1="0" x2="720" y2="120" gradientUnits="userSpaceOnUse">
-                <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1"/>
-                <stop offset="1" stopColor="rgb(248 250 252)"/>
+                <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1" />
+                <stop offset="1" stopColor="rgb(248 250 252)" />
               </linearGradient>
             </defs>
           </svg>
@@ -354,161 +376,161 @@ const Missions = () => {
             </div>
           ) : (
             <>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {missions
-                .slice((pagination.page - 1) * pagination.limit, pagination.page * pagination.limit)
-                .map((mission) => {
-                const shouldBlur = mission.isBlurred;
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {missions
+                  .slice((pagination.page - 1) * pagination.limit, pagination.page * pagination.limit)
+                  .map((mission) => {
+                    const shouldBlur = mission.isBlurred;
 
-                return (
-                  <div
-                    key={mission.id}
-                    onClick={() => handleMissionClick(mission)}
-                    className={`group bg-white/80 backdrop-blur-xl rounded-3xl border-2 border-orange-100/50 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:border-orange-300 transition-all duration-500 cursor-pointer overflow-hidden relative ${shouldBlur ? 'relative' : ''}`}
-                  >
-                    {/* Blur Overlay */}
-                    {shouldBlur && (
-                      <div className="absolute inset-0 bg-white/60 backdrop-blur-md z-20 flex items-center justify-center">
-                        <div className="text-center p-8">
-                          <div className="w-20 h-20 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-2xl">
-                            <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                            </svg>
+                    return (
+                      <div
+                        key={mission.id}
+                        onClick={() => handleMissionClick(mission)}
+                        className={`group bg-white/80 backdrop-blur-xl rounded-3xl border-2 border-orange-100/50 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:border-orange-300 transition-all duration-500 cursor-pointer overflow-hidden relative ${shouldBlur ? 'relative' : ''}`}
+                      >
+                        {/* Blur Overlay */}
+                        {shouldBlur && (
+                          <div className="absolute inset-0 bg-white/60 backdrop-blur-md z-20 flex items-center justify-center">
+                            <div className="text-center p-8">
+                              <div className="w-20 h-20 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-2xl">
+                                <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                </svg>
+                              </div>
+                              <h3 className="text-2xl font-black text-gray-900 mb-3">
+                                Premium Requis
+                              </h3>
+                              <p className="text-gray-600 text-base mb-6">
+                                Passez à Premium pour voir cette mission
+                              </p>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate('/abonnement');
+                                }}
+                                className="px-8 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black hover:shadow-xl transition-all transform hover:scale-105"
+                              >
+                                Débloquer
+                              </button>
+                            </div>
                           </div>
-                          <h3 className="text-2xl font-black text-gray-900 mb-3">
-                            Premium Requis
+                        )}
+
+                        {/* Card Content */}
+                        <div className={`p-7 ${shouldBlur ? 'filter blur-sm' : ''}`}>
+                          {/* Company Logo/Icon */}
+                          <div className="flex items-start justify-between mb-6">
+                            {mission.logo_url ? (
+                              <img
+                                src={mission.logo_url}
+                                alt={mission.company_name}
+                                className="w-16 h-16 rounded-2xl object-cover shadow-lg ring-2 ring-orange-100"
+                              />
+                            ) : (
+                              <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl flex items-center justify-center text-white text-3xl shadow-lg">
+                                🏢
+                              </div>
+                            )}
+                            {mission.is_remote && (
+                              <span className="px-4 py-2 bg-emerald-100 text-emerald-700 rounded-xl text-sm font-black border-2 border-emerald-200">
+                                🌍 Remote
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Mission Title */}
+                          <h3 className="text-2xl font-black text-gray-900 mb-3 line-clamp-2 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-orange-600 group-hover:to-amber-600 transition-all">
+                            {mission.title}
                           </h3>
-                          <p className="text-gray-600 text-base mb-6">
-                            Passez à Premium pour voir cette mission
+
+                          {/* Company Name */}
+                          <p className="text-lg text-orange-600 font-black mb-4">
+                            {mission.company_name}
                           </p>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate('/abonnement');
-                            }}
-                            className="px-8 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black hover:shadow-xl transition-all transform hover:scale-105"
-                          >
-                            Débloquer
+
+                          {/* Description */}
+                          <p className="text-gray-600 text-base mb-6 line-clamp-3 leading-relaxed">
+                            {mission.description}
+                          </p>
+
+                          {/* Location */}
+                          {mission.location && (
+                            <div className="flex items-center text-gray-500 mb-5">
+                              <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center mr-3">
+                                <svg className="w-4 h-4 text-orange-600" fill="currentColor" viewBox="0 0 20 20">
+                                  <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+                                </svg>
+                              </div>
+                              <span className="font-semibold">{mission.location}</span>
+                            </div>
+                          )}
+
+                          {/* Tags */}
+                          {mission.tags && mission.tags.length > 0 && (
+                            <div className="flex flex-wrap gap-2 mb-6">
+                              {mission.tags.slice(0, 3).map((tag, idx) => (
+                                <span
+                                  key={idx}
+                                  className="px-3 py-1.5 bg-orange-50 text-orange-700 rounded-xl text-sm font-bold border border-orange-200"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                              {mission.tags.length > 3 && (
+                                <span className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-xl text-sm font-bold">
+                                  +{mission.tags.length - 3}
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          {/* View Details Button */}
+                          <button className="w-full px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black hover:from-orange-700 hover:to-amber-700 transition-all text-base shadow-xl shadow-orange-200 hover:shadow-2xl hover:shadow-orange-300 transform hover:scale-105">
+                            Voir les détails
                           </button>
                         </div>
                       </div>
-                    )}
-
-                    {/* Card Content */}
-                    <div className={`p-7 ${shouldBlur ? 'filter blur-sm' : ''}`}>
-                      {/* Company Logo/Icon */}
-                      <div className="flex items-start justify-between mb-6">
-                        {mission.logo_url ? (
-                          <img
-                            src={mission.logo_url}
-                            alt={mission.company_name}
-                            className="w-16 h-16 rounded-2xl object-cover shadow-lg ring-2 ring-orange-100"
-                          />
-                        ) : (
-                          <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl flex items-center justify-center text-white text-3xl shadow-lg">
-                            🏢
-                          </div>
-                        )}
-                        {mission.is_remote && (
-                          <span className="px-4 py-2 bg-emerald-100 text-emerald-700 rounded-xl text-sm font-black border-2 border-emerald-200">
-                            🌍 Remote
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Mission Title */}
-                      <h3 className="text-2xl font-black text-gray-900 mb-3 line-clamp-2 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-orange-600 group-hover:to-amber-600 transition-all">
-                        {mission.title}
-                      </h3>
-
-                      {/* Company Name */}
-                      <p className="text-lg text-orange-600 font-black mb-4">
-                        {mission.company_name}
-                      </p>
-
-                      {/* Description */}
-                      <p className="text-gray-600 text-base mb-6 line-clamp-3 leading-relaxed">
-                        {mission.description}
-                      </p>
-
-                      {/* Location */}
-                      {mission.location && (
-                        <div className="flex items-center text-gray-500 mb-5">
-                          <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center mr-3">
-                            <svg className="w-4 h-4 text-orange-600" fill="currentColor" viewBox="0 0 20 20">
-                              <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                            </svg>
-                          </div>
-                          <span className="font-semibold">{mission.location}</span>
-                        </div>
-                      )}
-
-                      {/* Tags */}
-                      {mission.tags && mission.tags.length > 0 && (
-                        <div className="flex flex-wrap gap-2 mb-6">
-                          {mission.tags.slice(0, 3).map((tag, idx) => (
-                            <span
-                              key={idx}
-                              className="px-3 py-1.5 bg-orange-50 text-orange-700 rounded-xl text-sm font-bold border border-orange-200"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                          {mission.tags.length > 3 && (
-                            <span className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-xl text-sm font-bold">
-                              +{mission.tags.length - 3}
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      {/* View Details Button */}
-                      <button className="w-full px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black hover:from-orange-700 hover:to-amber-700 transition-all text-base shadow-xl shadow-orange-200 hover:shadow-2xl hover:shadow-orange-300 transform hover:scale-105">
-                        Voir les détails
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Simplified Pagination */}
-            {pagination.totalPages > 1 && (
-              <div className="mt-16 flex flex-col items-center gap-6">
-                {/* Page Info */}
-                <div className="px-8 py-4 bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border-2 border-orange-200">
-                  <p className="text-gray-700 font-bold text-lg">
-                    Page <span className="text-3xl font-black bg-gradient-to-r from-orange-600 to-amber-600 bg-clip-text text-transparent mx-2">{pagination.page}</span> 
-                    sur <span className="text-3xl font-black bg-gradient-to-r from-orange-600 to-amber-600 bg-clip-text text-transparent mx-2">{pagination.totalPages}</span>
-                  </p>
-                </div>
-
-                {/* Navigation Buttons */}
-                <div className="flex items-center gap-4">
-                  <button
-                    onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
-                    disabled={pagination.page === 1}
-                    className="group px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white font-black rounded-2xl shadow-xl shadow-orange-300 hover:shadow-2xl hover:shadow-orange-400 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3"
-                  >
-                    <svg className="w-6 h-6 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M15 19l-7-7 7-7" />
-                    </svg>
-                    <span className="text-lg">Précédent</span>
-                  </button>
-
-                  <button
-                    onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
-                    disabled={pagination.page === pagination.totalPages}
-                    className="group px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white font-black rounded-2xl shadow-xl shadow-orange-300 hover:shadow-2xl hover:shadow-orange-400 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3"
-                  >
-                    <span className="text-lg">Suivant</span>
-                    <svg className="w-6 h-6 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </button>
-                </div>
+                    );
+                  })}
               </div>
-            )}
+
+              {/* Simplified Pagination */}
+              {pagination.totalPages > 1 && (
+                <div className="mt-16 flex flex-col items-center gap-6">
+                  {/* Page Info */}
+                  <div className="px-8 py-4 bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border-2 border-orange-200">
+                    <p className="text-gray-700 font-bold text-lg">
+                      Page <span className="text-3xl font-black bg-gradient-to-r from-orange-600 to-amber-600 bg-clip-text text-transparent mx-2">{pagination.page}</span>
+                      sur <span className="text-3xl font-black bg-gradient-to-r from-orange-600 to-amber-600 bg-clip-text text-transparent mx-2">{pagination.totalPages}</span>
+                    </p>
+                  </div>
+
+                  {/* Navigation Buttons */}
+                  <div className="flex items-center gap-4">
+                    <button
+                      onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+                      disabled={pagination.page === 1}
+                      className="group px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white font-black rounded-2xl shadow-xl shadow-orange-300 hover:shadow-2xl hover:shadow-orange-400 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3"
+                    >
+                      <svg className="w-6 h-6 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M15 19l-7-7 7-7" />
+                      </svg>
+                      <span className="text-lg">Précédent</span>
+                    </button>
+
+                    <button
+                      onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
+                      disabled={pagination.page === pagination.totalPages}
+                      className="group px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white font-black rounded-2xl shadow-xl shadow-orange-300 hover:shadow-2xl hover:shadow-orange-400 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3"
+                    >
+                      <span className="text-lg">Suivant</span>
+                      <svg className="w-6 h-6 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              )}
             </>
           )
         )}
@@ -876,6 +898,17 @@ const Missions = () => {
             )}
           </div>
         </div>
+      )}
+
+      {/* Buy Credits Modal */}
+      {showBuyCreditsModal && (
+        <BuyCreditsModal
+          onClose={() => setShowBuyCreditsModal(false)}
+          onSuccess={() => {
+            fetchCompanyMissionCount();
+            // Maybe retry publish?
+          }}
+        />
       )}
     </div>
   );

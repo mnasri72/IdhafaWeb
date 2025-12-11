@@ -39,6 +39,12 @@ router.post('/subscription/finalize-offline', authenticate, async (req, res) => 
     await ensureCompaniesTable();
     await ensureCompanyOrdersTable();
 
+    // Ensure columns exist
+    try {
+      await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS credit_amount INTEGER');
+      await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS payment_method VARCHAR(50)');
+    } catch (e) { console.log('Columns likely exist'); }
+
     if (req.user.role !== 'company') {
       return res.status(403).json({ error: 'Only companies can finalize orders' });
     }
@@ -50,33 +56,67 @@ router.post('/subscription/finalize-offline', authenticate, async (req, res) => 
     }
     const company = companyRes.rows[0];
 
+    const { packType, creditAmount, paymentMethod = 'virement' } = req.body; // 'subscription' or 'credits'
+
     // Create order
     const orderReference = generateOrderReference();
-    const packName = 'Pack Standard Annuel';
-    const amount = 100.00;
+    let packName = 'Pack Standard Annuel';
+    let amount = 100.00;
+    let finalCreditAmount = 0;
+
+    // Credit packs logic
+    if (packType === 'credits') {
+      finalCreditAmount = parseInt(creditAmount);
+      if (creditAmount == 250) {
+        packName = 'Pack 250 Crédits';
+        amount = 100.00;
+      } else if (creditAmount == 500) {
+        packName = 'Pack 500 Crédits';
+        amount = 180.00;
+      } else if (creditAmount == 1000) {
+        packName = 'Pack 1000 Crédits';
+        amount = 250.00;
+      } else {
+        return res.status(400).json({ error: 'Invalid credit amount' });
+      }
+    }
+
     const orderRes = await pool.query(
-      `INSERT INTO company_orders (company_id, order_reference, pack_name, amount)
-       VALUES ($1, $2, $3, $4) RETURNING *`,
-      [company.id, orderReference, packName, amount]
+      `INSERT INTO company_orders (company_id, order_reference, pack_name, amount, credit_amount, payment_method)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [company.id, orderReference, packName, amount, finalCreditAmount, paymentMethod]
     );
 
     // Send email with RIB and order reference
     const rib = process.env.RIB_BANCAIRE || 'RIB: 123 456 789 00000000000 - Banque: AL-IDHAFA';
-    const mailOptions = {
-      to: company.email_1 || company.email || req.user.email,
-      subject: 'Confirmation de Commande - Paiement par Virement Bancaire',
-      html: `
-        <div style="font-family: Arial,sans-serif;max-width:600px;margin:0 auto;">
-          <h2 style="color:#4F46E5;">Confirmation de Commande</h2>
-          <p>Bonjour ${company.company_name},</p>
-          <p>Votre commande pour le <b>Pack Standard Annuel</b> (100 DT) a bien été enregistrée.</p>
-          <p><b>Référence de commande :</b> <span style="color:#4F46E5;">${orderReference}</span></p>
+    let emailSubject = 'Confirmation de Commande';
+    let paymentInstructions = '';
+
+    if (paymentMethod === 'virement') {
+      emailSubject += ' - Paiement par Virement Bancaire';
+      paymentInstructions = `
           <p>Merci d'effectuer le virement sur le compte suivant :</p>
           <div style="background:#F3F4F6;padding:16px;border-radius:8px;margin:16px 0;">
             <b>${rib}</b>
           </div>
           <p>Merci d'indiquer la référence de commande dans le motif du virement.</p>
-          <p>Votre accès illimité sera activé dès réception du paiement.</p>
+        `;
+    } else {
+      emailSubject += ' - Paiement par Carte';
+      paymentInstructions = `<p>Votre paiement par carte est en cours de validation.</p>`;
+    }
+
+    const mailOptions = {
+      to: company.email_1 || company.email || req.user.email,
+      subject: emailSubject,
+      html: `
+        <div style="font-family: Arial,sans-serif;max-width:600px;margin:0 auto;">
+          <h2 style="color:#4F46E5;">Confirmation de Commande</h2>
+          <p>Bonjour ${company.company_name},</p>
+          <p>Votre commande pour le <b>${packName}</b> (${amount} DT) a bien été enregistrée.</p>
+          <p><b>Référence de commande :</b> <span style="color:#4F46E5;">${orderReference}</span></p>
+          ${paymentInstructions}
+          <p>Vos crédits ou votre accès seront activés dès validation du paiement par l'administrateur.</p>
           <hr/>
           <p style="font-size:12px;color:#888;">AL-IDHAFA - Plateforme de Formation</p>
         </div>
@@ -84,10 +124,51 @@ router.post('/subscription/finalize-offline', authenticate, async (req, res) => 
     };
     await sendMail(mailOptions);
 
+    // REMOVED AUTO-ADD CREDITS LOGIC - Now strictly requires admin validation
+
     res.json({ success: true, order: orderRes.rows[0], reference: orderReference });
   } catch (error) {
     console.error('Error finalizing offline payment:', error);
     res.status(500).json({ error: 'Erreur lors de la finalisation de la commande' });
+  }
+});
+
+// Get credit history
+router.get('/credits/history', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const companyRes = await pool.query('SELECT id, credits FROM companies WHERE user_id = $1', [req.user.id]);
+    if (companyRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+    const company = companyRes.rows[0];
+
+    // Create table if not exists (handling migration timing issues primarily)
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS credit_transactions (
+        id SERIAL PRIMARY KEY,
+        company_id INTEGER REFERENCES companies(id) ON DELETE CASCADE,
+        amount INTEGER NOT NULL,
+        description VARCHAR(255) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    const historyRes = await pool.query(
+      'SELECT * FROM credit_transactions WHERE company_id = $1 ORDER BY created_at DESC',
+      [company.id]
+    );
+
+    res.json({
+      credits: company.credits,
+      history: historyRes.rows
+    });
+  } catch (error) {
+    console.error('Error fetching credit history:', error);
+    res.status(500).json({ error: 'Failed to fetch credit history' });
   }
 });
 

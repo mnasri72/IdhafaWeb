@@ -17,8 +17,7 @@ router.get('/', authenticate, authorize('trainer', 'company'), async (req, res) 
       [req.user.id]
     );
 
-    const isPremium = userResult.rows[0]?.subscription_status === 'premium' ||
-      userResult.rows[0]?.subscription_status === 'active';
+    const isPremium = userResult.rows[0]?.subscription_status === 'premium';
 
     // Get all missions with company info
     const missionsQuery = `
@@ -56,10 +55,25 @@ router.get('/', authenticate, authorize('trainer', 'company'), async (req, res) 
 
     // Apply blur logic for free users (trainers and companies)
     const missions = missionsResult.rows.map((mission, index) => {
+      // Fix logo URL port if present or handle relative paths
+      let fixedLogoUrl = mission.logo_url;
+      if (fixedLogoUrl) {
+        if (fixedLogoUrl.includes('http://localhost:5000')) {
+          fixedLogoUrl = fixedLogoUrl.replace('http://localhost:5000', 'http://localhost:6002');
+        } else if (fixedLogoUrl.startsWith('/')) {
+          fixedLogoUrl = `http://localhost:6002${fixedLogoUrl}`;
+        }
+      }
+
+      const fixedMission = {
+        ...mission,
+        logo_url: fixedLogoUrl
+      };
+
       const globalIndex = offset + index;
       if (!isPremium && globalIndex >= 5) {
         return {
-          ...mission,
+          ...fixedMission,
           isBlurred: true,
           description: mission.description?.substring(0, 100) + '...',
           requirements: null,
@@ -67,7 +81,7 @@ router.get('/', authenticate, authorize('trainer', 'company'), async (req, res) 
         };
       }
       return {
-        ...mission,
+        ...fixedMission,
         isBlurred: false
       };
     });
@@ -127,6 +141,15 @@ router.get('/:id', authenticate, authorize('trainer', 'company'), async (req, re
 
     const mission = missionResult.rows[0];
 
+    // Fix logo URL port if present or handle relative paths
+    if (mission.logo_url) {
+      if (mission.logo_url.includes('http://localhost:5000')) {
+        mission.logo_url = mission.logo_url.replace('http://localhost:5000', 'http://localhost:6002');
+      } else if (mission.logo_url.startsWith('/')) {
+        mission.logo_url = `http://localhost:6002${mission.logo_url}`;
+      }
+    }
+
     // Check if this is beyond the 5-mission limit for free users
     const positionQuery = `
       SELECT COUNT(*) as position
@@ -173,7 +196,7 @@ router.post('/',
 
       // Get company info
       const companyResult = await pool.query(
-        'SELECT id FROM companies WHERE user_id = $1',
+        'SELECT id, credits FROM companies WHERE user_id = $1',
         [req.user.id]
       );
 
@@ -181,7 +204,8 @@ router.post('/',
         return res.status(404).json({ error: 'Company profile not found' });
       }
 
-      const companyId = companyResult.rows[0].id;
+      const company = companyResult.rows[0];
+      const companyId = company.id;
 
       // Check user's subscription status
       const userResult = await pool.query(
@@ -189,26 +213,32 @@ router.post('/',
         [req.user.id]
       );
 
-      const isPremium = userResult.rows[0]?.subscription_status === 'premium' ||
-        userResult.rows[0]?.subscription_status === 'active';
+      const isPremium = userResult.rows[0]?.subscription_status === 'premium';
+
+      console.log(`[DEBUG] Mission Create: User ${req.user.id}, Status=${userResult.rows[0]?.subscription_status}, IsPremium=${isPremium}`);
 
       // Check limits based on plan
       if (!isPremium) {
-        // Free plan: Max 1 active mission total
-        const countResult = await pool.query(
-          'SELECT COUNT(*) FROM missions WHERE company_id = $1 AND status = $2',
-          [companyId, 'active']
-        );
+        // Free plan: Deduct 5 credits per mission
+        const credits = company.credits || 0; // Default 50 from DB
 
-        const existingMissions = parseInt(countResult.rows[0].count);
-
-        if (existingMissions >= 1) {
+        if (credits < 5) {
           return res.status(403).json({
-            error: 'Mission limit reached',
-            message: 'Free plan allows only 1 active mission. Upgrade to Premium for unlimited missions.',
-            requiresUpgrade: true
+            error: 'Insufficient credits',
+            message: 'Solde insuffisant. Vous avez besoin de 5 crédits pour publier une mission.',
+            requiresCredits: true
           });
         }
+
+        // Deduct credits
+        console.log(`[DEBUG] Deducting 5 credits for Mission. Company ${companyId}, Current Credits: ${credits}`);
+        await pool.query('UPDATE companies SET credits = credits - 5 WHERE id = $1', [companyId]);
+
+        // Log transaction
+        await pool.query(
+          'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, -5, $2)',
+          [companyId, 'Publication mission']
+        );
       } else {
         // Premium plan: Max 5 missions per day
         const todayStart = new Date();
@@ -396,8 +426,23 @@ router.get('/company/my-missions', authenticate, authorize('company'), async (re
 
     const activeMissionsCount = missionsResult.rows.filter(m => m.status === 'active').length;
 
+    const missions = missionsResult.rows.map(mission => {
+      let fixedLogoUrl = mission.logo_url;
+      if (fixedLogoUrl) {
+        if (fixedLogoUrl.includes('http://localhost:5000')) {
+          fixedLogoUrl = fixedLogoUrl.replace('http://localhost:5000', 'http://localhost:6002');
+        } else if (fixedLogoUrl.startsWith('/')) {
+          fixedLogoUrl = `http://localhost:6002${fixedLogoUrl}`;
+        }
+      }
+      return {
+        ...mission,
+        logo_url: fixedLogoUrl
+      };
+    });
+
     res.json({
-      missions: missionsResult.rows,
+      missions: missions,
       userPlan: isPremium ? 'premium' : 'free',
       canCreateMore: isPremium || activeMissionsCount < 1,
       activeMissionsCount,

@@ -1,110 +1,77 @@
 
 import pool from './src/config/database.js';
+import jwt from 'jsonwebtoken';
+import pg from 'pg';
+import dotenv from 'dotenv';
+dotenv.config();
 
-async function reproduceIssue() {
+async function runReproduction() {
     try {
-        console.log('Starting reproduction script...');
-
-        // 1. Create a dummy user and trainer for testing
-        const email = `test_repro_${Date.now()}@example.com`;
-        const userResult = await pool.query(
-            `INSERT INTO users (email, password, first_name, last_name, role, is_approved)
-       VALUES ($1, 'password', 'Test', 'Repro', 'trainer', true)
-       RETURNING id`,
-            [email]
-        );
-        const userId = userResult.rows[0].id;
-        console.log(`Created test user with ID: ${userId}`);
-
-        // Create trainer profile
-        await pool.query(
-            `INSERT INTO trainers (user_id, availability_status)
-       VALUES ($1, 'available')`,
-            [userId]
-        );
-        console.log('Created trainer profile');
-
-        // 2. Simulate PUT /profile with a visible specialty
-        const specialtiesDetailsVisible = [
-            { name: 'VisibleSpec', visible: true },
-            { name: 'HiddenSpec', visible: false }
-        ];
-
-        // Logic from trainers_profile.js
-        const visibleSpecialties = specialtiesDetailsVisible
-            .filter(s => s.visible)
-            .map(s => s.name);
-
-        const specialtiesDetailsJson = JSON.stringify(specialtiesDetailsVisible);
-
-        console.log('Updating with:', { visibleSpecialties, specialtiesDetailsJson });
-
-        await pool.query(
-            `UPDATE trainers 
-         SET specialties = $1::TEXT[],
-             specialties_details = $2::JSONB
-         WHERE user_id = $3`,
-            [visibleSpecialties, specialtiesDetailsJson, userId]
-        );
-
-        // 3. Verify the update
-        const check1 = await pool.query(
-            'SELECT specialties, specialties_details FROM trainers WHERE user_id = $1',
-            [userId]
-        );
-        console.log('Check 1 (VisibleSpec should be in specialties):', check1.rows[0].specialties);
-
-        if (!check1.rows[0].specialties.includes('VisibleSpec') || check1.rows[0].specialties.includes('HiddenSpec')) {
-            console.error('FAIL: Backend logic failed to update specialties correctly (Check 1)');
-        } else {
-            console.log('PASS: Check 1 passed');
+        // 1. Get User
+        // Find ANY company user to test with
+        const userRes = await pool.query("SELECT * FROM users WHERE role = 'company' LIMIT 1");
+        if (userRes.rows.length === 0) {
+            console.log('No company user found');
+            process.exit(1);
         }
+        const user = userRes.rows[0];
+        console.log(`Using company user: ${user.email} (ID: ${user.id})`);
 
-        // 4. Simulate PUT /profile making VisibleSpec hidden
-        const specialtiesDetailsHidden = [
-            { name: 'VisibleSpec', visible: false },
-            { name: 'HiddenSpec', visible: false }
-        ];
+        // 2. Generate Token
+        // This relies on the secret being 'your_jwt_secret' or process.env.JWT_SECRET matching server.
+        const secret = process.env.JWT_SECRET || 'your_jwt_secret';
+        const token = jwt.sign({ id: user.id, role: user.role }, secret, { expiresIn: '1h' });
+        console.log('Generated Token with secret:', secret);
 
-        const visibleSpecialties2 = specialtiesDetailsHidden
-            .filter(s => s.visible)
-            .map(s => s.name);
+        // Helper for fetch
+        const apiRequest = async (url, method, body = null) => {
+            try {
+                const options = {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    }
+                };
+                if (body) options.body = JSON.stringify(body);
 
-        const specialtiesDetailsJson2 = JSON.stringify(specialtiesDetailsHidden);
+                const response = await fetch(url, options);
+                let text = '';
+                try {
+                    text = await response.text();
+                } catch (e) { }
 
-        console.log('Updating with (all hidden):', { visibleSpecialties2, specialtiesDetailsJson2 });
+                let data = {};
+                try {
+                    data = JSON.parse(text);
+                } catch (e) { data = { text }; }
 
-        await pool.query(
-            `UPDATE trainers 
-         SET specialties = $1::TEXT[],
-             specialties_details = $2::JSONB
-         WHERE user_id = $3`,
-            [visibleSpecialties2, specialtiesDetailsJson2, userId]
-        );
+                console.log(`${method} ${url} -> Status: ${response.status}`);
+                if (response.status >= 400) {
+                    console.log('Error Body:', data);
+                }
+            } catch (err) {
+                console.log(`Fetch Error: ${err.message}`);
+            }
+        };
 
-        // 5. Verify the update
-        const check2 = await pool.query(
-            'SELECT specialties, specialties_details FROM trainers WHERE user_id = $1',
-            [userId]
-        );
-        console.log('Check 2 (specialties should be empty/null):', check2.rows[0].specialties);
+        // 3. Hit Trainer Endpoint
+        console.log('--- Testing Trainer View ---');
+        await apiRequest('http://localhost:5000/api/trainers/1', 'GET');
 
-        if (check2.rows[0].specialties && check2.rows[0].specialties.length > 0) {
-            console.error('FAIL: Backend logic failed to update specialties correctly (Check 2)');
-        } else {
-            console.log('PASS: Check 2 passed');
-        }
+        // 4. Hit Mission Publish Endpoint
+        console.log('--- Testing Mission Publish ---');
+        await apiRequest('http://localhost:5000/api/missions', 'POST', {
+            title: 'Debug Mission ' + Date.now(),
+            description: 'Testing credit deduction',
+            is_remote: true
+        });
 
-        // Cleanup
-        await pool.query('DELETE FROM trainers WHERE user_id = $1', [userId]);
-        await pool.query('DELETE FROM users WHERE id = $1', [userId]);
-        console.log('Cleanup done');
-
-    } catch (error) {
-        console.error('Error:', error);
+    } catch (err) {
+        console.error('Script Error:', err);
     } finally {
-        await pool.end();
+        pool.end();
     }
 }
 
-reproduceIssue();
+runReproduction();

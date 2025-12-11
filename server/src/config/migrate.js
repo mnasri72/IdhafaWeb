@@ -355,6 +355,33 @@ const runMigrations = async () => {
     console.log('✓ Database migrations completed!');
 
     // Run collaboration system migrations
+    // Migration: Add credits to companies
+    try {
+      await pool.query(`
+        ALTER TABLE companies
+        ADD COLUMN IF NOT EXISTS credits INTEGER DEFAULT 50
+      `);
+      console.log('✓ Added credits column to companies table');
+    } catch (err) {
+      console.log('Note: credits column check:', err.message.substring(0, 100));
+    }
+
+    // Migration: Create credit_transactions table
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS credit_transactions (
+          id SERIAL PRIMARY KEY,
+          company_id INTEGER REFERENCES companies(id) ON DELETE CASCADE,
+          amount INTEGER NOT NULL,
+          description VARCHAR(255) NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created credit_transactions table');
+    } catch (err) {
+      console.log('Note: credit_transactions table check:', err.message.substring(0, 100));
+    }
+
     await runCollaborationMigrations();
 
     // Run notifications system migrations

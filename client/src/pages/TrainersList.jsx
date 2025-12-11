@@ -9,8 +9,13 @@ import SendCollaborationRequestModal from '../components/SendCollaborationReques
 import { useToast } from '../components/ToastContext';
 import AutocompleteInput from '../components/AutocompleteInput';
 
+import BuyCreditsModal from '../components/BuyCreditsModal';
+
 const TrainersList = () => {
   const { user } = useAuth();
+  const [showBuyCreditsModal, setShowBuyCreditsModal] = useState(false);
+  const [credits, setCredits] = useState(0);
+
   const [companyLimits, setCompanyLimits] = useState({
     consultationsRestantesFormateurDetail: 10,
     communicationsRestantesFormateur: 10
@@ -76,17 +81,19 @@ const TrainersList = () => {
 
   const fetchCompanyLimits = async () => {
     try {
-      const res = await fetch('/api/companies/profile', {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-      });
-      const data = await res.json();
-      const c = data.company || data;
+      const res = await api.get('/companies/profile');
+      const c = res.data.company || res.data;
       setCompanyLimits({
         consultationsRestantesFormateurDetail: c.consultations_restantes_formateur_detail ?? 0,
         communicationsRestantesFormateur: c.communications_restantes_formateur ?? 0
       });
+      setCredits(c.credits || 0);
     } catch (e) {
+      console.error('Failed to fetch company limits:', e);
       setCompanyLimits({ consultationsRestantesFormateurDetail: 0, communicationsRestantesFormateur: 0 });
+      // Don't reset credits to 0 on error if we had a value, or maybe we should? 
+      // safer to keep previous or 0.
+      setCredits(prev => prev || 0);
     }
   };
 
@@ -122,6 +129,10 @@ const TrainersList = () => {
       toast.show('Erreur lors de la modification des favoris', 'error');
     }
   };
+
+
+
+
 
   useEffect(() => {
     if (trainers.length > 0) {
@@ -200,7 +211,9 @@ const TrainersList = () => {
   };
 
   const openTrainerProfile = async (trainerId) => {
+    console.log('Opening trainer profile for:', trainerId);
     try {
+      // 1. Get trainer details (this triggers deduction on backend if applicable)
       const response = await trainersAPI.getById(trainerId);
 
       if (!response.data.reviews) {
@@ -213,11 +226,17 @@ const TrainersList = () => {
 
       if (accessInfo.unlockedWithFreeView) {
         toast.show(`Profil débloqué! ${accessInfo.freeViewsRemaining} consultations gratuites restantes`, 'success');
-        fetchTrainers();
+      }
+
+      // 2. Refresh credits immediately to reflect deduction
+      if (user?.role === 'company') {
+        console.log('Refreshing company credits...');
+        await fetchCompanyLimits();
       }
 
       setShowModal(true);
 
+      // 3. Track view in history
       if (user && user.role === 'company') {
         try {
           await api.post('/history/trainers/view', { trainerId });
@@ -235,6 +254,9 @@ const TrainersList = () => {
           window.location.href = '/login';
         } else if (errorData.requiresSubscription) {
           toast.show(errorData.message || 'Abonnement requis pour voir ce profil', 'error');
+        } else if (errorData.accessDeniedReason && errorData.accessDeniedReason.includes('Solde insuffisant')) {
+          toast.show(errorData.accessDeniedReason, 'error');
+          setShowBuyCreditsModal(true);
         } else {
           toast.show(errorData.message || 'Accès refusé', 'error');
         }
@@ -333,6 +355,19 @@ const TrainersList = () => {
                 </div>
               </div>
             </div>
+
+            {/* Company Credits Stat */}
+            {user?.role === 'company' && (
+              <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md px-6 py-4 rounded-2xl border border-white/20 shadow-xl cursor-pointer hover:bg-white/20 transition-all" onClick={() => setShowBuyCreditsModal(true)}>
+                <div className="w-14 h-14 bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl flex items-center justify-center shadow-lg">
+                  <span className="text-2xl">🪙</span>
+                </div>
+                <div className="text-left">
+                  <div className="text-3xl font-black text-white">{credits}</div>
+                  <div className="text-sm font-medium text-blue-200">Crédits (Recharger)</div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -723,20 +758,20 @@ const TrainersList = () => {
                               {trainer.availability_status && (
                                 <div className="flex items-center gap-3 text-sm">
                                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${trainer.availability_status === 'available'
-                                      ? 'bg-emerald-100'
-                                      : trainer.availability_status === 'unavailable'
-                                        ? 'bg-rose-100'
-                                        : trainer.availability_status === 'busy'
-                                          ? 'bg-amber-100'
-                                          : 'bg-slate-100'
+                                    ? 'bg-emerald-100'
+                                    : trainer.availability_status === 'unavailable'
+                                      ? 'bg-rose-100'
+                                      : trainer.availability_status === 'busy'
+                                        ? 'bg-amber-100'
+                                        : 'bg-slate-100'
                                     }`}>
                                     <span className={`text-lg ${trainer.availability_status === 'available'
-                                        ? 'text-emerald-600'
-                                        : trainer.availability_status === 'unavailable'
-                                          ? 'text-rose-600'
-                                          : trainer.availability_status === 'busy'
-                                            ? 'text-amber-600'
-                                            : 'text-slate-600'
+                                      ? 'text-emerald-600'
+                                      : trainer.availability_status === 'unavailable'
+                                        ? 'text-rose-600'
+                                        : trainer.availability_status === 'busy'
+                                          ? 'text-amber-600'
+                                          : 'text-slate-600'
                                       }`}>
                                       {trainer.availability_status === 'available' ? '●' :
                                         trainer.availability_status === 'unavailable' ? '○' :
@@ -744,12 +779,12 @@ const TrainersList = () => {
                                     </span>
                                   </div>
                                   <span className={`font-semibold ${trainer.availability_status === 'available'
-                                      ? 'text-emerald-700'
-                                      : trainer.availability_status === 'unavailable'
-                                        ? 'text-rose-700'
-                                        : trainer.availability_status === 'busy'
-                                          ? 'text-amber-700'
-                                          : 'text-slate-600'
+                                    ? 'text-emerald-700'
+                                    : trainer.availability_status === 'unavailable'
+                                      ? 'text-rose-700'
+                                      : trainer.availability_status === 'busy'
+                                        ? 'text-amber-700'
+                                        : 'text-slate-600'
                                     }`}>
                                     {trainer.availability_status === 'available' ? 'Disponible' :
                                       trainer.availability_status === 'unavailable' ? 'Non disponible' :
@@ -914,59 +949,76 @@ const TrainersList = () => {
       </div>
 
       {/* Modals */}
-      {showModal && selectedTrainer && (
-        <TrainerProfileModal
-          trainer={selectedTrainer.trainer}
-          documents={selectedTrainer.trainer.documents}
-          reviews={selectedTrainer.reviews}
-          privacySettings={{
-            showEmail: selectedTrainer.trainer.show_email,
-            showPhone: selectedTrainer.trainer.show_phone,
-            showPhoto: selectedTrainer.trainer.show_photo,
-            showRating: selectedTrainer.trainer.show_rating,
-            showAvailability: selectedTrainer.trainer.show_availability,
-            showHourlyRate: selectedTrainer.trainer.show_hourly_rate,
-            showReviews: selectedTrainer.trainer.show_reviews,
-            showInstagram: selectedTrainer.trainer.show_instagram,
-            showFacebook: selectedTrainer.trainer.show_facebook,
-            showLinkedin: selectedTrainer.trainer.show_linkedin,
-            showWhatsapp: selectedTrainer.trainer.show_whatsapp,
-            showYearsExperience: selectedTrainer.trainer.show_years_experience,
-            showProfessionalStatus: selectedTrainer.trainer.show_professional_status,
-            showCity: selectedTrainer.trainer.show_city,
-            showDomainFocus: selectedTrainer.trainer.show_domain_focus,
-            showPortfolio: selectedTrainer.trainer.show_portfolio,
-          }}
-          onClose={() => {
-            setShowModal(false);
-            setSelectedTrainer(null);
-          }}
-        />
-      )}
+      {
+        showModal && selectedTrainer && (
+          <TrainerProfileModal
+            trainer={selectedTrainer.trainer}
+            documents={selectedTrainer.trainer.documents}
+            reviews={selectedTrainer.reviews}
+            privacySettings={{
+              showEmail: selectedTrainer.trainer.show_email,
+              showPhone: selectedTrainer.trainer.show_phone,
+              showPhoto: selectedTrainer.trainer.show_photo,
+              showRating: selectedTrainer.trainer.show_rating,
+              showAvailability: selectedTrainer.trainer.show_availability,
+              showHourlyRate: selectedTrainer.trainer.show_hourly_rate,
+              showReviews: selectedTrainer.trainer.show_reviews,
+              showInstagram: selectedTrainer.trainer.show_instagram,
+              showFacebook: selectedTrainer.trainer.show_facebook,
+              showLinkedin: selectedTrainer.trainer.show_linkedin,
+              showWhatsapp: selectedTrainer.trainer.show_whatsapp,
+              showYearsExperience: selectedTrainer.trainer.show_years_experience,
+              showProfessionalStatus: selectedTrainer.trainer.show_professional_status,
+              showCity: selectedTrainer.trainer.show_city,
+              showDomainFocus: selectedTrainer.trainer.show_domain_focus,
+              showPortfolio: selectedTrainer.trainer.show_portfolio,
+            }}
+            onClose={() => {
+              setShowModal(false);
+              setSelectedTrainer(null);
+            }}
+          />
+        )
+      }
 
-      {showLockedModal && selectedTrainer && (
-        <LockedTrainerProfileModal
-          trainer={selectedTrainer.trainer || selectedTrainer}
-          onClose={() => {
-            setShowLockedModal(false);
-            setSelectedTrainer(null);
-          }}
-        />
-      )}
+      {
+        showLockedModal && selectedTrainer && (
+          <LockedTrainerProfileModal
+            trainer={selectedTrainer.trainer || selectedTrainer}
+            onClose={() => {
+              setShowLockedModal(false);
+              setSelectedTrainer(null);
+            }}
+          />
+        )
+      }
 
-      {showCollaborationModal && selectedTrainer && (
-        <SendCollaborationRequestModal
-          trainer={selectedTrainer}
-          onClose={() => {
-            setShowCollaborationModal(false);
-            setSelectedTrainer(null);
-          }}
-          onSuccess={() => {
-            toast.show('Demande envoyée avec succès!', 'success');
-          }}
-        />
-      )}
-    </div>
+      {
+        showCollaborationModal && selectedTrainer && (
+          <SendCollaborationRequestModal
+            trainer={selectedTrainer}
+            onClose={() => {
+              setShowCollaborationModal(false);
+              setSelectedTrainer(null);
+            }}
+            onSuccess={() => {
+              toast.show('Demande envoyée avec succès!', 'success');
+            }}
+          />
+        )
+      }
+      {/* Buy Credits Modal */}
+      {
+        showBuyCreditsModal && (
+          <BuyCreditsModal
+            onClose={() => setShowBuyCreditsModal(false)}
+            onSuccess={() => {
+              fetchCompanyLimits();
+            }}
+          />
+        )
+      }
+    </div >
   );
 };
 
