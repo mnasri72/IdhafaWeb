@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useToast } from './ToastContext';
 import api from '../services/api';
+import { getInvitationsReceived, getProfileViewCompanies } from '../services/trainerService';
 
 const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
   const toast = useToast();
@@ -12,9 +13,29 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
     companiesVisited: 0
   });
   const [refreshing, setRefreshing] = useState(false);
+  const [detailsModal, setDetailsModal] = useState({
+    isOpen: false,
+    type: null, // 'invitations' or 'companies'
+    data: [],
+    loading: false
+  });
 
   useEffect(() => {
     loadMetrics();
+    
+    // Listen for updates from invitations/interactions
+    const handleRefreshMetrics = () => {
+      console.log('📊 [Dashboard] Refreshing metrics due to interaction update');
+      loadMetrics();
+    };
+    
+    window.addEventListener('interactions:updated', handleRefreshMetrics);
+    window.addEventListener('invitation:responded', handleRefreshMetrics);
+    
+    return () => {
+      window.removeEventListener('interactions:updated', handleRefreshMetrics);
+      window.removeEventListener('invitation:responded', handleRefreshMetrics);
+    };
   }, []);
 
   const loadMetrics = async () => {
@@ -55,7 +76,43 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
     }
   };
 
-  const MetricCard = ({ icon, label, value, description, color = 'purple' }) => {
+  const handleCardClick = async (type) => {
+    if (type === 'invitations') {
+      try {
+        setDetailsModal({ isOpen: true, type: 'invitations', data: [], loading: true });
+        const data = await getInvitationsReceived();
+        // Filter for pending only if we want to match the "En Attente" card, 
+        // but the user said "show a detailed list of all invitations received". 
+        // The card says "Invitations en Attente".
+        // Let's filter pending for the modal list initially or show all?
+        // User said: "detailed list of all invitations received". So I'll show all but highlight pending.
+        setDetailsModal({ isOpen: true, type: 'invitations', data: data.invitations || [], loading: false });
+      } catch (error) {
+        toast.show('Erreur lors du chargement des invitations', 'error');
+        setDetailsModal({ isOpen: false, type: null, data: [], loading: false });
+      }
+    } else if (type === 'companies') {
+      try {
+        setDetailsModal({ isOpen: true, type: 'companies', data: [], loading: true });
+        const data = await getProfileViewCompanies();
+        setDetailsModal({ isOpen: true, type: 'companies', data: data.companies || [], loading: false });
+      } catch (error) {
+        console.error('Error fetching companies:', error);
+        if (error.response) {
+            console.error('Response data:', error.response.data);
+            console.error('Response status:', error.response.status);
+        }
+        toast.show('Erreur lors du chargement des entreprises', 'error');
+        setDetailsModal({ isOpen: false, type: null, data: [], loading: false });
+      }
+    }
+  };
+
+  const closeDetailsModal = () => {
+    setDetailsModal({ isOpen: false, type: null, data: [], loading: false });
+  };
+
+  const MetricCard = ({ icon, label, value, description, color = 'purple', onClick, clickable = false }) => {
     const colorClasses = {
       purple: 'from-purple-50 to-purple-100 border-purple-200',
       blue: 'from-blue-50 to-blue-100 border-blue-200',
@@ -78,7 +135,10 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
     };
 
     return (
-      <div className={`bg-gradient-to-br ${colorClasses[color]} border rounded-lg p-6 flex items-center gap-4 transition-all hover:shadow-lg`}>
+      <div 
+        onClick={onClick}
+        className={`bg-gradient-to-br ${colorClasses[color]} border rounded-lg p-6 flex items-center gap-4 transition-all hover:shadow-lg ${clickable ? 'cursor-pointer transform hover:-translate-y-1' : ''}`}
+      >
         <div className={`${iconBgClasses[color]} rounded-lg p-4 text-3xl flex items-center justify-center min-w-fit`}>
           {icon}
         </div>
@@ -135,13 +195,17 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
             value={metrics.pendingInvitations}
             description="Demandes de formation en attente"
             color="orange"
+            clickable={true}
+            onClick={() => handleCardClick('invitations')}
           />
           <MetricCard
             icon="🏢"
             label="Entreprises Consultées"
             value={metrics.companiesVisited}
-            description="Entreprises avec lesquelles vous avez interagi"
+            description="Entreprises qui ont consulté votre profil"
             color="purple"
+            clickable={true}
+            onClick={() => handleCardClick('companies')}
           />
         </div>
       )}
@@ -193,6 +257,106 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
           ⚙️ Améliorer Mon Profil
         </button>
       </div>
+
+      {/* Details Modal */}
+      {detailsModal.isOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col animate-fadeIn">
+            <div className="flex items-center justify-between p-6 border-b">
+              <h3 className="text-xl font-bold text-gray-900">
+                {detailsModal.type === 'invitations' ? '📬 Invitations Reçues' : '🏢 Entreprises qui ont consulté votre profil'}
+              </h3>
+              <button 
+                onClick={closeDetailsModal}
+                className="text-gray-400 hover:text-gray-600 text-2xl"
+              >
+                &times;
+              </button>
+            </div>
+            
+            <div className="p-6 overflow-y-auto flex-1">
+              {detailsModal.loading ? (
+                <div className="flex flex-col items-center justify-center py-12">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+                  <p className="mt-4 text-gray-500">Chargement des données...</p>
+                </div>
+              ) : detailsModal.data.length === 0 ? (
+                <div className="text-center py-12 text-gray-500">
+                  <p className="text-lg">Aucune donnée disponible</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {detailsModal.type === 'invitations' ? (
+                    detailsModal.data.map((invitation) => (
+                      <div key={invitation.id} className="border rounded-lg p-4 hover:bg-gray-50 transition-colors">
+                        <div className="flex justify-between items-start mb-2">
+                          <div>
+                            <span className={`inline-block px-2 py-1 rounded text-xs font-semibold mb-2 ${
+                              invitation.status === 'pending' ? 'bg-orange-100 text-orange-800' :
+                              invitation.status === 'accepted' ? 'bg-green-100 text-green-800' :
+                              'bg-red-100 text-red-800'
+                            }`}>
+                              {invitation.status === 'pending' ? 'En Attente' :
+                               invitation.status === 'accepted' ? 'Acceptée' : 'Rejetée'}
+                            </span>
+                            <h4 className="font-bold text-gray-900">{invitation.company_name || 'Entreprise Inconnue'}</h4>
+                          </div>
+                          <span className="text-xs text-gray-500">
+                            {new Date(invitation.created_at).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <p className="text-gray-600 text-sm bg-gray-50 p-3 rounded italic border-l-4 border-gray-300">
+                          {invitation.message || "Aucun message"}
+                        </p>
+                        <div className="mt-3 flex justify-end">
+                           <button 
+                             onClick={() => {
+                               setActiveTab('interactions');
+                               closeDetailsModal();
+                             }}
+                             className="text-sm text-purple-600 font-semibold hover:underline"
+                           >
+                             Gérer cette invitation →
+                           </button>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    detailsModal.data.map((company) => (
+                      <div key={company.company_id} className="flex items-center justify-between border-b pb-4 last:border-0 hover:bg-gray-50 p-2 rounded transition-colors">
+                        <div className="flex items-center gap-4">
+                          <div className="bg-purple-100 text-purple-700 h-10 w-10 rounded-full flex items-center justify-center font-bold">
+                            {company.company_name ? company.company_name.substring(0, 1).toUpperCase() : '?'}
+                          </div>
+                          <div>
+                            <h4 className="font-bold text-gray-900">{company.company_name}</h4>
+                            <p className="text-sm text-gray-500">
+                              Dernière visite : {new Date(company.last_viewed).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span className="block text-2xl font-bold text-gray-900">{company.view_count}</span>
+                          <span className="text-xs text-gray-500 uppercase font-semibold">Vues</span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+            
+            <div className="border-t p-4 bg-gray-50 rounded-b-xl flex justify-end">
+              <button 
+                onClick={closeDetailsModal}
+                className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg font-semibold transition-colors"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

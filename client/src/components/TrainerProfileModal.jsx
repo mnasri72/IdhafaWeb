@@ -92,13 +92,50 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
   };
 
   const handleSendInvitation = async () => {
+    console.log('═══════════════════════════════════════════════════════');
+    console.log('[Frontend] 📨 SEND INVITATION BUTTON CLICKED');
+    console.log('═══════════════════════════════════════════════════════');
+    console.log('[Frontend] Trainer ID:', trainer.id);
+    console.log('[Frontend] Trainer Name:', trainer.first_name, trainer.last_name);
+    console.log('[Frontend] Message:', inviteMessage);
+    console.log('[Frontend] Message length:', inviteMessage?.length || 0);
+    
+    if (!inviteMessage || !inviteMessage.trim()) {
+      console.warn('[Frontend] ⚠️  Empty message detected!');
+      toast.show('Veuillez écrire un message', 'error');
+      return;
+    }
+    
     setLoading(true);
     try {
-      await trainersAPI.invite(trainer.id, inviteMessage);
-      toast.show('Invitation envoyée avec succès!', 'success');
+      console.log('[Frontend] 🚀 Calling trainersAPI.invite()...');
+      console.log('[Frontend] API Call: POST /trainers/' + trainer.id + '/invite');
+      
+      const response = await trainersAPI.invite(trainer.id, inviteMessage);
+      
+      console.log('[Frontend] ✅ API Response received:', response);
+      console.log('[Frontend] Response data:', response.data);
+      
+      const successMessage = response.data.message || 'Invitation envoyée avec succès!';
+      console.log('[Frontend] Success message:', successMessage);
+      console.log('═══════════════════════════════════════════════════════\n');
+      
+      toast.show(successMessage, 'success');
       setShowInviteForm(false);
       setInviteMessage('');
     } catch (error) {
+      console.error('[Frontend] ❌ INVITATION SEND FAILED');
+      console.error('[Frontend] Error object:', error);
+      console.error('[Frontend] Error response:', error.response);
+      console.error('[Frontend] Error message:', error.message);
+      
+      if (error.response) {
+        console.error('[Frontend] Status code:', error.response.status);
+        console.error('[Frontend] Error data:', error.response.data);
+        console.error('[Frontend] Error text:', error.response.data?.error);
+      }
+      console.log('═══════════════════════════════════════════════════════\n');
+      
       toast.show(error.response?.data?.error || 'Échec de l\'envoi de l\'invitation', 'error');
     } finally {
       setLoading(false);
