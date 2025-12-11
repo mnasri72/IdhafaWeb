@@ -43,6 +43,10 @@ router.post('/subscription/finalize-offline', authenticate, async (req, res) => 
     try {
       await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS credit_amount INTEGER');
       await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS payment_method VARCHAR(50)');
+
+      // Referral System Columns
+      await pool.query('ALTER TABLE companies ADD COLUMN IF NOT EXISTS referral_code VARCHAR(50) UNIQUE');
+      await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by INTEGER'); // Stores company_id
     } catch (e) { console.log('Columns likely exist'); }
 
     if (req.user.role !== 'company') {
@@ -841,6 +845,47 @@ router.put('/abonnement', authenticate, async (req, res) => {
   }
 });
 
+
+
+// Get referral stats
+router.get('/referral-stats', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can check referral stats' });
+    }
+
+    const companyRes = await pool.query('SELECT id, referral_code FROM companies WHERE user_id = $1', [req.user.id]);
+    if (companyRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+    const company = companyRes.rows[0];
+
+    // Ensure referral code exists
+    if (!company.referral_code) {
+      const newCode = 'REF-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+      await pool.query('UPDATE companies SET referral_code = $1 WHERE id = $2', [newCode, company.id]);
+      company.referral_code = newCode;
+    }
+
+    const statsRes = await pool.query(
+      `SELECT COUNT(*) as referral_count, 
+              COALESCE(SUM(amount), 0) as total_credits_earned
+       FROM credit_transactions
+       WHERE company_id = $1 AND description LIKE 'Referral bonus%'`,
+      [company.id]
+    );
+
+    res.json({
+      referral_code: company.referral_code,
+      referral_count: parseInt(statsRes.rows[0].referral_count),
+      total_credits_earned: parseInt(statsRes.rows[0].total_credits_earned)
+    });
+  } catch (error) {
+    console.error('Error fetching referral stats:', error);
+    res.status(500).json({ error: 'Failed to fetch referral stats' });
+  }
+});
+
 // Get company public profile by ID
 router.get('/:id', authenticate, async (req, res) => {
   try {
@@ -873,6 +918,51 @@ router.get('/:id', authenticate, async (req, res) => {
   } catch (error) {
     console.error('Error fetching company details:', error);
     res.status(500).json({ error: 'Failed to fetch company details' });
+  }
+});
+
+// Get referral stats
+router.get('/referral-stats', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can check referral stats' });
+    }
+
+    const companyRes = await pool.query('SELECT id, referral_code FROM companies WHERE user_id = $1', [req.user.id]);
+    if (companyRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+    const company = companyRes.rows[0];
+
+    // Ensure referral code exists
+    if (!company.referral_code) {
+      const newCode = 'REF-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+      await pool.query('UPDATE companies SET referral_code = $1 WHERE id = $2', [newCode, company.id]);
+      company.referral_code = newCode;
+    }
+
+    // Count referrals
+    const referralsRes = await pool.query(
+      `SELECT COUNT(*) as count FROM users WHERE referred_by = $1`,
+      [company.id]
+    );
+
+    // Calculate total earned credits from referrals (10 per referral)
+    // We can also query credit_transactions for precise history
+    const earningsRes = await pool.query(
+      `SELECT COALESCE(SUM(amount), 0) as total FROM credit_transactions 
+       WHERE company_id = $1 AND description LIKE 'Parrainage%'`,
+      [company.id]
+    );
+
+    res.json({
+      referral_code: company.referral_code,
+      total_referrals: parseInt(referralsRes.rows[0].count),
+      earned_credits: parseInt(earningsRes.rows[0].total)
+    });
+  } catch (error) {
+    console.error('Referral stats error:', error);
+    res.status(500).json({ error: 'Failed to fetch referral stats' });
   }
 });
 

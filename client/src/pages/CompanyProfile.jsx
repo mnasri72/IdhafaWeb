@@ -40,8 +40,15 @@ const CompanyProfile = () => {
     responsibleEmail: '',
     responsibleTitle: '',
     responsibleEmail: '',
+    responsibleEmail: '',
     responsiblePhone: '',
     credits: 0 // Added credits
+  });
+
+  const [referralStats, setReferralStats] = useState({
+    referral_code: '',
+    total_referrals: 0,
+    earned_credits: 0
   });
 
   // Helper: is unlimited access
@@ -103,6 +110,14 @@ const CompanyProfile = () => {
 
       const consultationResponse = await api.get('/companies/consultation-requests');
       setSubmittedRequests(consultationResponse.data.requests || []);
+
+      // Load Referral Stats
+      try {
+        const referralResponse = await api.get('/companies/referral-stats');
+        setReferralStats(referralResponse.data);
+      } catch (e) {
+        console.error('Failed to load referral stats', e);
+      }
     } catch (error) {
       console.error('Failed to load company data:', error);
     }
@@ -345,26 +360,71 @@ const CompanyProfile = () => {
       <div className="container mx-auto px-4 py-12">
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Sidebar (left) */}
-          <aside className="w-full lg:w-64 bg-white rounded-lg shadow p-4">
-            <nav className="space-y-2">
-              {[
-                { id: 'company', label: 'Informations', icon: '🏢' },
-                { id: 'trainers', label: 'Formateurs', icon: '👨‍🏫' },
-                { id: 'trainings', label: 'Formations', icon: '📚' },
-                { id: 'consultation', label: 'Consultation', icon: '💼' },
-                { id: 'history', label: 'Historique', icon: '📜' }
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${activeTab === tab.id ? 'bg-indigo-50 text-indigo-700 font-semibold' : 'text-gray-700 hover:bg-gray-50'
-                    }`}
-                >
-                  <span className="text-lg">{tab.icon}</span>
-                  <span>{tab.label}</span>
-                </button>
-              ))}
-            </nav>
+          <aside className="w-full lg:w-64 space-y-6">
+            {/* Referral Widget */}
+            <div className="bg-gradient-to-br from-violet-600 to-indigo-700 rounded-xl p-4 text-white shadow-lg">
+              <h3 className="font-bold text-lg mb-2 flex items-center gap-2">
+                🎁 Parrainage
+              </h3>
+              <p className="text-indigo-100 text-xs mb-3">
+                Invitez des formateurs et gagnez <span className="font-bold text-white">10 crédits</span> par inscription !
+              </p>
+
+              <div className="bg-white/10 rounded-lg p-2 mb-3 border border-white/20">
+                <p className="text-xs text-indigo-200 mb-1">Votre lien unique</p>
+                <div className="flex items-center gap-2">
+                  <input
+                    readOnly
+                    value={`${window.location.origin}/register?ref=${referralStats.referral_code || '...'}`}
+                    className="bg-transparent text-xs text-white w-full outline-none font-mono truncate cursor-pointer"
+                    onClick={(e) => e.target.select()}
+                  />
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(`${window.location.origin}/register?ref=${referralStats.referral_code}`);
+                      toast.show('Lien copié !', 'success');
+                    }}
+                    className="text-white hover:text-indigo-200 hover:bg-white/20 p-1 rounded transition"
+                    title="Copier"
+                  >
+                    📋
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex justify-between items-center text-sm border-t border-white/10 pt-3">
+                <div>
+                  <div className="text-2xl font-bold">{referralStats.total_referrals}</div>
+                  <div className="text-xs text-indigo-200">Formateurs</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-2xl font-bold text-green-300">+{referralStats.earned_credits}</div>
+                  <div className="text-xs text-indigo-200">Crédits</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-lg shadow p-4">
+              <nav className="space-y-2">
+                {[
+                  { id: 'company', label: 'Informations', icon: '🏢' },
+                  { id: 'trainers', label: 'Formateurs', icon: '👨‍🏫' },
+                  { id: 'trainings', label: 'Formations', icon: '📚' },
+                  { id: 'consultation', label: 'Consultation', icon: '💼' },
+                  { id: 'history', label: 'Historique', icon: '📜' }
+                ].map(tab => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${activeTab === tab.id ? 'bg-indigo-50 text-indigo-700 font-semibold' : 'text-gray-700 hover:bg-gray-50'
+                      }`}
+                  >
+                    <span className="text-lg">{tab.icon}</span>
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
+              </nav>
+            </div>
           </aside>
 
           {/* Content (right) */}

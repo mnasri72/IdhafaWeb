@@ -48,7 +48,7 @@ router.get('/public/list', optionalAuthenticate, async (req, res) => {
     }
 
     query += ` ORDER BY t.created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
-    params.push(limit, offset);
+    params.push(parseInt(limit), offset);
 
     const result = await pool.query(query, params);
 
@@ -233,10 +233,25 @@ router.post('/', authenticate, async (req, res) => {
         }
 
         if (!isPaid && req.user.role !== 'admin') { // Admin overrides
-          const countRes = await pool.query('SELECT COUNT(*) FROM tenders WHERE company_id = $1', [company.id]);
-          const count = parseInt(countRes.rows[0].count);
-          if (count >= 1) {
-            return res.status(403).json({ error: 'Free plan limits you to publishing 1 mission. Please upgrade to publish more.' });
+          // Credit Deduction Logic for Missions
+          const credits = company.credits || 0;
+          const costPerMission = 5;
+
+          if (credits >= costPerMission) {
+            // Deduct credits
+            await pool.query('UPDATE companies SET credits = credits - $1 WHERE id = $2', [costPerMission, company.id]);
+
+            // Log transaction
+            await pool.query(
+              'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, $2, $3)',
+              [company.id, -costPerMission, 'Publication de mission']
+            );
+            console.log(`[Tenders] Deducted ${costPerMission} credits from company ${company.id} for new mission.`);
+          } else {
+            return res.status(403).json({
+              error: `Solde insuffisant. La publication d'une mission coûte ${costPerMission} crédits. Votre solde: ${credits}`,
+              requiresCredits: true
+            });
           }
         }
       }

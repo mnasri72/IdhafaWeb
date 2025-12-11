@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { getProfilePath } from '../utils/roleHelpers';
 import { useAuth } from '../context/AuthContext';
 import { BASE_URL } from '../services/api';
 
 const Register = () => {
+  const [searchParams] = useSearchParams();
+  const referralCode = searchParams.get('ref');
+
   const [selectedRole, setSelectedRole] = useState(null);
   const [currentStep, setCurrentStep] = useState(1);
   const [errors, setErrors] = useState({});
@@ -81,7 +84,7 @@ const Register = () => {
   const tunisianCities = [
     'Tunis', 'Ariana', 'Ben Arous', 'Manouba', 'Sfax', 'Sousse', 'Kairouan', 'Kasserine',
     'Sidi Bouzid', 'Gabès', 'Médenine', 'Tataouine', 'Gafsa', 'Tozeur', 'Kébili',
-    'Jendouba', 'Le Kef', 'Siliana', 'Bizerte', 'Nabeul', 'Hammamet'
+    'Jendouba', 'Le Kef', 'Siliana', 'Bizerte', 'Nabeul', 'Seliana', 'Zaghouan', 'Mahdia', 'Monastir'
   ];
 
   const domains = [
@@ -455,6 +458,7 @@ const Register = () => {
         confirmPassword: formData.confirmPassword,
         siteInternet: formData.siteInternet || null,
         emailVerified: codeVerified,
+        referralCode: referralCode || null,
         ...(selectedRole !== 'student' && {
           photo: formData.photo,
           domaine: customDomain || formData.domaine,
@@ -811,10 +815,10 @@ const Register = () => {
                           maxLength="6"
                           disabled={codeVerified}
                           className={`flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${codeVerified
-                              ? 'bg-green-50 border-green-300 text-green-600'
-                              : errors.verificationCode
-                                ? 'border-red-300 bg-red-50'
-                                : 'border-gray-300 focus:ring-teal-500'
+                            ? 'bg-green-50 border-green-300 text-green-600'
+                            : errors.verificationCode
+                              ? 'border-red-300 bg-red-50'
+                              : 'border-gray-300 focus:ring-teal-500'
                             }`}
                         />
                         <button
@@ -822,8 +826,8 @@ const Register = () => {
                           onClick={handleVerifyCode}
                           disabled={codeVerified || verifyingCode || !verificationCode}
                           className={`px-4 py-2 rounded-lg font-medium transition-colors ${codeVerified
-                              ? 'bg-green-100 text-green-700 cursor-default'
-                              : 'bg-teal-600 text-white hover:bg-teal-700 disabled:bg-gray-300 disabled:cursor-not-allowed'
+                            ? 'bg-green-100 text-green-700 cursor-default'
+                            : 'bg-teal-600 text-white hover:bg-teal-700 disabled:bg-gray-300 disabled:cursor-not-allowed'
                             }`}
                         >
                           {verifyingCode ? 'Vérification...' : codeVerified ? '✓ Vérifié' : 'Vérifier'}
@@ -1055,10 +1059,10 @@ const Register = () => {
                       maxLength="6"
                       disabled={codeVerified}
                       className={`flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${codeVerified
-                          ? 'bg-green-50 border-green-300 text-green-600'
-                          : errors.verificationCode
-                            ? 'border-red-300 bg-red-50'
-                            : 'border-gray-300 focus:ring-teal-500'
+                        ? 'bg-green-50 border-green-300 text-green-600'
+                        : errors.verificationCode
+                          ? 'border-red-300 bg-red-50'
+                          : 'border-gray-300 focus:ring-teal-500'
                         }`}
                     />
                     <button
@@ -1066,8 +1070,8 @@ const Register = () => {
                       onClick={handleVerifyCode}
                       disabled={codeVerified || verifyingCode || !verificationCode}
                       className={`px-4 py-2 rounded-lg font-medium transition-colors ${codeVerified
-                          ? 'bg-green-100 text-green-700 cursor-default'
-                          : 'bg-teal-600 text-white hover:bg-teal-700 disabled:bg-gray-300 disabled:cursor-not-allowed'
+                        ? 'bg-green-100 text-green-700 cursor-default'
+                        : 'bg-teal-600 text-white hover:bg-teal-700 disabled:bg-gray-300 disabled:cursor-not-allowed'
                         }`}
                     >
                       {verifyingCode ? 'Vérification...' : codeVerified ? '✓ Vérifié' : 'Vérifier'}
