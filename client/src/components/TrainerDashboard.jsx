@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useToast } from './ToastContext';
 import api from '../services/api';
 import { getInvitationsReceived, getProfileViewCompanies } from '../services/trainerService';
 
 const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
+  const navigate = useNavigate();
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [metrics, setMetrics] = useState({
@@ -323,7 +325,14 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
                     ))
                   ) : (
                     detailsModal.data.map((company) => (
-                      <div key={company.company_id} className="flex items-center justify-between border-b pb-4 last:border-0 hover:bg-gray-50 p-2 rounded transition-colors">
+                      <div 
+                        key={company.company_id} 
+                        onClick={() => {
+                          closeDetailsModal();
+                          navigate(`/company/${company.company_id}`);
+                        }}
+                        className="flex items-center justify-between border-b pb-4 last:border-0 hover:bg-purple-50 p-2 rounded transition-colors cursor-pointer group"
+                      >
                         <div className="flex items-center gap-4">
                           <div className="bg-purple-100 text-purple-700 h-10 w-10 rounded-full flex items-center justify-center font-bold">
                             {company.company_name ? company.company_name.substring(0, 1).toUpperCase() : '?'}

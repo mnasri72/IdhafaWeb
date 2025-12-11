@@ -760,4 +760,39 @@ router.put('/abonnement', authenticate, async (req, res) => {
   }
 });
 
+// Get company public profile by ID
+router.get('/:id', authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Validate ID is a number
+    if (isNaN(id)) {
+      return res.status(400).json({ error: 'Invalid company ID' });
+    }
+
+    const result = await pool.query(
+      `SELECT c.id, c.company_name, c.logo_url, c.domaine_activites, c.domain, 
+              c.address_1, c.company_type, 
+              c.responsible_name, c.responsible_title,
+              c.statut_abonnement,
+              -- Use company specific contact info if available, otherwise fallback to user info
+              COALESCE(NULLIF(c.phone_1, ''), NULLIF(c.phone_2, ''), u.phone) as phone,
+              COALESCE(NULLIF(c.email_1, ''), NULLIF(c.email_2, ''), u.email) as email
+       FROM companies c
+       JOIN users u ON c.user_id = u.id
+       WHERE c.id = $1`,
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error('Error fetching company details:', error);
+    res.status(500).json({ error: 'Failed to fetch company details' });
+  }
+});
+
 export default router;

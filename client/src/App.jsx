@@ -25,6 +25,7 @@ import TrainerProfile from './pages/TrainerProfile';
 import Interactions from './pages/Interactions';
 import ReviewsPage from './components/ReviewsCard';
 import AvailabilityPage from './components/AvailabilityManager';
+import CompanyPage from './pages/CompanyPage';
 
 const routes = [
   {
@@ -148,6 +149,10 @@ const routes = [
             <StudentProfile />
           </PrivateRoute>
         ),
+      },
+      {
+        path: 'company/:id',
+        element: <CompanyPage />,
       },
     ],
   },
