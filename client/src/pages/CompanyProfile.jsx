@@ -38,8 +38,6 @@ const CompanyProfile = () => {
     responsiblePerson: '',
     responsibleTitle: '',
     responsibleEmail: '',
-    responsibleTitle: '',
-    responsibleEmail: '',
     responsiblePhone: '',
     credits: 0 // Added credits
   });
@@ -150,8 +148,6 @@ const CompanyProfile = () => {
             awaitingActivation: c.awaiting_activation || false,
             dateFinAbonnementGratuit: c.date_fin_abonnement_gratuit || prev.dateFinAbonnementGratuit,
             responsiblePerson: c.responsible_name || prev.responsiblePerson,
-            responsibleTitle: c.responsible_title || prev.responsibleTitle,
-            responsibleEmail: c.responsible_email || prev.responsibleEmail,
             responsibleTitle: c.responsible_title || prev.responsibleTitle,
             responsibleEmail: c.responsible_email || prev.responsibleEmail,
             responsiblePhone: c.responsible_phone || prev.responsiblePhone,

@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const BASE_URL = 'http://localhost:5000';
+export const BASE_URL = 'http://localhost:6002';
 const API_URL = `${BASE_URL}/api`;
 
 const api = axios.create({
@@ -49,7 +49,8 @@ export const trainersAPI = {
   invite: (id, message) => api.post(`/trainers/${id}/invite`, { message }),
   getInvitations: () => api.get('/trainers/invitations/received'),
   respondToInvitation: (id, status) => api.put(`/trainers/invitations/${id}/respond`, { status }),
-  addReview: (id, rating, comment) => api.post(`/trainers/${id}/review`, { rating, comment })
+  addReview: (id, rating, comment) => api.post(`/trainers/${id}/review`, { rating, comment }),
+  recordDownload: (trainerId, cvType) => api.post(`/trainers/${trainerId}/cv-download`, { cv_type: cvType })
 };
 
 // Admin API

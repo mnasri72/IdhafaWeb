@@ -1,6 +1,6 @@
 import express from 'express';
 import pool from '../config/database.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, optionalAuthenticate } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -172,6 +172,59 @@ router.post('/companies/view', authenticate, async (req, res) => {
     console.error('Error tracking company view:', error);
     res.status(500).json({ error: 'Failed to track company view' });
   }
+});
+
+// Tracking CV download
+router.post('/trainers/download', optionalAuthenticate, async (req, res) => {
+    try {
+        const { trainerId, cvType } = req.body;
+
+        if (!trainerId) {
+            return res.status(400).json({ error: 'Missing trainerId' });
+        }
+
+        // Determine company ID if logged in as company
+        let companyId = null;
+        if (req.user && req.user.role === 'company') {
+            const companyResult = await pool.query('SELECT id FROM companies WHERE user_id = $1', [req.user.id]);
+            if (companyResult.rows.length > 0) {
+                companyId = companyResult.rows[0].id;
+            }
+        }
+
+        // Ensure table exists (quick check)
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS cv_downloads (
+                id SERIAL PRIMARY KEY,
+                trainer_id INTEGER REFERENCES trainers(id) ON DELETE CASCADE,
+                company_id INTEGER REFERENCES companies(id) ON DELETE SET NULL,
+                cv_type VARCHAR(50),
+                download_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+        // Ensure column exists
+        try {
+             await pool.query('ALTER TABLE cv_downloads ADD COLUMN IF NOT EXISTS cv_type VARCHAR(50)');
+        } catch (e) {}
+
+        // Record usage
+        await pool.query(
+            'INSERT INTO cv_downloads (trainer_id, company_id, cv_type) VALUES ($1, $2, $3)',
+            [trainerId, companyId, cvType || 'cv_standard']
+        );
+
+        // Update trainer Stats
+        await pool.query(
+            'UPDATE trainers SET cv_downloads = COALESCE(cv_downloads, 0) + 1 WHERE id = $1',
+            [trainerId]
+        );
+
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Error tracking CV download:', error);
+        // Don't block the download if tracking fails, but returns 500 for API
+        res.status(500).json({ error: 'Failed to track download' });
+    }
 });
 
 export default router;

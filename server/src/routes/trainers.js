@@ -1698,4 +1698,90 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
   }
 });
 
+// ============================================
+// CV DOWNLOAD TRACKING
+// ============================================
+
+// Record CV Download
+router.post('/:id/cv-download', optionalAuthenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { cv_type, timestamp } = req.body;
+    
+    // Determine downloader_id
+    // If authenticated, use req.user.id
+    // If user_id is passed in body (and we trust it? better to use token), use it.
+    // For now, prioritize authenticated user.
+    let downloaderId = req.user ? req.user.id : null;
+    
+    // If not authenticated but client sent user_id (maybe from local storage?), we could use it, 
+    // but that's insecure. The requirement says "user_id or company_id". 
+    // We'll stick to req.user.id if available. 
+    // If not available, we record it as anonymous (NULL).
+    
+    await pool.query(
+      'INSERT INTO cv_downloads (trainer_id, downloader_id, cv_type, downloaded_at) VALUES ($1, $2, $3, $4)',
+      [id, downloaderId, cv_type || 'cv_standard', timestamp || new Date()]
+    );
+
+    res.json({ success: true, message: 'Download recorded' });
+  } catch (error) {
+    console.error('Error recording CV download:', error);
+    res.status(500).json({ error: 'Failed to record download' });
+  }
+});
+
+// Get CV Download Stats (Protected: Trainer only)
+router.get('/:id/cv-downloads', authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Verify trainer existence and ownership
+    const trainerCheck = await pool.query('SELECT user_id FROM trainers WHERE id = $1', [id]);
+    
+    if (trainerCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer not found' });
+    }
+    
+    // Allow admin or the trainer themselves
+    if (req.user.role !== 'admin' && trainerCheck.rows[0].user_id !== req.user.id) {
+        return res.status(403).json({ error: 'Unauthorized to view these stats' });
+    }
+
+    // Get detailed list
+    // Join with users and companies to get info about who downloaded
+    const downloadsResult = await pool.query(`
+      SELECT 
+        cd.downloaded_at,
+        cd.cv_type,
+        u.first_name, u.last_name, u.email,
+        comp.id as company_id,
+        comp.company_name, comp.logo_url
+      FROM cv_downloads cd
+      LEFT JOIN users u ON cd.downloader_id = u.id
+      LEFT JOIN companies comp ON u.id = comp.user_id
+      WHERE cd.trainer_id = $1
+      ORDER BY cd.downloaded_at DESC
+    `, [id]);
+    
+    const downloads = downloadsResult.rows;
+    
+    // Group by type
+    const byType = downloads.reduce((acc, curr) => {
+      const type = curr.cv_type || 'cv_standard';
+      acc[type] = (acc[type] || 0) + 1;
+      return acc;
+    }, {});
+
+    res.json({
+      total: downloads.length,
+      byType,
+      downloads: downloads
+    });
+  } catch (error) {
+    console.error('Error fetching CV downloads:', error);
+    res.status(500).json({ error: 'Failed to fetch usage stats' });
+  }
+});
+
 export default router;
