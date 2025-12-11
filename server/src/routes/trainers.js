@@ -1491,7 +1491,7 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
     } else if (req.user.role === 'company') {
       try {
         const compRow = await pool.query(
-          `SELECT id, statut_abonnement, free_profile_views_used 
+          `SELECT id, statut_abonnement, free_profile_views_used, credits 
            FROM companies WHERE user_id = $1`,
           [req.user.id]
         );
@@ -1500,38 +1500,43 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
           const company = compRow.rows[0];
           const companyId = company.id;
           const freeViewsUsed = company.free_profile_views_used || 0;
+          // Fetch user subscription status for robust check
+          const userSubRes = await pool.query('SELECT subscription_status FROM users WHERE id = $1', [req.user.id]);
+          const userSubStatus = userSubRes.rows[0]?.subscription_status;
+
+          // Check both legacy pack name AND user subscription status
           const paidPacks = ['Pack Standard Annuel', 'Pack Premium', 'Pack Enterprise'];
-          hasActivePaidSubscription = paidPacks.includes(company.statut_abonnement);
+          const isPackPremium = paidPacks.includes(company.statut_abonnement);
+          const isUserPremium = userSubStatus === 'premium';
+
+          hasActivePaidSubscription = isPackPremium || isUserPremium;
+          console.log(`[DEBUG] Access Check: UserPremium=${isUserPremium}, PackPremium=${isPackPremium}, Status=${company.statut_abonnement}, UserStatus=${userSubStatus}`);
 
           if (hasActivePaidSubscription) {
+            console.log(`[DEBUG] Company ${companyId} has active paid subscription: ${company.statut_abonnement}`);
             hasAccess = true;
           } else {
-            const viewCheck = await pool.query(
-              'SELECT id FROM company_trainer_views WHERE company_id = $1 AND trainer_id = $2',
-              [companyId, trainerId]
-            );
+            // Credit based system
 
-            if (viewCheck.rows.length > 0) {
+            // Credit based system
+            console.log(`[DEBUG] Company ${companyId}: Credits=${company.credits}, Status=${company.statut_abonnement}, HasPaid=${hasActivePaidSubscription}`);
+            const credits = company.credits;
+
+            if (credits >= 5) {
               hasAccess = true;
               isUnlocked = true;
+
+              console.log(`[DEBUG] Deducting 5 credits for Company ${companyId}`);
+              await pool.query('UPDATE companies SET credits = credits - 5 WHERE id = $1', [companyId]);
+
+              // Log transaction
+              await pool.query(
+                'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, -5, $2)',
+                [companyId, `Consultation profil formateur #${trainerId}`]
+              );
             } else {
-              freeViewsRemaining = Math.max(0, 10 - freeViewsUsed);
-              if (freeViewsRemaining > 0) {
-                hasAccess = true;
-                canUnlockWithFreeView = true;
-                isUnlocked = true;
-                await pool.query(
-                  'INSERT INTO company_trainer_views (company_id, trainer_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-                  [companyId, trainerId]
-                );
-                await pool.query(
-                  'UPDATE companies SET free_profile_views_used = free_profile_views_used + 1 WHERE id = $1',
-                  [companyId]
-                );
-              } else {
-                hasAccess = false;
-                accessDeniedReason = 'You have used all 10 free trainer views. Please upgrade to a paid subscription to view more profiles.';
-              }
+              hasAccess = false;
+              accessDeniedReason = 'Solde insuffisant. Rechargez vos crédits pour voir ce profil (5 crédits par vue).';
             }
           }
         }

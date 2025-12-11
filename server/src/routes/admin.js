@@ -787,14 +787,30 @@ router.put('/orders/:id/activate', authenticate, requireAdmin, async (req, res) 
     // Update order status
     await client.query(`UPDATE company_orders SET status = $1 WHERE id = $2`, ['paid', id]);
 
-    // Activate company subscription
-    await client.query(`UPDATE companies SET statut_abonnement = $1 WHERE id = $2`, ['Pack Standard Annuel', order.company_id]);
+    // Check if it's a credit order or subscription
+    if (order.credit_amount && order.credit_amount > 0) {
+      // CREDIT ACTIVATION
+      await client.query(
+        'UPDATE companies SET credits = COALESCE(credits, 0) + $1 WHERE id = $2',
+        [order.credit_amount, order.company_id]
+      );
 
-    // Also mark the associated user subscription_status as active and set an expiration date
-    const compUserRes = await client.query('SELECT user_id FROM companies WHERE id = $1', [order.company_id]);
-    if (compUserRes.rows.length > 0) {
-      const userId = compUserRes.rows[0].user_id;
-      await client.query(`UPDATE users SET subscription_status = $1, subscription_expires_at = (NOW() + INTERVAL '365 days') WHERE id = $2`, ['active', userId]);
+      await client.query(
+        `INSERT INTO credit_transactions (company_id, amount, description)
+             VALUES ($1, $2, $3)`,
+        [order.company_id, order.credit_amount, `Achat ${order.pack_name} (Validé par Admin)`]
+      );
+    } else {
+      // SUBSCRIPTION ACTIVATION (Legacy/Standard)
+      // Activate company subscription
+      await client.query(`UPDATE companies SET statut_abonnement = $1 WHERE id = $2`, ['Pack Standard Annuel', order.company_id]);
+
+      // Also mark the associated user subscription_status as active and set an expiration date
+      const compUserRes = await client.query('SELECT user_id FROM companies WHERE id = $1', [order.company_id]);
+      if (compUserRes.rows.length > 0) {
+        const userId = compUserRes.rows[0].user_id;
+        await client.query(`UPDATE users SET subscription_status = $1, subscription_expires_at = (NOW() + INTERVAL '365 days') WHERE id = $2`, ['active', userId]);
+      }
     }
 
     // Optionally set company counters to a high number so company can view/invite without hitting limits

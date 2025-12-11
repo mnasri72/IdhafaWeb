@@ -38,7 +38,10 @@ const CompanyProfile = () => {
     responsiblePerson: '',
     responsibleTitle: '',
     responsibleEmail: '',
-    responsiblePhone: ''
+    responsibleTitle: '',
+    responsibleEmail: '',
+    responsiblePhone: '',
+    credits: 0 // Added credits
   });
 
   // Helper: is unlimited access
@@ -149,7 +152,10 @@ const CompanyProfile = () => {
             responsiblePerson: c.responsible_name || prev.responsiblePerson,
             responsibleTitle: c.responsible_title || prev.responsibleTitle,
             responsibleEmail: c.responsible_email || prev.responsibleEmail,
-            responsiblePhone: c.responsible_phone || prev.responsiblePhone
+            responsibleTitle: c.responsible_title || prev.responsibleTitle,
+            responsibleEmail: c.responsible_email || prev.responsibleEmail,
+            responsiblePhone: c.responsible_phone || prev.responsiblePhone,
+            credits: c.credits !== undefined ? c.credits : (prev.credits || 0)
           };
         });
       }
@@ -529,21 +535,31 @@ const CompanyProfile = () => {
 
                     {/* Compteurs : zone distincte */}
                     <div className="bg-indigo-50 rounded-xl shadow p-6 mb-6 flex flex-col md:flex-row items-center gap-6 justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">🔢</span>
-                        <span className="font-semibold">Consultations restantes (formateur) :</span>
-                        <span className="text-indigo-700 font-bold">{companyInfo.consultationsRestantesFormateurDetail}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">💬</span>
-                        <span className="font-semibold">Communications restantes :</span>
-                        <span className="text-indigo-700 font-bold">{companyInfo.communicationsRestantesFormateur}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">📢</span>
-                        <span className="font-semibold">Consultations AO restantes :</span>
-                        <span className="text-indigo-700 font-bold">{companyInfo.consultationsRestantesAppelsOffres}</span>
-                      </div>
+                      {companyInfo.credits !== undefined ? (
+                        <div className="flex items-center gap-2 w-full justify-center">
+                          <span className="text-2xl">🪙</span>
+                          <span className="font-semibold text-lg">Solde de Crédits :</span>
+                          <span className="text-indigo-700 font-black text-2xl">{companyInfo.credits}</span>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-2">
+                            <span className="text-lg">🔢</span>
+                            <span className="font-semibold">Consultations restantes (formateur) :</span>
+                            <span className="text-indigo-700 font-bold">{companyInfo.consultationsRestantesFormateurDetail}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-lg">💬</span>
+                            <span className="font-semibold">Communications restantes :</span>
+                            <span className="text-indigo-700 font-bold">{companyInfo.communicationsRestantesFormateur}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-lg">📢</span>
+                            <span className="font-semibold">Consultations AO restantes :</span>
+                            <span className="text-indigo-700 font-bold">{companyInfo.consultationsRestantesAppelsOffres}</span>
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     <div className="flex gap-2 pt-4">
