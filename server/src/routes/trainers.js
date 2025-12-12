@@ -1693,18 +1693,18 @@ router.post('/:id/cv-download', optionalAuthenticate, async (req, res) => {
   try {
     const { id } = req.params;
     const { cv_type, timestamp } = req.body;
-    
+
     // Determine downloader_id
     // If authenticated, use req.user.id
     // If user_id is passed in body (and we trust it? better to use token), use it.
     // For now, prioritize authenticated user.
     let downloaderId = req.user ? req.user.id : null;
-    
+
     // If not authenticated but client sent user_id (maybe from local storage?), we could use it, 
     // but that's insecure. The requirement says "user_id or company_id". 
     // We'll stick to req.user.id if available. 
     // If not available, we record it as anonymous (NULL).
-    
+
     await pool.query(
       'INSERT INTO cv_downloads (trainer_id, downloader_id, cv_type, downloaded_at) VALUES ($1, $2, $3, $4)',
       [id, downloaderId, cv_type || 'cv_standard', timestamp || new Date()]
@@ -1724,14 +1724,14 @@ router.get('/:id/cv-downloads', authenticate, async (req, res) => {
 
     // Verify trainer existence and ownership
     const trainerCheck = await pool.query('SELECT user_id FROM trainers WHERE id = $1', [id]);
-    
+
     if (trainerCheck.rows.length === 0) {
       return res.status(404).json({ error: 'Trainer not found' });
     }
-    
+
     // Allow admin or the trainer themselves
     if (req.user.role !== 'admin' && trainerCheck.rows[0].user_id !== req.user.id) {
-        return res.status(403).json({ error: 'Unauthorized to view these stats' });
+      return res.status(403).json({ error: 'Unauthorized to view these stats' });
     }
 
     // Get detailed list
@@ -1749,9 +1749,9 @@ router.get('/:id/cv-downloads', authenticate, async (req, res) => {
       WHERE cd.trainer_id = $1
       ORDER BY cd.downloaded_at DESC
     `, [id]);
-    
+
     const downloads = downloadsResult.rows;
-    
+
     // Group by type
     const byType = downloads.reduce((acc, curr) => {
       const type = curr.cv_type || 'cv_standard';
@@ -1767,6 +1767,72 @@ router.get('/:id/cv-downloads', authenticate, async (req, res) => {
   } catch (error) {
     console.error('Error fetching CV downloads:', error);
     res.status(500).json({ error: 'Failed to fetch usage stats' });
+  }
+});
+
+// ============================================
+// TRAINER REFERRAL SYSTEM
+// ============================================
+
+// Ensure referral_code column exists in trainers table
+const ensureTrainerReferralColumn = async () => {
+  try {
+    await pool.query(`ALTER TABLE trainers ADD COLUMN IF NOT EXISTS referral_code VARCHAR(50) UNIQUE`);
+    await pool.query(`ALTER TABLE trainers ADD COLUMN IF NOT EXISTS referred_by_trainer_id INTEGER REFERENCES trainers(id)`);
+  } catch (error) {
+    console.warn('Trainer referral column migration:', error.message);
+  }
+};
+
+// Get trainer referral stats
+router.get('/referral-stats', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can check referral stats' });
+    }
+
+    // Ensure column exists
+    await ensureTrainerReferralColumn();
+
+    const trainerRes = await pool.query('SELECT id, referral_code FROM trainers WHERE user_id = $1', [req.user.id]);
+    if (trainerRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer not found' });
+    }
+    const trainer = trainerRes.rows[0];
+
+    // Generate referral code if not exists
+    if (!trainer.referral_code) {
+      const newCode = 'TRN-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+      await pool.query('UPDATE trainers SET referral_code = $1 WHERE id = $2', [newCode, trainer.id]);
+      trainer.referral_code = newCode;
+    }
+
+    // Count trainers referred by this trainer
+    const statsRes = await pool.query(
+      `SELECT COUNT(*) as referral_count
+       FROM trainers
+       WHERE referred_by_trainer_id = $1`,
+      [trainer.id]
+    );
+
+    // Get list of referred trainers
+    const referredTrainersRes = await pool.query(
+      `SELECT t.id, u.first_name, u.last_name, u.email, u.created_at
+       FROM trainers t
+       JOIN users u ON t.user_id = u.id
+       WHERE t.referred_by_trainer_id = $1
+       ORDER BY u.created_at DESC`,
+      [trainer.id]
+    );
+
+    res.json({
+      referral_code: trainer.referral_code,
+      referral_count: parseInt(statsRes.rows[0].referral_count),
+      referred_trainers: referredTrainersRes.rows
+    });
+  } catch (error) {
+    console.error('Error fetching trainer referral stats:', error);
+    res.status(500).json({ error: 'Failed to fetch referral stats' });
   }
 });
 

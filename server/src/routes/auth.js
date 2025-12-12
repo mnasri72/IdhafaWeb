@@ -77,12 +77,24 @@ router.post('/register',
       // Handle Referral Logic
       const { referralCode } = req.body;
       let referredByCompanyId = null;
+      let referredByTrainerId = null;
 
       if (referralCode && role === 'trainer') {
-        const referrerRes = await pool.query('SELECT id FROM companies WHERE referral_code = $1', [referralCode]);
-        if (referrerRes.rows.length > 0) {
-          referredByCompanyId = referrerRes.rows[0].id;
-          console.log(`User invited by company ${referredByCompanyId}`);
+        // Check if it's a company referral code (REF-XXXX)
+        if (referralCode.startsWith('REF-')) {
+          const referrerRes = await pool.query('SELECT id FROM companies WHERE referral_code = $1', [referralCode]);
+          if (referrerRes.rows.length > 0) {
+            referredByCompanyId = referrerRes.rows[0].id;
+            console.log(`Trainer invited by company ${referredByCompanyId}`);
+          }
+        }
+        // Check if it's a trainer referral code (TRN-XXXX)
+        else if (referralCode.startsWith('TRN-')) {
+          const referrerRes = await pool.query('SELECT id FROM trainers WHERE referral_code = $1', [referralCode]);
+          if (referrerRes.rows.length > 0) {
+            referredByTrainerId = referrerRes.rows[0].id;
+            console.log(`Trainer invited by trainer ${referredByTrainerId}`);
+          }
         }
       }
 
@@ -157,11 +169,14 @@ router.post('/register',
         // Convert motsCles array to PostgreSQL array format
         const mots_cles_array = Array.isArray(motsCles) && motsCles.length > 0 ? motsCles : null;
 
+        // Generate referral code for new trainer
+        const trainerReferralCode = 'TRN-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+
         await pool.query(
-          'INSERT INTO trainers (user_id, photo_url, domaine, mots_cles) VALUES ($1, $2, $3, $4)',
-          [user.id, resizedPhoto || null, domaine || null, mots_cles_array]
+          'INSERT INTO trainers (user_id, photo_url, domaine, mots_cles, referral_code, referred_by_trainer_id) VALUES ($1, $2, $3, $4, $5, $6)',
+          [user.id, resizedPhoto || null, domaine || null, mots_cles_array, trainerReferralCode, referredByTrainerId]
         );
-        console.log('Trainer profile created');
+        console.log('Trainer profile created with referral code:', trainerReferralCode);
       } else if (role === 'company') {
         console.log('Creating company profile...');
         const { companyName, fiscalId, domain } = req.body;
