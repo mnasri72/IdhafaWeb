@@ -145,27 +145,60 @@ router.get('/categories/all', async (req, res) => {
   }
 });
 
-// Get single tender (PUBLIC READ; mask contact when not subscribed)
+// Get single tender (Companies pay 5 credits to view OTHER companies' tenders)
 router.get('/:id', authenticate, async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Increment views
-    await pool.query('UPDATE tenders SET views = views + 1 WHERE id = $1', [id]);
+    // First, get the tender to check ownership
+    const tenderCheck = await pool.query('SELECT company_id FROM tenders WHERE id = $1', [id]);
+    if (tenderCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Tender not found' });
+    }
+    const tenderCompanyId = tenderCheck.rows[0].company_id;
 
-    // Si l'utilisateur est une entreprise en Test Gratuit, décrémenter le compteur
+    // Check if user is a company
     if (req.user && req.user.role === 'company') {
-      const companyRes = await pool.query('SELECT id, statut_abonnement, consultations_restantes_appels_offres FROM companies WHERE user_id = $1', [req.user.id]);
+      const companyRes = await pool.query(
+        'SELECT id, statut_abonnement, credits FROM companies WHERE user_id = $1',
+        [req.user.id]
+      );
+
       if (companyRes.rows.length > 0) {
         const company = companyRes.rows[0];
-        if (company.statut_abonnement === 'Test Gratuit' && company.consultations_restantes_appels_offres > 0) {
-          await pool.query('UPDATE companies SET consultations_restantes_appels_offres = consultations_restantes_appels_offres - 1 WHERE id = $1', [company.id]);
-        }
-        if (company.statut_abonnement === 'Test Gratuit' && company.consultations_restantes_appels_offres <= 0) {
-          return res.status(403).json({ error: 'Limite de consultation d\'appels d\'offres atteinte. Veuillez vous abonner pour débloquer l\'accès.' });
+        const isOwnTender = company.id === tenderCompanyId;
+
+        console.log(`[TENDER-CREDIT] Company ${company.id} viewing tender ${id}. OwnTender: ${isOwnTender}`);
+
+        // Only charge if viewing ANOTHER company's tender
+        if (!isOwnTender) {
+          const credits = company.credits || 0;
+
+          if (credits >= 5) {
+            // Deduct 5 credits
+            console.log(`[TENDER-CREDIT] Deducting 5 credits from Company ${company.id} for viewing tender ${id}`);
+            await pool.query('UPDATE companies SET credits = credits - 5 WHERE id = $1', [company.id]);
+
+            // Log transaction
+            await pool.query(
+              'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, -5, $2)',
+              [company.id, `Consultation appel d'offres #${id}`]
+            );
+          } else {
+            // Insufficient credits
+            return res.status(403).json({
+              error: 'Solde insuffisant. Rechargez vos crédits pour voir cet appel d\'offres (5 crédits par consultation).',
+              requiresCredits: true,
+              creditsNeeded: 5,
+              currentCredits: credits
+            });
+          }
         }
       }
     }
+
+    // Increment views
+    await pool.query('UPDATE tenders SET views = views + 1 WHERE id = $1', [id]);
 
     const result = await pool.query(`
       SELECT t.*, tc.name as category_name, tc.slug as category_slug,
@@ -175,10 +208,6 @@ router.get('/:id', authenticate, async (req, res) => {
       LEFT JOIN companies c ON t.company_id = c.id
       WHERE t.id = $1
     `, [id]);
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Tender not found' });
-    }
 
     const isSubscribed = req.user && (req.user.subscription_status === 'active' || req.user.role === 'admin');
 

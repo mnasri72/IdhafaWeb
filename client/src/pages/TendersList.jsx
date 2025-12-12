@@ -4,6 +4,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import TenderModal from '../components/TenderModal';
 import CreateTenderModal from '../components/CreateTenderModal';
+import BuyCreditsModal from '../components/BuyCreditsModal';
 import { useToast } from '../components/ToastContext';
 import AutocompleteInput from '../components/AutocompleteInput';
 
@@ -16,10 +17,12 @@ const TendersList = () => {
   const [selectedTender, setSelectedTender] = useState(null);
   const [showTenderModal, setShowTenderModal] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showBuyCreditsModal, setShowBuyCreditsModal] = useState(false);
   const [searchSuggestions, setSearchSuggestions] = useState([]);
   const [accessDenied, setAccessDenied] = useState(false);
   const [limitReached, setLimitReached] = useState(false);
   const [limitMessage, setLimitMessage] = useState('');
+  const [credits, setCredits] = useState(0);
 
   const [filters, setFilters] = useState({
     category: '',
@@ -36,6 +39,7 @@ const TendersList = () => {
   useEffect(() => {
     fetchCategories();
     if (user) loadFavorites();
+    if (user?.role === 'company') fetchCompanyCredits();
   }, [user]);
 
   const toast = useToast();
@@ -43,6 +47,16 @@ const TendersList = () => {
   useEffect(() => {
     fetchTenders();
   }, [filters, pagination.page]);
+
+  const fetchCompanyCredits = async () => {
+    try {
+      const res = await api.get('/companies/profile');
+      const c = res.data.company || res.data;
+      setCredits(c.credits || 0);
+    } catch (e) {
+      console.error('Failed to fetch company credits:', e);
+    }
+  };
 
   const loadFavorites = async () => {
     try {
@@ -147,11 +161,26 @@ const TendersList = () => {
       const response = await tendersAPI.getById(tenderId);
       setSelectedTender(response.data.tender);
       setShowTenderModal(true);
+
+      // Refresh credits after successful view (deduction happened on backend)
+      if (user?.role === 'company') {
+        fetchCompanyCredits();
+      }
     } catch (error) {
-      if (error.response?.status === 403 && error.response?.data?.error?.includes('Limite')) {
-        setLimitReached(true);
-        setLimitMessage(error.response.data.error);
-        toast.show(error.response.data.error, 'error');
+      if (error.response?.status === 403) {
+        const errorData = error.response.data;
+
+        // Check if it's a credit-related error
+        if (errorData.requiresCredits) {
+          toast.show(errorData.error, 'error');
+          setShowBuyCreditsModal(true);
+        } else if (errorData.error?.includes('Limite')) {
+          setLimitReached(true);
+          setLimitMessage(errorData.error);
+          toast.show(errorData.error, 'error');
+        } else {
+          toast.show(errorData.error || 'Accès refusé', 'error');
+        }
       } else {
         console.error('Failed to fetch tender details:', error);
         toast.show('Veuillez vous connecter pour voir les détails', 'error');
@@ -245,6 +274,50 @@ const TendersList = () => {
                   <div className="text-sm font-medium text-emerald-200">Appels d'offres</div>
                 </div>
               </div>
+
+              {/* Company Credits Stat - Premium Modern Design */}
+              {user?.role === 'company' && (
+                <div
+                  className="mt-8 group relative flex items-center gap-4 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-yellow-400/20 backdrop-blur-xl px-6 py-4 rounded-2xl border border-amber-300/40 shadow-2xl cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-amber-500/30 hover:border-amber-400/60"
+                  onClick={() => setShowBuyCreditsModal(true)}
+                >
+                  {/* Animated Background Glow */}
+                  <div className="absolute inset-0 bg-gradient-to-r from-amber-400/10 via-orange-500/10 to-yellow-400/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+
+                  {/* Sparkle Effect */}
+                  <div className="absolute -top-2 -right-2 w-8 h-8 bg-yellow-300/50 rounded-full blur-lg animate-pulse" />
+                  <div className="absolute -bottom-1 -left-1 w-6 h-6 bg-amber-400/40 rounded-full blur-md animate-pulse delay-75" />
+
+                  {/* Coin Icon with Animation */}
+                  <div className="relative z-10 w-14 h-14 bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-500 rounded-2xl flex items-center justify-center shadow-lg shadow-amber-500/40 group-hover:rotate-12 transition-transform duration-300">
+                    <span className="text-3xl drop-shadow-md">💰</span>
+                  </div>
+
+                  {/* Credits Info */}
+                  <div className="relative z-10 text-left flex-1">
+                    <div className="flex items-baseline gap-2">
+                      <div className="text-3xl font-black text-white drop-shadow-md">{credits}</div>
+                      <div className="text-sm font-semibold text-amber-200">pts</div>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm font-semibold text-amber-100/90">
+                      <span>Crédits</span>
+                      <span className="flex items-center gap-1 px-2 py-0.5 bg-white/20 rounded-full text-xs font-bold text-yellow-200 group-hover:bg-white/30 transition-colors">
+                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                        </svg>
+                        Recharger
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Arrow Icon */}
+                  <div className="relative z-10 w-8 h-8 bg-white/10 rounded-full flex items-center justify-center group-hover:bg-white/20 transition-colors">
+                    <svg className="w-4 h-4 text-white group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -581,6 +654,16 @@ const TendersList = () => {
           categories={categories}
           onClose={() => setShowCreateModal(false)}
           onSuccess={handleTenderCreated}
+        />
+      )}
+
+      {showBuyCreditsModal && (
+        <BuyCreditsModal
+          onClose={() => setShowBuyCreditsModal(false)}
+          onSuccess={() => {
+            setShowBuyCreditsModal(false);
+            fetchCompanyCredits();
+          }}
         />
       )}
     </div>
