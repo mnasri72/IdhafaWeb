@@ -143,6 +143,18 @@ const TrainerProfile = () => {
     }
   };
 
+  const handleCVDownload = (cvType) => {
+    // Fire and forget tracking but dispatch update on success
+    const type = typeof cvType === 'string' ? cvType : 'cv_standard';
+    try {
+      trainersAPI.recordDownload(trainerData?.id, type)
+        .then(() => {
+          console.log('CV download recorded locally, refreshing dashboard...');
+          window.dispatchEvent(new Event('interactions:updated'));
+        });
+    } catch (e) { console.error(e); }
+  };
+
   const fetchFavorites = async () => {
     setFavoritesLoading(true);
     try {
@@ -536,7 +548,6 @@ const TrainerProfile = () => {
                 { id: 'tarification', label: 'Tarification', icon: '💰' },
                 { id: 'disponibilites', label: 'Disponibilités', icon: '📅' },
                 { id: 'documents', label: 'Documents', icon: '📄' },
-                { id: 'domains', label: 'Domaines', icon: '🌐' },
                 { id: 'favorites', label: 'Favoris', icon: '❤️' }
               ].map(tab => (
                 <button
@@ -559,6 +570,7 @@ const TrainerProfile = () => {
               <TrainerDashboard
                 setActiveTab={setActiveTab}
                 onShowPreview={() => setShowPreview(true)}
+                trainerData={trainerData}
               />
             )}
 
@@ -759,6 +771,7 @@ const TrainerProfile = () => {
                     onUpload={(file) => handleDocumentUpload('cv_standard', file)}
                     onToggle={handleToggleDocument}
                     onDelete={() => handleDeleteDocument(getDocumentByType('cv_standard')?.id)}
+                    onDownload={() => handleCVDownload('cv_standard')}
                     color="purple"
                   />
 
@@ -772,6 +785,7 @@ const TrainerProfile = () => {
                     onUpload={(file) => handleDocumentUpload('cv_malek', file)}
                     onToggle={handleToggleDocument}
                     onDelete={() => handleDeleteDocument(getDocumentByType('cv_malek')?.id)}
+                    onDownload={() => handleCVDownload('cv_malek')}
                     color="indigo"
                   />
 
@@ -876,52 +890,7 @@ const TrainerProfile = () => {
             )}
 
 
-            {/* Domains Tab */}
-            {activeTab === 'domains' && (
-              <div className="space-y-6">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">Suggérer des Domaines</h2>
-                <div>
-                  <label className="block">
-                    <span className="text-sm font-medium text-gray-700 mb-2 block">Nouveau domaine ou spécialité</span>
-                    <textarea
-                      value={domainSuggestion}
-                      onChange={(e) => setDomainSuggestion(e.target.value)}
-                      rows={3}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      placeholder="Décrivez le domaine que vous souhaitez ajouter..."
-                    />
-                  </label>
-                  <button
-                    onClick={handleSubmitDomain}
-                    disabled={loading || !domainSuggestion.trim()}
-                    className="mt-4 bg-purple-600 hover:bg-purple-700 text-white px-6 py-2 rounded-lg font-semibold transition-all disabled:opacity-50"
-                  >
-                    {loading ? 'Envoi...' : 'Suggérer'}
-                  </button>
-                </div>
-                {submittedDomains.length > 0 && (
-                  <div className="mt-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Domaines suggérés</h3>
-                    <div className="space-y-3">
-                      {submittedDomains.map((domain, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200">
-                          <div>
-                            <p className="font-medium text-gray-900">{domain.suggestion}</p>
-                            <p className="text-xs text-gray-500 mt-1">{domain.date}</p>
-                          </div>
-                          <span className={`text-xs font-semibold px-3 py-1 rounded-full capitalize ${domain.status === 'approved' ? 'bg-green-100 text-green-800' :
-                            domain.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                              'bg-yellow-100 text-yellow-800'
-                            }`}>
-                            {domain.status === 'pending' ? 'En attente' : domain.status === 'approved' ? 'Approuvé' : 'Rejeté'}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+
 
             {/* Favorites Tab */}
             {activeTab === 'favorites' && (
@@ -1089,7 +1058,7 @@ const TrainerProfile = () => {
   );
 };
 
-const DocumentCard = ({ title, description, icon, type, document, onUpload, onToggle, onDelete, color, accept = ".pdf", isDeletable = false }) => {
+const DocumentCard = ({ title, description, icon, type, document, onUpload, onDownload, onToggle, onDelete, color, accept = ".pdf", isDeletable = false }) => {
   const isUploaded = !!document;
   const fileUrl = document?.file_url;
 
@@ -1132,6 +1101,7 @@ const DocumentCard = ({ title, description, icon, type, document, onUpload, onTo
                 onClick={() => {
                   const url = fileUrl?.startsWith('http') ? fileUrl : `${BASE_URL}${fileUrl}`;
                   console.log('Opening document:', url);
+                  if (onDownload) onDownload();
                   window.open(url, '_blank');
                 }}
                 className="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2">

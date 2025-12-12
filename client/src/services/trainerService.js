@@ -43,6 +43,17 @@ export const getInvitationsSent = () => api.get('/trainers/invitations/sent').th
 export const getProfileViews = () => api.get('/trainers/profile/views').then(r => r.data);
 export const getProfileViewCompanies = () => api.get('/trainers/profile/views/companies').then(r => r.data);
 
+// CV Downloads
+export const recordCVDownload = (trainerId, cvType) => {
+    console.log(`[trainerService] Recording CV download for trainer ${trainerId}, type: ${cvType}`);
+    // New endpoint: /history/trainers/download
+    return api.post(`/trainers/${trainerId}/cv-download`, { cv_type: cvType }).then(r => {
+        console.log('[trainerService] Download recorded success:', r.data);
+        return r.data;
+    });
+};
+export const getCVDownloads = (trainerId) => api.get(`/trainers/${trainerId}/cv-downloads`).then(r => r.data);
+
 // Domain Suggestions
 export const submitDomainSuggestion = (domains) => api.post('/trainers/domain-suggestions', { domains }).then(r => r.data);
 export const getDomainSuggestions = () => api.get('/trainers/domain-suggestions').then(r => r.data);

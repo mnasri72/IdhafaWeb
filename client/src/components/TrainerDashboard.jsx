@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from './ToastContext';
 import api from '../services/api';
-import { getInvitationsReceived, getProfileViewCompanies } from '../services/trainerService';
+import { getInvitationsReceived, getProfileViewCompanies, getCVDownloads } from '../services/trainerService';
 
-const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
+const TrainerDashboard = ({ setActiveTab, onShowPreview, trainerData }) => {
   const navigate = useNavigate();
   const toast = useToast();
   const [loading, setLoading] = useState(true);
@@ -22,45 +22,71 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
     loading: false
   });
 
+  const [cvStats, setCvStats] = useState({
+    total: 0,
+    downloads: [],
+    loading: false,
+    error: false
+  });
+
   useEffect(() => {
+    console.log('[TrainerDashboard] trainerData prop changed:', trainerData);
     loadMetrics();
     
-    // Listen for updates from invitations/interactions
+    if (trainerData?.id) {
+       console.log('[TrainerDashboard] Has trainer ID, fetching CV stats...');
+       fetchCVStats(trainerData.id);
+    } else {
+       console.log('[TrainerDashboard] No trainer ID yet.');
+    }
+
+    // Listen for updates
     const handleRefreshMetrics = () => {
-      console.log('📊 [Dashboard] Refreshing metrics due to interaction update');
+      console.log('[TrainerDashboard] interactions:updated event received');
       loadMetrics();
+      if (trainerData?.id) fetchCVStats(trainerData.id);
     };
     
     window.addEventListener('interactions:updated', handleRefreshMetrics);
-    window.addEventListener('invitation:responded', handleRefreshMetrics);
     
     return () => {
       window.removeEventListener('interactions:updated', handleRefreshMetrics);
-      window.removeEventListener('invitation:responded', handleRefreshMetrics);
     };
-  }, []);
+  }, [trainerData]);
+
+  const fetchCVStats = async (id) => {
+    setCvStats(prev => ({ ...prev, loading: true, error: false }));
+    try {
+      console.log('[TrainerDashboard] fetchCVStats called for:', id);
+      const data = await getCVDownloads(id);
+      console.log('[TrainerDashboard] CV Stats received:', data);
+      setCvStats({
+        total: data.total,
+        downloads: data.downloads || [],
+        loading: false,
+        error: false
+      });
+    } catch (err) {
+      console.error("[TrainerDashboard] Error loading CV stats:", err);
+      setCvStats(prev => ({ ...prev, loading: false, error: true }));
+    }
+  };
 
   const loadMetrics = async () => {
     try {
       setLoading(true);
-      console.log('📊 Loading trainer dashboard metrics...');
-
-      // Fetch all metrics from the dashboard endpoint
+      // Fetch general metrics
       const response = await api.get('/trainers-profile/dashboard/metrics');
-
       if (response.data.success) {
-        setMetrics({
+        setMetrics(prev => ({
+          ...prev,
           profileViews: response.data.metrics.profileViews || 0,
-          cvDownloads: response.data.metrics.cvDownloads || 0,
           pendingInvitations: response.data.metrics.pendingInvitations || 0,
           companiesVisited: response.data.metrics.companiesVisited || 0
-        });
-
-        console.log('✅ Metrics loaded:', response.data.metrics);
+        }));
       }
     } catch (error) {
-      console.error('❌ Error loading metrics:', error);
-      // Don't show error toast, metrics will default to 0
+      console.error('Error loading metrics:', error);
     } finally {
       setLoading(false);
     }
@@ -70,6 +96,7 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
     try {
       setRefreshing(true);
       await loadMetrics();
+      if (trainerData?.id) await fetchCVStats(trainerData.id);
       toast.show('✅ Métriques mises à jour', 'success');
     } catch (error) {
       toast.show('❌ Erreur lors de la mise à jour', 'error');
@@ -83,11 +110,6 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
       try {
         setDetailsModal({ isOpen: true, type: 'invitations', data: [], loading: true });
         const data = await getInvitationsReceived();
-        // Filter for pending only if we want to match the "En Attente" card, 
-        // but the user said "show a detailed list of all invitations received". 
-        // The card says "Invitations en Attente".
-        // Let's filter pending for the modal list initially or show all?
-        // User said: "detailed list of all invitations received". So I'll show all but highlight pending.
         setDetailsModal({ isOpen: true, type: 'invitations', data: data.invitations || [], loading: false });
       } catch (error) {
         toast.show('Erreur lors du chargement des invitations', 'error');
@@ -99,14 +121,17 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
         const data = await getProfileViewCompanies();
         setDetailsModal({ isOpen: true, type: 'companies', data: data.companies || [], loading: false });
       } catch (error) {
-        console.error('Error fetching companies:', error);
-        if (error.response) {
-            console.error('Response data:', error.response.data);
-            console.error('Response status:', error.response.status);
-        }
         toast.show('Erreur lors du chargement des entreprises', 'error');
         setDetailsModal({ isOpen: false, type: null, data: [], loading: false });
       }
+    } else if (type === 'downloads') {
+        // Use pre-fetched data
+        setDetailsModal({ 
+            isOpen: true, 
+            type: 'downloads', 
+            data: cvStats.downloads, 
+            loading: false 
+        });
     }
   };
 
@@ -114,41 +139,51 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
     setDetailsModal({ isOpen: false, type: null, data: [], loading: false });
   };
 
-  const MetricCard = ({ icon, label, value, description, color = 'purple', onClick, clickable = false }) => {
+  const MetricCard = ({ icon, label, value, description, color = 'purple', onClick, clickable = false, loading = false, action = null }) => {
     const colorClasses = {
       purple: 'from-purple-50 to-purple-100 border-purple-200',
       blue: 'from-blue-50 to-blue-100 border-blue-200',
       green: 'from-green-50 to-green-100 border-green-200',
-      orange: 'from-orange-50 to-orange-100 border-orange-200'
+      orange: 'from-orange-50 to-orange-100 border-orange-200',
+      red: 'from-red-50 to-red-100 border-red-200'
     };
 
     const iconBgClasses = {
       purple: 'bg-purple-200 text-purple-700',
       blue: 'bg-blue-200 text-blue-700',
       green: 'bg-green-200 text-green-700',
-      orange: 'bg-orange-200 text-orange-700'
+      orange: 'bg-orange-200 text-orange-700',
+      red: 'bg-red-200 text-red-700'
     };
 
     const numberClasses = {
       purple: 'text-purple-700',
       blue: 'text-blue-700',
       green: 'text-green-700',
-      orange: 'text-orange-700'
+      orange: 'text-orange-700',
+      red: 'text-red-700'
     };
 
     return (
       <div 
-        onClick={onClick}
-        className={`bg-gradient-to-br ${colorClasses[color]} border rounded-lg p-6 flex items-center gap-4 transition-all hover:shadow-lg ${clickable ? 'cursor-pointer transform hover:-translate-y-1' : ''}`}
+        onClick={clickable ? onClick : undefined}
+        className={`relative bg-gradient-to-br ${colorClasses[color]} border rounded-lg p-6 flex flex-col gap-4 transition-all hover:shadow-lg ${clickable ? 'cursor-pointer transform hover:-translate-y-1' : ''}`}
       >
-        <div className={`${iconBgClasses[color]} rounded-lg p-4 text-3xl flex items-center justify-center min-w-fit`}>
-          {icon}
+        <div className="flex items-center gap-4">
+            <div className={`${iconBgClasses[color]} rounded-lg p-4 text-3xl flex items-center justify-center min-w-fit`}>
+            {loading ? <div className="animate-spin h-6 w-6 border-2 border-current border-t-transparent rounded-full"/> : icon}
+            </div>
+            <div className="flex-1">
+            <p className="text-sm text-gray-600 font-medium">{label}</p>
+            <p className={`${numberClasses[color]} text-3xl font-bold`}>{value}</p>
+            <p className="text-xs text-gray-500 mt-1">{description}</p>
+            </div>
         </div>
-        <div className="flex-1">
-          <p className="text-sm text-gray-600 font-medium">{label}</p>
-          <p className={`${numberClasses[color]} text-3xl font-bold`}>{value}</p>
-          <p className="text-xs text-gray-500 mt-1">{description}</p>
-        </div>
+        {action && (
+            <div className="mt-auto pt-2 border-t border-black/5 flex justify-end">
+                {action}
+            </div>
+        )}
       </div>
     );
   };
@@ -171,46 +206,63 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
       </div>
 
       {/* Metrics Grid */}
-      {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <p className="text-gray-600">Chargement des métriques...</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <MetricCard
-            icon="👁️"
-            label="Vues du Profil"
-            value={metrics.profileViews}
-            description="Nombre de consultations de votre profil"
-            color="blue"
-          />
-          <MetricCard
-            icon="📥"
-            label="Téléchargements CV"
-            value={metrics.cvDownloads}
-            description="Nombre de téléchargements de votre CV"
-            color="green"
-          />
-          <MetricCard
-            icon="✉️"
-            label="Invitations en Attente"
-            value={metrics.pendingInvitations}
-            description="Demandes de formation en attente"
-            color="orange"
-            clickable={true}
-            onClick={() => handleCardClick('invitations')}
-          />
-          <MetricCard
-            icon="🏢"
-            label="Entreprises Consultées"
-            value={metrics.companiesVisited}
-            description="Entreprises qui ont consulté votre profil"
-            color="purple"
-            clickable={true}
-            onClick={() => handleCardClick('companies')}
-          />
-        </div>
-      )}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricCard
+        icon="👁️"
+        label="Vues du Profil"
+        value={metrics.profileViews}
+        description="Nombre de consultations de votre profil"
+        color="blue"
+        loading={loading}
+        />
+        
+        <MetricCard
+        icon={cvStats.error ? "⚠️" : "📥"}
+        label="Téléchargements CV"
+        value={cvStats.error ? 0 : cvStats.total}
+        description={cvStats.error ? "Erreur de chargement" : "Nombre de téléchargements"}
+        color={cvStats.error ? "red" : "green"}
+        loading={cvStats.loading}
+        action={
+            cvStats.error ? (
+                <button 
+                    onClick={(e) => { e.stopPropagation(); fetchCVStats(trainerData?.id); }}
+                    className="text-xs font-bold text-red-600 hover:text-red-800 flex items-center gap-1"
+                >
+                    ↻ Actualiser
+                </button>
+            ) : (
+                <button 
+                    onClick={(e) => { e.stopPropagation(); handleCardClick('downloads'); }}
+                    className="text-xs font-bold text-green-700 hover:text-green-900 flex items-center gap-1"
+                >
+                    👁️ Voir
+                </button>
+            )
+        }
+        />
+
+        <MetricCard
+        icon="✉️"
+        label="Invitations en Attente"
+        value={metrics.pendingInvitations}
+        description="Demandes de formation en attente"
+        color="orange"
+        clickable={true}
+        onClick={() => handleCardClick('invitations')}
+        loading={loading}
+        />
+        <MetricCard
+        icon="🏢"
+        label="Entreprises Consultées"
+        value={metrics.companiesVisited}
+        description="Entreprises qui ont consulté votre profil"
+        color="purple"
+        clickable={true}
+        onClick={() => handleCardClick('companies')}
+        loading={loading}
+        />
+      </div>
 
       {/* Info Box */}
       <div className="bg-blue-50 border-l-4 border-blue-500 rounded-lg p-4">
@@ -225,11 +277,11 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
         <div className="space-y-3">
           <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
             <span className="text-gray-700">Total des interactions</span>
-            <span className="font-bold text-purple-600">{metrics.profileViews + metrics.cvDownloads + metrics.pendingInvitations + metrics.companiesVisited}</span>
+            <span className="font-bold text-purple-600">{metrics.profileViews + cvStats.total + metrics.pendingInvitations + metrics.companiesVisited}</span>
           </div>
           <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
             <span className="text-gray-700">Taux de conversion</span>
-            <span className="font-bold text-purple-600">{metrics.profileViews > 0 ? Math.round((metrics.cvDownloads / metrics.profileViews) * 100) : 0}%</span>
+            <span className="font-bold text-purple-600">{metrics.profileViews > 0 ? Math.round((cvStats.total / metrics.profileViews) * 100) : 0}%</span>
           </div>
           <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
             <span className="text-gray-700">Statut du profil</span>
@@ -266,7 +318,9 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col animate-fadeIn">
             <div className="flex items-center justify-between p-6 border-b">
               <h3 className="text-xl font-bold text-gray-900">
-                {detailsModal.type === 'invitations' ? '📬 Invitations Reçues' : '🏢 Entreprises qui ont consulté votre profil'}
+                {detailsModal.type === 'invitations' ? '📬 Invitations Reçues' : 
+                 detailsModal.type === 'downloads' ? '📥 Historique des téléchargements CV' :
+                 '🏢 Entreprises qui ont consulté votre profil'}
               </h3>
               <button 
                 onClick={closeDetailsModal}
@@ -322,6 +376,43 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview }) => {
                            </button>
                         </div>
                       </div>
+                    ))
+                  ) : detailsModal.type === 'downloads' ? (
+                    detailsModal.data.map((download, index) => (
+                       <div 
+                        key={index} 
+                        className="flex items-center justify-between border-b pb-4 last:border-0 hover:bg-green-50 p-2 rounded transition-colors group"
+                      >
+                         <div className="flex items-center gap-4">
+                           <div className="bg-green-100 text-green-700 h-10 w-10 rounded-full flex items-center justify-center font-bold text-xl">
+                             {(download.company_name || (download.first_name ? `${download.first_name} ${download.last_name}` : null) || '👤').substring(0, 1).toUpperCase()}
+                           </div>
+                           <div>
+                             <h4 className="font-bold text-gray-900">
+                               {download.company_name || (download.first_name ? `${download.first_name} ${download.last_name}` : null) || 'Utilisateur Anonyme'}
+                             </h4>
+                             <p className="text-sm text-gray-500">
+                               Téléchargé le : {new Date(download.downloaded_at).toLocaleDateString()} à {new Date(download.downloaded_at).toLocaleTimeString()}
+                               {download.cv_type && (
+                                 <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-medium ${download.cv_type === 'cv_malek' ? 'bg-purple-100 text-purple-700' : 'bg-gray-100 text-gray-700'}`}>
+                                   {download.cv_type === 'cv_malek' ? 'CV Malek' : 'CV Standard'}
+                                 </span>
+                               )}
+                             </p>
+                           </div>
+                         </div>
+                         {download.company_id && (
+                             <button
+                               onClick={() => {
+                                 closeDetailsModal();
+                                 navigate(`/company/${download.company_id}`);
+                               }}
+                               className="px-3 py-1 bg-white border border-green-200 text-green-700 rounded-full text-xs font-semibold hover:bg-green-600 hover:text-white transition-colors"
+                             >
+                               Voir Profil
+                             </button>
+                         )}
+                       </div>
                     ))
                   ) : (
                     detailsModal.data.map((company) => (

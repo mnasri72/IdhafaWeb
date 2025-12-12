@@ -142,6 +142,19 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
     }
   };
 
+  const handleCVDownload = (cvType) => {
+    // Fire and forget tracking but dispatch update on success
+    const type = typeof cvType === 'string' ? cvType : 'cv_standard';
+    trainersAPI.recordDownload(trainer.id, type)
+      .then(() => {
+        console.log('CV download recorded, refreshing dashboard...');
+        window.dispatchEvent(new Event('interactions:updated'));
+      })
+      .catch(err => {
+        console.warn('Failed to track CV download:', err);
+      });
+  };
+
   const handleSubmitReview = async () => {
     if (!reviewData.comment.trim()) {
       toast.show('Veuillez écrire un commentaire', 'error');
@@ -438,6 +451,7 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                             rel="noopener noreferrer"
                             className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-100 rounded-lg transition-colors"
                             title="Télécharger"
+                            onClick={() => handleCVDownload('cv_standard')}
                           >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -462,6 +476,7 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                             rel="noopener noreferrer"
                             className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-100 rounded-lg transition-colors"
                             title="Télécharger"
+                            onClick={() => handleCVDownload('cv_malek')}
                           >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -487,6 +502,11 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                               rel="noopener noreferrer"
                               className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-100 rounded-lg transition-colors"
                               title="Télécharger"
+                              onClick={() => {
+                                if (doc.type && doc.type.toLowerCase().includes('cv')) {
+                                  handleCVDownload(doc.type);
+                                }
+                              }}
                             >
                               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
