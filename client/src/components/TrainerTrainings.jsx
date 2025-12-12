@@ -27,6 +27,7 @@ const TrainerTrainings = ({ canCreateTrainings }) => {
     };
 
     const handleAddClick = () => {
+        if (canCreateTrainings === false) return;
         setSelectedTraining(null);
         setIsModalOpen(true);
     };
@@ -85,8 +86,9 @@ const TrainerTrainings = ({ canCreateTrainings }) => {
                             <span className="text-yellow-400 text-xl">⚠️</span>
                         </div>
                         <div className="ml-3">
-                            <p className="text-sm text-yellow-700">
-                                Vous n'avez pas la permission de créer de nouvelles formations. Veuillez contacter l'administrateur pour plus d'informations.
+                            <h3 className="text-sm font-medium text-yellow-800">Action requise</h3>
+                            <p className="text-sm text-yellow-700 mt-1">
+                                Vous n'avez pas la permission de créer de nouvelles formations. Veuillez contacter l'administrateur pour activer cette fonctionnalité sur votre compte.
                             </p>
                         </div>
                     </div>
@@ -98,12 +100,14 @@ const TrainerTrainings = ({ canCreateTrainings }) => {
                     <div className="text-6xl mb-4">🎓</div>
                     <h3 className="text-xl font-semibold text-gray-900 mb-2">Aucune formation</h3>
                     <p className="text-gray-600 mb-6">Vous n'avez pas encore ajouté de formation.</p>
-                    <button
-                        onClick={handleAddClick}
-                        className="bg-white border border-purple-200 text-purple-700 hover:bg-purple-50 px-6 py-3 rounded-lg font-semibold transition-colors"
-                    >
-                        Créer ma première formation
-                    </button>
+                    {canCreateTrainings !== false && (
+                        <button
+                            onClick={handleAddClick}
+                            className="bg-white border border-purple-200 text-purple-700 hover:bg-purple-50 px-6 py-3 rounded-lg font-semibold transition-colors"
+                        >
+                            Créer ma première formation
+                        </button>
+                    )}
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

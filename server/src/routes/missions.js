@@ -19,7 +19,7 @@ router.get('/', authenticate, authorize('trainer', 'company'), async (req, res) 
 
     const isPremium = userResult.rows[0]?.subscription_status === 'premium';
 
-    // Get all missions with company info
+    // Get all missions with company or trainer info
     const missionsQuery = `
       SELECT 
         m.id,
@@ -34,10 +34,16 @@ router.get('/', authenticate, authorize('trainer', 'company'), async (req, res) 
         c.company_name,
         c.logo_url,
         c.domain,
-        u.email as company_email
+        u.email as company_email,
+        u_t.first_name as trainer_first_name,
+        u_t.last_name as trainer_last_name,
+        t.photo_url as trainer_photo_url,
+        t.id as trainer_profile_id
       FROM missions m
-      JOIN companies c ON m.company_id = c.id
-      JOIN users u ON c.user_id = u.id
+      LEFT JOIN companies c ON m.company_id = c.id
+      LEFT JOIN users u ON c.user_id = u.id
+      LEFT JOIN trainers t ON m.trainer_id = t.id
+      LEFT JOIN users u_t ON t.user_id = u_t.id
       WHERE m.status = 'active'
       ORDER BY m.created_at DESC
       LIMIT $1 OFFSET $2
@@ -126,10 +132,16 @@ router.get('/:id', authenticate, authorize('trainer', 'company'), async (req, re
         c.address_1,
         c.phone_1,
         c.email_1,
-        u.email as company_email
+        u.email as company_email,
+        u_t.first_name as trainer_first_name,
+        u_t.last_name as trainer_last_name,
+        t.photo_url as trainer_photo_url,
+        t.id as trainer_profile_id
       FROM missions m
-      JOIN companies c ON m.company_id = c.id
-      JOIN users u ON c.user_id = u.id
+      LEFT JOIN companies c ON m.company_id = c.id
+      LEFT JOIN users u ON c.user_id = u.id
+      LEFT JOIN trainers t ON m.trainer_id = t.id
+      LEFT JOIN users u_t ON t.user_id = u_t.id
       WHERE m.id = $1 AND m.status = 'active'
     `;
 
@@ -174,10 +186,10 @@ router.get('/:id', authenticate, authorize('trainer', 'company'), async (req, re
   }
 });
 
-// Create a new mission (company only)
+// Create a new mission (company or trainer)
 router.post('/',
   authenticate,
-  authorize('company'),
+  authorize('company', 'trainer'),
   [
     body('title').trim().notEmpty().isLength({ max: 500 }),
     body('description').trim().notEmpty(),
@@ -194,69 +206,55 @@ router.post('/',
         return res.status(400).json({ errors: errors.array() });
       }
 
-      // Get company info
-      const companyResult = await pool.query(
-        'SELECT id, credits FROM companies WHERE user_id = $1',
-        [req.user.id]
-      );
+      let companyId = null;
+      let trainerId = null;
 
-      if (companyResult.rows.length === 0) {
-        return res.status(404).json({ error: 'Company profile not found' });
-      }
-
-      const company = companyResult.rows[0];
-      const companyId = company.id;
-
-      // Check user's subscription status
-      const userResult = await pool.query(
-        'SELECT subscription_status FROM users WHERE id = $1',
-        [req.user.id]
-      );
-
-      const isPremium = userResult.rows[0]?.subscription_status === 'premium';
-
-      console.log(`[DEBUG] Mission Create: User ${req.user.id}, Status=${userResult.rows[0]?.subscription_status}, IsPremium=${isPremium}`);
-
-      // Check limits based on plan
-      if (!isPremium) {
-        // Free plan: Deduct 5 credits per mission
-        const credits = company.credits || 0; // Default 50 from DB
-
-        if (credits < 5) {
-          return res.status(403).json({
-            error: 'Insufficient credits',
-            message: 'Solde insuffisant. Vous avez besoin de 5 crédits pour publier une mission.',
-            requiresCredits: true
-          });
-        }
-
-        // Deduct credits
-        console.log(`[DEBUG] Deducting 5 credits for Mission. Company ${companyId}, Current Credits: ${credits}`);
-        await pool.query('UPDATE companies SET credits = credits - 5 WHERE id = $1', [companyId]);
-
-        // Log transaction
-        await pool.query(
-          'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, -5, $2)',
-          [companyId, 'Publication mission']
-        );
-      } else {
-        // Premium plan: Max 5 missions per day
-        const todayStart = new Date();
-        todayStart.setHours(0, 0, 0, 0);
-
-        const countResult = await pool.query(
-          'SELECT COUNT(*) FROM missions WHERE company_id = $1 AND created_at >= $2',
-          [companyId, todayStart]
+      // Handle Company
+      if (req.user.role === 'company') {
+        const companyResult = await pool.query(
+          'SELECT id, credits FROM companies WHERE user_id = $1',
+          [req.user.id]
         );
 
-        const missionsToday = parseInt(countResult.rows[0].count);
-
-        if (missionsToday >= 5) {
-          return res.status(403).json({
-            error: 'Daily limit reached',
-            message: 'Premium plan allows 5 missions per day. Please try again tomorrow.'
-          });
+        if (companyResult.rows.length === 0) {
+          return res.status(404).json({ error: 'Company profile not found' });
         }
+
+        const company = companyResult.rows[0];
+        companyId = company.id;
+
+        // Check user's subscription status
+        const userResult = await pool.query(
+          'SELECT subscription_status FROM users WHERE id = $1',
+          [req.user.id]
+        );
+
+        const isPremium = userResult.rows[0]?.subscription_status === 'premium';
+
+        if (!isPremium) {
+           const credits = company.credits || 0;
+           if (credits < 5) {
+             return res.status(403).json({
+               error: 'Insufficient credits',
+               message: 'Solde insuffisant. Vous avez besoin de 5 crédits.',
+               requiresCredits: true
+             });
+           }
+           await pool.query('UPDATE companies SET credits = credits - 5 WHERE id = $1', [companyId]);
+        }
+      } 
+      // Handle Trainer
+      else if (req.user.role === 'trainer') {
+        const trainerResult = await pool.query(
+            'SELECT id FROM trainers WHERE user_id = $1',
+            [req.user.id]
+        );
+        if (trainerResult.rows.length === 0) {
+            return res.status(404).json({ error: 'Trainer profile not found' });
+        }
+        trainerId = trainerResult.rows[0].id;
+        
+        // Potential future: check limits for trainers
       }
 
       // Create mission
@@ -264,15 +262,16 @@ router.post('/',
 
       const insertQuery = `
         INSERT INTO missions (
-          company_id, title, description, location, tags, 
+          company_id, trainer_id, title, description, location, tags, 
           requirements, compensation, is_remote, status
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         RETURNING *
       `;
 
       const result = await pool.query(insertQuery, [
         companyId,
+        trainerId,
         title,
         description,
         location || null,
@@ -359,26 +358,31 @@ router.put('/:id',
 );
 
 // Delete mission
-router.delete('/:id', authenticate, authorize('company'), async (req, res) => {
+router.delete('/:id', authenticate, authorize('company', 'trainer'), async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Get company info
-    const companyResult = await pool.query(
-      'SELECT id FROM companies WHERE user_id = $1',
-      [req.user.id]
-    );
+    let ownerId = null;
+    let ownerType = '';
 
-    if (companyResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Company profile not found' });
+    if (req.user.role === 'company') {
+        const companyResult = await pool.query('SELECT id FROM companies WHERE user_id = $1', [req.user.id]);
+        if (companyResult.rows.length === 0) return res.status(404).json({ error: 'Company not found' });
+        ownerId = companyResult.rows[0].id;
+        ownerType = 'company';
+    } else {
+        const trainerResult = await pool.query('SELECT id FROM trainers WHERE user_id = $1', [req.user.id]);
+        if (trainerResult.rows.length === 0) return res.status(404).json({ error: 'Trainer not found' });
+        ownerId = trainerResult.rows[0].id;
+        ownerType = 'trainer';
     }
 
-    const companyId = companyResult.rows[0].id;
-
-    // Delete mission (only if it belongs to this company)
+    const column = ownerType === 'company' ? 'company_id' : 'trainer_id';
+    
+    // Delete mission (only if it belongs to this user)
     const result = await pool.query(
-      'DELETE FROM missions WHERE id = $1 AND company_id = $2 RETURNING id',
-      [id, companyId]
+      `DELETE FROM missions WHERE id = $1 AND ${column} = $2 RETURNING id`,
+      [id, ownerId]
     );
 
     if (result.rows.length === 0) {
@@ -392,20 +396,23 @@ router.delete('/:id', authenticate, authorize('company'), async (req, res) => {
   }
 });
 
-// Get company's own missions
-router.get('/company/my-missions', authenticate, authorize('company'), async (req, res) => {
+// Get user's own missions (company or trainer)
+router.get('/company/my-missions', authenticate, authorize('company', 'trainer'), async (req, res) => {
   try {
-    // Get company info
-    const companyResult = await pool.query(
-      'SELECT id FROM companies WHERE user_id = $1',
-      [req.user.id]
-    );
+    let ownerId = null;
+    let ownerType = ''; // 'company' or 'trainer'
 
-    if (companyResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Company profile not found' });
+    if (req.user.role === 'company') {
+      const companyResult = await pool.query('SELECT id FROM companies WHERE user_id = $1', [req.user.id]);
+      if (companyResult.rows.length === 0) return res.status(404).json({ error: 'Company profile not found' });
+      ownerId = companyResult.rows[0].id;
+      ownerType = 'company';
+    } else if (req.user.role === 'trainer') {
+      const trainerResult = await pool.query('SELECT id FROM trainers WHERE user_id = $1', [req.user.id]);
+      if (trainerResult.rows.length === 0) return res.status(404).json({ error: 'Trainer profile not found' });
+      ownerId = trainerResult.rows[0].id;
+      ownerType = 'trainer';
     }
-
-    const companyId = companyResult.rows[0].id;
 
     // Get user's subscription status
     const userResult = await pool.query(
@@ -417,11 +424,12 @@ router.get('/company/my-missions', authenticate, authorize('company'), async (re
       userResult.rows[0]?.subscription_status === 'active';
 
     // Get missions
+    const column = ownerType === 'company' ? 'company_id' : 'trainer_id';
     const missionsResult = await pool.query(
       `SELECT * FROM missions 
-       WHERE company_id = $1 
+       WHERE ${column} = $1 
        ORDER BY created_at DESC`,
-      [companyId]
+      [ownerId]
     );
 
     const activeMissionsCount = missionsResult.rows.filter(m => m.status === 'active').length;
@@ -444,12 +452,12 @@ router.get('/company/my-missions', authenticate, authorize('company'), async (re
     res.json({
       missions: missions,
       userPlan: isPremium ? 'premium' : 'free',
-      canCreateMore: isPremium || activeMissionsCount < 1,
+      canCreateMore: isPremium || activeMissionsCount < 100, // Reasonable limit for now or 1 per free user if decided
       activeMissionsCount,
-      limit: isPremium ? 'unlimited' : 1
+      limit: isPremium ? 'unlimited' : 100
     });
   } catch (error) {
-    console.error('Get company missions error:', error);
+    console.error('Get my missions error:', error);
     res.status(500).json({ error: 'Failed to fetch missions' });
   }
 });

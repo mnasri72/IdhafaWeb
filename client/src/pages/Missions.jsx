@@ -42,8 +42,10 @@ const Missions = () => {
     if (user && isCompany) {
       fetchCompanyMissionCount();
       fetchCompanyProfile();
+    } else if (user && isTrainer) {
+       // Optional: Fetch trainer specific mission stats if needed
     }
-  }, [user, isCompany]);
+  }, [user, isCompany, isTrainer]);
 
   const fetchMissions = async () => {
     try {
@@ -111,8 +113,11 @@ const Missions = () => {
         tags: ''
       });
       fetchMissions();
-      fetchCompanyMissionCount();
-      fetchCompanyProfile();
+      fetchMissions();
+      if (isCompany) {
+        fetchCompanyMissionCount();
+        fetchCompanyProfile();
+      }
     } catch (error) {
       console.error('Failed to publish mission:', error);
       if (error.response?.status === 403) {
@@ -216,9 +221,9 @@ const Missions = () => {
             <p className="text-xl md:text-2xl text-orange-100 font-light leading-relaxed mb-10 max-w-3xl mx-auto">
               {isGuest || user?.role === 'student'
                 ? 'Connectez-vous en tant que Formateur ou Entreprise pour accéder aux missions'
-                : isCompany
-                  ? 'Publiez une mission pour trouver le formateur idéal'
-                  : 'Découvrez les opportunités publiées par les entreprises'}
+                : (isCompany || isTrainer)
+                  ? 'Publiez une mission pour trouver le collaborateur idéal'
+                  : 'Découvrez les opportunités publiées'}
             </p>
 
             {/* CTAs */}
@@ -232,7 +237,7 @@ const Missions = () => {
                 </button>
               ) : (
                 <>
-                  {isCompany && (
+                  {(isCompany || isTrainer) && (
                     <button
                       onClick={handleOpenPublishModal}
                       className="px-10 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-lg shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
@@ -336,7 +341,7 @@ const Missions = () => {
         )}
 
         {/* Plan Info Banner */}
-        {userPlan === 'free' && !isGuest && user?.role !== 'student' && !isCompany && (
+        {userPlan === 'free' && !isGuest && user?.role !== 'student' && !isCompany && !isTrainer && (
           <div className="mb-8 bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 rounded-3xl p-8 shadow-xl">
             <div className="flex items-start gap-6">
               <div className="w-14 h-14 bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl flex items-center justify-center shadow-xl flex-shrink-0">
@@ -420,15 +425,15 @@ const Missions = () => {
                         <div className={`p-7 ${shouldBlur ? 'filter blur-sm' : ''}`}>
                           {/* Company Logo/Icon */}
                           <div className="flex items-start justify-between mb-6">
-                            {mission.logo_url ? (
+                            {mission.logo_url || mission.trainer_photo_url ? (
                               <img
-                                src={mission.logo_url}
-                                alt={mission.company_name}
+                                src={mission.logo_url || mission.trainer_photo_url}
+                                alt={mission.company_name || 'Publisher'}
                                 className="w-16 h-16 rounded-2xl object-cover shadow-lg ring-2 ring-orange-100"
                               />
                             ) : (
                               <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl flex items-center justify-center text-white text-3xl shadow-lg">
-                                🏢
+                                {mission.company_name ? '🏢' : '👤'}
                               </div>
                             )}
                             {mission.is_remote && (
@@ -443,9 +448,9 @@ const Missions = () => {
                             {mission.title}
                           </h3>
 
-                          {/* Company Name */}
+                          {/* Publisher Name */}
                           <p className="text-lg text-orange-600 font-black mb-4">
-                            {mission.company_name}
+                            {mission.company_name || `${mission.trainer_first_name || ''} ${mission.trainer_last_name || ''}`.trim() || 'Auteur inconnu'}
                           </p>
 
                           {/* Description */}
@@ -722,15 +727,15 @@ const Missions = () => {
                 {/* Modal Header */}
                 <div className="sticky top-0 bg-gradient-to-r from-orange-600 to-amber-600 p-8 flex items-center justify-between rounded-t-3xl">
                   <div className="flex items-center">
-                    {selectedMission.logo_url ? (
+                    {selectedMission.logo_url || selectedMission.trainer_photo_url ? (
                       <img
-                        src={selectedMission.logo_url}
-                        alt={selectedMission.company_name}
+                        src={selectedMission.logo_url || selectedMission.trainer_photo_url}
+                        alt={selectedMission.company_name || 'Publisher'}
                         className="w-16 h-16 rounded-2xl object-cover mr-4 ring-4 ring-white/50"
                       />
                     ) : (
                       <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-4xl mr-4 shadow-xl">
-                        🏢
+                        {selectedMission.company_name ? '🏢' : '👤'}
                       </div>
                     )}
                     <div>
@@ -738,7 +743,7 @@ const Missions = () => {
                         {selectedMission.title}
                       </h2>
                       <p className="text-xl text-orange-100 font-bold">
-                        {selectedMission.company_name}
+                        {selectedMission.company_name || `${selectedMission.trainer_first_name || ''} ${selectedMission.trainer_last_name || ''}`.trim() || 'Auteur inconnu'}
                       </p>
                     </div>
                   </div>
