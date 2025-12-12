@@ -377,7 +377,7 @@ router.post('/:id/invite', authenticate, async (req, res) => {
     // Get trainer's user_id
     console.log(`[Invite] 🔍 Looking up trainer with ID: ${id}...`);
     const trainerResult = await pool.query('SELECT user_id FROM trainers WHERE id = $1', [id]);
-    
+
     if (trainerResult.rows.length === 0) {
       console.log(`[Invite] ❌ ERROR: Trainer with ID ${id} not found in database`);
       return res.status(404).json({ error: 'Trainer not found' });
@@ -410,10 +410,10 @@ router.post('/:id/invite', authenticate, async (req, res) => {
         WHERE id = $2
         RETURNING *
       `, [message, existingInvitation.rows[0].id]);
-      
+
       console.log(`[Invite] ✅ Invitation updated successfully!`);
       console.log('═══════════════════════════════════════════════════════\n');
-      return res.status(200).json({ 
+      return res.status(200).json({
         invitation: updatedResult.rows[0],
         message: 'Invitation mise à jour avec succès'
       });
@@ -430,7 +430,7 @@ router.post('/:id/invite', authenticate, async (req, res) => {
           const c = comp.rows[0];
           console.log(`[Invite] Company subscription: ${c.statut_abonnement}`);
           console.log(`[Invite] Communications remaining: ${c.communications_restantes_formateur}`);
-          
+
           // If company has full pack, skip counter checks
           if (c.statut_abonnement === 'Pack Standard Annuel') {
             console.log(`[Invite] ✅ Company has unlimited communications`);
@@ -485,9 +485,9 @@ router.get('/invitations/received', authenticate, async (req, res) => {
     console.log(`█  User Role: "${req.user.role}"`);
     console.log(`█  User Email: ${req.user.email}`);
     console.log('█'.repeat(70) + '\n');
-    
+
     const { status, limit = 50, offset = 0 } = req.query;
-    
+
     // FORCE FIX 1: Get ALL invitations for this user_id regardless of role
     let query = `
       SELECT i.*, u.first_name, u.last_name, u.email, c.company_name
@@ -497,7 +497,7 @@ router.get('/invitations/received', authenticate, async (req, res) => {
       WHERE i.receiver_id = $1
       `;
     const params = [req.user.id];
-    
+
     if (status) {
       params.push(status);
       query += ` AND i.status = $${params.length} `;
@@ -509,11 +509,11 @@ router.get('/invitations/received', authenticate, async (req, res) => {
     console.log('   SQL:', query.replace(/\s+/g, ' '));
     console.log('   Params:', params);
     console.log('');
-    
+
     const result = await pool.query(query, params);
-    
+
     console.log(`📊 QUERY RESULT: ${result.rows.length} row(s) returned from database\n`);
-    
+
     // Return real data or empty array - NO MOCK DATA
     if (result.rows.length > 0) {
       console.log('✅ FOUND REAL INVITATIONS:');
@@ -531,9 +531,9 @@ router.get('/invitations/received', authenticate, async (req, res) => {
       console.log('✅ Returning empty array (no mock data)');
       console.log('█'.repeat(70) + '\n');
     }
-    
+
     return res.json({ invitations: result.rows });
-    
+
   } catch (error) {
     console.error('\n' + '█'.repeat(70));
     console.error('█  CRITICAL ERROR IN GET /invitations/received');
@@ -541,8 +541,8 @@ router.get('/invitations/received', authenticate, async (req, res) => {
     console.error('Error:', error);
     console.error('Stack:', error.stack);
     console.error('█'.repeat(70) + '\n');
-    
-    return res.status(500).json({ 
+
+    return res.status(500).json({
       error: 'Failed to fetch invitations',
       invitations: []
     });
@@ -553,7 +553,7 @@ router.get('/invitations/received', authenticate, async (req, res) => {
 router.get('/invitations/sent', authenticate, async (req, res) => {
   try {
     console.log('\n[SENT INVITATIONS] Fetching for user:', req.user.id);
-    
+
     const { status, limit = 50, offset = 0 } = req.query;
     let query = `
       SELECT i.*, u.first_name, u.last_name, u.email, c.company_name
@@ -571,7 +571,7 @@ router.get('/invitations/sent', authenticate, async (req, res) => {
     params.push(limit, offset);
 
     const result = await pool.query(query, params);
-    
+
     console.log(`[SENT INVITATIONS] Found ${result.rows.length} sent invitations`);
     if (result.rows.length === 0) {
       console.log('[SENT INVITATIONS] No sent invitations - returning empty array');
@@ -908,7 +908,7 @@ router.put('/settings/visibility', authenticate, async (req, res) => {
 router.get('/profile/views', authenticate, async (req, res) => {
   try {
     console.log('\n[PROFILE VIEWS] Fetching for user:', req.user.id);
-    
+
     // Ensure profile_views table exists
     await ensureProfileViewsTable();
 
@@ -956,7 +956,7 @@ router.get('/profile/views', authenticate, async (req, res) => {
     });
   } catch (error) {
     console.error('Get profile views error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to fetch profile views',
       totalViews: 0,
       monthlyViews: 0,
@@ -969,7 +969,7 @@ router.get('/profile/views', authenticate, async (req, res) => {
 router.get('/profile/views/companies', authenticate, async (req, res) => {
   try {
     console.log('[Profile Views] 📊 Fetching companies viewing profile for user:', req.user.id);
-    
+
     await ensureProfileViewsTable();
 
     const result = await pool.query(
@@ -1505,45 +1505,31 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
         if (compRow.rows.length > 0) {
           const company = compRow.rows[0];
           const companyId = company.id;
-          const freeViewsUsed = company.free_profile_views_used || 0;
-          // Fetch user subscription status for robust check
-          const userSubRes = await pool.query('SELECT subscription_status FROM users WHERE id = $1', [req.user.id]);
-          const userSubStatus = userSubRes.rows[0]?.subscription_status;
+          const credits = company.credits || 0;
 
-          // Check both legacy pack name AND user subscription status
-          const paidPacks = ['Pack Standard Annuel', 'Pack Premium', 'Pack Enterprise'];
-          const isPackPremium = paidPacks.includes(company.statut_abonnement);
-          const isUserPremium = userSubStatus === 'premium';
+          console.log(`[CREDIT-DEBUG] Company ${companyId} viewing trainer ${trainerId}. Credits: ${credits}`);
 
-          hasActivePaidSubscription = isPackPremium || isUserPremium;
-          console.log(`[DEBUG] Access Check: UserPremium=${isUserPremium}, PackPremium=${isPackPremium}, Status=${company.statut_abonnement}, UserStatus=${userSubStatus}`);
+          // ALWAYS deduct 5 credits for companies (Pay-Per-View model)
+          if (credits >= 5) {
+            console.log(`[CREDIT-DEBUG] Deducting 5 credits from Company ${companyId}...`);
+            const updateResult = await pool.query(
+              'UPDATE companies SET credits = credits - 5 WHERE id = $1 RETURNING credits',
+              [companyId]
+            );
+            console.log(`[CREDIT-DEBUG] Company ${companyId} NEW credits: ${updateResult.rows[0]?.credits}`);
 
-          if (hasActivePaidSubscription) {
-            console.log(`[DEBUG] Company ${companyId} has active paid subscription: ${company.statut_abonnement}`);
+            // Log transaction
+            await pool.query(
+              'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, -5, $2)',
+              [companyId, `Consultation profil formateur #${trainerId}`]
+            );
+
             hasAccess = true;
+            isUnlocked = true;
           } else {
-            // Credit based system
-
-            // Credit based system
-            console.log(`[DEBUG] Company ${companyId}: Credits=${company.credits}, Status=${company.statut_abonnement}, HasPaid=${hasActivePaidSubscription}`);
-            const credits = company.credits;
-
-            if (credits >= 5) {
-              hasAccess = true;
-              isUnlocked = true;
-
-              console.log(`[DEBUG] Deducting 5 credits for Company ${companyId}`);
-              await pool.query('UPDATE companies SET credits = credits - 5 WHERE id = $1', [companyId]);
-
-              // Log transaction
-              await pool.query(
-                'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, -5, $2)',
-                [companyId, `Consultation profil formateur #${trainerId}`]
-              );
-            } else {
-              hasAccess = false;
-              accessDeniedReason = 'Solde insuffisant. Rechargez vos crédits pour voir ce profil (5 crédits par vue).';
-            }
+            hasAccess = false;
+            accessDeniedReason = 'Solde insuffisant. Rechargez vos crédits pour voir ce profil (5 crédits par vue).';
+            console.log(`[CREDIT-DEBUG] Company ${companyId} has insufficient credits (${credits}). Access denied.`);
           }
         }
       } catch (err) {
@@ -1707,18 +1693,18 @@ router.post('/:id/cv-download', optionalAuthenticate, async (req, res) => {
   try {
     const { id } = req.params;
     const { cv_type, timestamp } = req.body;
-    
+
     // Determine downloader_id
     // If authenticated, use req.user.id
     // If user_id is passed in body (and we trust it? better to use token), use it.
     // For now, prioritize authenticated user.
     let downloaderId = req.user ? req.user.id : null;
-    
+
     // If not authenticated but client sent user_id (maybe from local storage?), we could use it, 
     // but that's insecure. The requirement says "user_id or company_id". 
     // We'll stick to req.user.id if available. 
     // If not available, we record it as anonymous (NULL).
-    
+
     await pool.query(
       'INSERT INTO cv_downloads (trainer_id, downloader_id, cv_type, downloaded_at) VALUES ($1, $2, $3, $4)',
       [id, downloaderId, cv_type || 'cv_standard', timestamp || new Date()]
@@ -1738,14 +1724,14 @@ router.get('/:id/cv-downloads', authenticate, async (req, res) => {
 
     // Verify trainer existence and ownership
     const trainerCheck = await pool.query('SELECT user_id FROM trainers WHERE id = $1', [id]);
-    
+
     if (trainerCheck.rows.length === 0) {
       return res.status(404).json({ error: 'Trainer not found' });
     }
-    
+
     // Allow admin or the trainer themselves
     if (req.user.role !== 'admin' && trainerCheck.rows[0].user_id !== req.user.id) {
-        return res.status(403).json({ error: 'Unauthorized to view these stats' });
+      return res.status(403).json({ error: 'Unauthorized to view these stats' });
     }
 
     // Get detailed list
@@ -1763,9 +1749,9 @@ router.get('/:id/cv-downloads', authenticate, async (req, res) => {
       WHERE cd.trainer_id = $1
       ORDER BY cd.downloaded_at DESC
     `, [id]);
-    
+
     const downloads = downloadsResult.rows;
-    
+
     // Group by type
     const byType = downloads.reduce((acc, curr) => {
       const type = curr.cv_type || 'cv_standard';
@@ -1783,6 +1769,7 @@ router.get('/:id/cv-downloads', authenticate, async (req, res) => {
     res.status(500).json({ error: 'Failed to fetch usage stats' });
   }
 });
+
 
 
 // Update trainer permissions (Admin only)
@@ -1807,6 +1794,73 @@ router.put('/:userId/permissions', authenticate, async (req, res) => {
   } catch (error) {
     console.error('Error updating trainer permissions:', error);
     res.status(500).json({ error: 'Failed to update permissions' });
+  }
+});
+
+// ============================================
+// TRAINER REFERRAL SYSTEM
+// ============================================
+
+// Ensure referral_code column exists in trainers table
+const ensureTrainerReferralColumn = async () => {
+  try {
+    await pool.query(`ALTER TABLE trainers ADD COLUMN IF NOT EXISTS referral_code VARCHAR(50) UNIQUE`);
+    await pool.query(`ALTER TABLE trainers ADD COLUMN IF NOT EXISTS referred_by_trainer_id INTEGER REFERENCES trainers(id)`);
+  } catch (error) {
+    console.warn('Trainer referral column migration:', error.message);
+  }
+};
+
+// Get trainer referral stats
+router.get('/referral-stats', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can check referral stats' });
+    }
+
+    // Ensure column exists
+    await ensureTrainerReferralColumn();
+
+    const trainerRes = await pool.query('SELECT id, referral_code FROM trainers WHERE user_id = $1', [req.user.id]);
+    if (trainerRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer not found' });
+    }
+    const trainer = trainerRes.rows[0];
+
+    // Generate referral code if not exists
+    if (!trainer.referral_code) {
+      const newCode = 'TRN-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+      await pool.query('UPDATE trainers SET referral_code = $1 WHERE id = $2', [newCode, trainer.id]);
+      trainer.referral_code = newCode;
+    }
+
+    // Count trainers referred by this trainer
+    const statsRes = await pool.query(
+      `SELECT COUNT(*) as referral_count
+       FROM trainers
+       WHERE referred_by_trainer_id = $1`,
+      [trainer.id]
+    );
+
+    // Get list of referred trainers
+    const referredTrainersRes = await pool.query(
+      `SELECT t.id, u.first_name, u.last_name, u.email, u.created_at
+       FROM trainers t
+       JOIN users u ON t.user_id = u.id
+       WHERE t.referred_by_trainer_id = $1
+       ORDER BY u.created_at DESC`,
+      [trainer.id]
+    );
+
+    res.json({
+      referral_code: trainer.referral_code,
+      referral_count: parseInt(statsRes.rows[0].referral_count),
+      referred_trainers: referredTrainersRes.rows
+    });
+  } catch (error) {
+    console.error('Error fetching trainer referral stats:', error);
+    res.status(500).json({ error: 'Failed to fetch referral stats' });
+
   }
 });
 

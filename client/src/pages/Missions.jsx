@@ -274,15 +274,46 @@ const Missions = () => {
               </div>
             )}
 
-            {/* Company Credits Stat */}
+            {/* Company Credits Stat - Premium Modern Design */}
             {isCompany && (
-              <div className="mt-8 ml-4 inline-flex items-center px-6 py-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xl cursor-pointer hover:bg-white/20 transition-all" onClick={() => setShowBuyCreditsModal(true)}>
-                <div className="w-10 h-10 bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl flex items-center justify-center shadow-lg mr-4">
-                  <span className="text-xl">🪙</span>
+              <div
+                className="mt-8 ml-4 group relative inline-flex items-center gap-4 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-yellow-400/20 backdrop-blur-xl px-6 py-4 rounded-2xl border border-amber-300/40 shadow-2xl cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-amber-500/30 hover:border-amber-400/60"
+                onClick={() => setShowBuyCreditsModal(true)}
+              >
+                {/* Animated Background Glow */}
+                <div className="absolute inset-0 bg-gradient-to-r from-amber-400/10 via-orange-500/10 to-yellow-400/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+
+                {/* Sparkle Effect */}
+                <div className="absolute -top-2 -right-2 w-8 h-8 bg-yellow-300/50 rounded-full blur-lg animate-pulse" />
+                <div className="absolute -bottom-1 -left-1 w-6 h-6 bg-amber-400/40 rounded-full blur-md animate-pulse delay-75" />
+
+                {/* Coin Icon with Animation */}
+                <div className="relative z-10 w-12 h-12 bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-500 rounded-2xl flex items-center justify-center shadow-lg shadow-amber-500/40 group-hover:rotate-12 transition-transform duration-300">
+                  <span className="text-2xl drop-shadow-md">💰</span>
                 </div>
-                <div className="text-left">
-                  <div className="text-2xl font-black text-white">{credits}</div>
-                  <div className="text-xs font-medium text-orange-100">Crédits (Recharger)</div>
+
+                {/* Credits Info */}
+                <div className="relative z-10 text-left">
+                  <div className="flex items-baseline gap-2">
+                    <div className="text-2xl font-black text-white drop-shadow-md">{credits}</div>
+                    <div className="text-xs font-semibold text-amber-200">pts</div>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs font-semibold text-amber-100/90">
+                    <span>Crédits</span>
+                    <span className="flex items-center gap-1 px-2 py-0.5 bg-white/20 rounded-full text-xs font-bold text-yellow-200 group-hover:bg-white/30 transition-colors">
+                      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                      </svg>
+                      Recharger
+                    </span>
+                  </div>
+                </div>
+
+                {/* Arrow Icon */}
+                <div className="relative z-10 w-7 h-7 bg-white/10 rounded-full flex items-center justify-center group-hover:bg-white/20 transition-colors">
+                  <svg className="w-3.5 h-3.5 text-white group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
                 </div>
               </div>
             )}

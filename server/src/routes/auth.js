@@ -27,7 +27,7 @@ router.post('/register',
       const errors = validationResult(req);
       if (!errors.isEmpty()) {
         console.log('Validation errors:', JSON.stringify(errors.array(), null, 2));
-        return res.status(400).json({ 
+        return res.status(400).json({
           errors: errors.array(),
           message: errors.array().map(e => `${e.path}: ${e.msg}`).join(', ')
         });
@@ -74,18 +74,58 @@ router.post('/register',
       // Hash password
       const hashedPassword = await bcrypt.hash(password, 10);
 
+      // Handle Referral Logic
+      const { referralCode } = req.body;
+      let referredByCompanyId = null;
+      let referredByTrainerId = null;
+
+      if (referralCode && role === 'trainer') {
+        // Check if it's a company referral code (REF-XXXX)
+        if (referralCode.startsWith('REF-')) {
+          const referrerRes = await pool.query('SELECT id FROM companies WHERE referral_code = $1', [referralCode]);
+          if (referrerRes.rows.length > 0) {
+            referredByCompanyId = referrerRes.rows[0].id;
+            console.log(`Trainer invited by company ${referredByCompanyId}`);
+          }
+        }
+        // Check if it's a trainer referral code (TRN-XXXX)
+        else if (referralCode.startsWith('TRN-')) {
+          const referrerRes = await pool.query('SELECT id FROM trainers WHERE referral_code = $1', [referralCode]);
+          if (referrerRes.rows.length > 0) {
+            referredByTrainerId = referrerRes.rows[0].id;
+            console.log(`Trainer invited by trainer ${referredByTrainerId}`);
+          }
+        }
+      }
+
       // Insert user with is_verified = TRUE since email is already verified
       // Auto-approve trainers and companies on registration (since email is verified)
       const isAutoApproved = role !== 'student';
       console.log('Inserting user into database...');
       const result = await pool.query(
-        `INSERT INTO users (email, password, role, first_name, last_name, phone, cin, is_verified, is_approved)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, $8)
+        `INSERT INTO users (email, password, role, first_name, last_name, phone, cin, is_verified, is_approved, referred_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, $8, $9)
          RETURNING id, email, role, first_name, last_name`,
-        [email, hashedPassword, role, firstName, lastName, phone, cin, isAutoApproved]
+        [email, hashedPassword, role, firstName, lastName, phone, cin, isAutoApproved, referredByCompanyId]
       );
 
       const user = result.rows[0];
+
+      // Award Referral Credits if applicable
+      if (referredByCompanyId) {
+        try {
+          await pool.query('UPDATE companies SET credits = COALESCE(credits, 0) + 10 WHERE id = $1', [referredByCompanyId]);
+          await pool.query(
+            `INSERT INTO credit_transactions (company_id, amount, description) 
+             VALUES ($1, 10, $2)`,
+            [referredByCompanyId, `Parrainage: ${user.first_name} ${user.last_name}`]
+          );
+          console.log('Referral credits awarded');
+        } catch (e) {
+          console.error('Failed to award referral credits:', e);
+        }
+      }
+
       console.log('User created with ID:', user.id);
 
       // Create role-specific profile
@@ -97,12 +137,12 @@ router.post('/register',
         console.log('Creating trainer profile...');
         const { photo, domaine, motsCles } = req.body;
         console.log('Trainer data:', { domaine, motsCles: motsCles?.length, photoSize: photo ? `${photo.length} bytes` : 'null' });
-        
+
         // Validate domaine length
         if (domaine && domaine.length > 255) {
           return res.status(400).json({ error: 'Domaine field is too long (maximum 255 characters)' });
         }
-        
+
         // Validate keywords length
         if (Array.isArray(motsCles) && motsCles.length > 0) {
           for (let i = 0; i < motsCles.length; i++) {
@@ -112,7 +152,7 @@ router.post('/register',
             }
           }
         }
-        
+
         // Resize photo if provided
         let resizedPhoto = null;
         if (photo) {
@@ -125,30 +165,35 @@ router.post('/register',
             resizedPhoto = photo;
           }
         }
-        
+
         // Convert motsCles array to PostgreSQL array format
         const mots_cles_array = Array.isArray(motsCles) && motsCles.length > 0 ? motsCles : null;
-        
+
+        // Generate referral code for new trainer
+        const trainerReferralCode = 'TRN-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+
         await pool.query(
-          'INSERT INTO trainers (user_id, photo_url, domaine, mots_cles) VALUES ($1, $2, $3, $4)',
-          [user.id, resizedPhoto || null, domaine || null, mots_cles_array]
+          'INSERT INTO trainers (user_id, photo_url, domaine, mots_cles, referral_code, referred_by_trainer_id) VALUES ($1, $2, $3, $4, $5, $6)',
+          [user.id, resizedPhoto || null, domaine || null, mots_cles_array, trainerReferralCode, referredByTrainerId]
         );
-        console.log('Trainer profile created');
+        console.log('Trainer profile created with referral code:', trainerReferralCode);
       } else if (role === 'company') {
         console.log('Creating company profile...');
         const { companyName, fiscalId, domain } = req.body;
         console.log('Company data:', { companyName, fiscalId, domain });
-        
+
         // Validate domain length
         if (domain && domain.length > 255) {
           return res.status(400).json({ error: 'Domain field is too long (maximum 255 characters)' });
         }
-        
+
+        const referralCode = 'REF-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+
         await pool.query(
-          'INSERT INTO companies (user_id, company_name, fiscal_id, domain) VALUES ($1, $2, $3, $4)',
-          [user.id, companyName, fiscalId, domain || null]
+          'INSERT INTO companies (user_id, company_name, fiscal_id, domain, referral_code) VALUES ($1, $2, $3, $4, $5)',
+          [user.id, companyName, fiscalId, domain || null, referralCode]
         );
-        console.log('Company profile created');
+        console.log('Company profile created with referral code:', referralCode);
       }
 
       // Clear verification code from database
@@ -182,25 +227,25 @@ router.post('/register',
         column: error.column,
         constraint: error.constraint
       });
-      
+
       // Handle specific database validation errors
       if (error.message && error.message.includes('value too long for type character varying')) {
         const match = error.message.match(/value too long for type character varying\((\d+)\)/);
         const limit = match ? match[1] : 'unknown';
         console.error(`❌ Field exceeds max length of ${limit} characters`);
-        return res.status(400).json({ 
+        return res.status(400).json({
           error: `Field value too long. Maximum length is ${limit} characters.`,
           details: process.env.NODE_ENV === 'development' ? error.message : undefined
         });
       }
-      
+
       if (error.code === '23505') { // Unique constraint violation
-        return res.status(400).json({ 
+        return res.status(400).json({
           error: 'Email already registered'
         });
       }
-      
-      res.status(500).json({ 
+
+      res.status(500).json({
         error: 'Registration failed',
         details: process.env.NODE_ENV === 'development' ? error.message : undefined
       });
@@ -415,9 +460,9 @@ router.post('/send-verification-code', async (req, res) => {
   } catch (error) {
     // Log detailed error information for debugging
     console.error('Send verification code error:', error.message);
-    
+
     // Return 500 with the actual error message (which now includes helpful context)
-    res.status(500).json({ 
+    res.status(500).json({
       error: error.message || 'Erreur lors de l\'envoi du code'
     });
   }

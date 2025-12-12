@@ -54,6 +54,13 @@ const TrainerProfile = () => {
   const [domainSuggestion, setDomainSuggestion] = useState('');
   const [submittedDomains, setSubmittedDomains] = useState([]);
 
+  // Referral Stats
+  const [referralStats, setReferralStats] = useState({
+    referral_code: '',
+    referral_count: 0,
+    referred_trainers: []
+  });
+
   // Privacy Settings
   const [privacySettings, setPrivacySettings] = useState({
     showPhone: true,
@@ -90,7 +97,25 @@ const TrainerProfile = () => {
     if (activeTab === 'favorites') {
       fetchFavorites();
     }
+    if (activeTab === 'referral') {
+      fetchReferralStats();
+    }
   }, [activeTab]);
+
+  const fetchReferralStats = async () => {
+    try {
+      const response = await api.get('/trainers/referral-stats');
+      setReferralStats(response.data);
+    } catch (error) {
+      console.error('Failed to fetch referral stats:', error);
+    }
+  };
+
+  const copyReferralLink = () => {
+    const link = `${window.location.origin}/register?ref=${referralStats.referral_code}`;
+    navigator.clipboard.writeText(link);
+    toast.show('Lien de parrainage copié!', 'success');
+  };
 
   const loadPrivacySettings = async () => {
     try {
@@ -307,18 +332,18 @@ const TrainerProfile = () => {
 
       // Sync specialties: Merge formData (strings) with state (objects with visibility)
       let updatedSpecialtiesDetails = [...specialties];
-      
+
       // Only merge if formData actually includes specialties (meaning update comes from Info tab)
       if (formData.specialties && Array.isArray(formData.specialties)) {
-         // 1. Remove items from details that are NOT in formData.specialties (deleted in Info tab)
-         updatedSpecialtiesDetails = updatedSpecialtiesDetails.filter(d => formData.specialties.includes(d.name));
+        // 1. Remove items from details that are NOT in formData.specialties (deleted in Info tab)
+        updatedSpecialtiesDetails = updatedSpecialtiesDetails.filter(d => formData.specialties.includes(d.name));
 
-         // 2. Add items from formData.specialties that are NOT in details (added in Info tab)
-         formData.specialties.forEach(specName => {
-             if (!updatedSpecialtiesDetails.some(d => d.name === specName)) {
-                 updatedSpecialtiesDetails.push({ name: specName, visible: true });
-             }
-         });
+        // 2. Add items from formData.specialties that are NOT in details (added in Info tab)
+        formData.specialties.forEach(specName => {
+          if (!updatedSpecialtiesDetails.some(d => d.name === specName)) {
+            updatedSpecialtiesDetails.push({ name: specName, visible: true });
+          }
+        });
       }
 
       // Construct payload with fallbacks to existing data to prevent wiping fields
@@ -351,10 +376,10 @@ const TrainerProfile = () => {
       };
 
       await api.put('/trainers-profile/profile', payload);
-      
+
       // Update local state immediately for responsiveness
       setSpecialties(updatedSpecialtiesDetails);
-      
+
       toast.show('Profil mis à jour avec succès', 'success');
       await loadTrainerData();
       await refreshUser();
@@ -505,11 +530,10 @@ const TrainerProfile = () => {
                   if (!editMode) setActiveTab('personal');
                   toggleEditMode();
                 }}
-                className={`px-6 py-2 rounded-full font-semibold transition-all shadow-lg flex items-center gap-2 ${
-                  editMode 
-                    ? 'bg-white text-purple-600 hover:bg-gray-100' 
-                    : 'bg-purple-700 text-white hover:bg-purple-800 border border-purple-500'
-                }`}
+                className={`px-6 py-2 rounded-full font-semibold transition-all shadow-lg flex items-center gap-2 ${editMode
+                  ? 'bg-white text-purple-600 hover:bg-gray-100'
+                  : 'bg-purple-700 text-white hover:bg-purple-800 border border-purple-500'
+                  }`}
               >
                 {editMode ? (
                   <>
@@ -550,6 +574,7 @@ const TrainerProfile = () => {
                 { id: 'missions', label: 'Mes Missions', icon: '🚀' },
                 { id: 'disponibilites', label: 'Disponibilités', icon: '📅' },
                 { id: 'documents', label: 'Documents', icon: '📄' },
+                { id: 'referral', label: 'Parrainage', icon: '🔗' },
                 { id: 'favorites', label: 'Favoris', icon: '❤️' }
               ].map(tab => (
                 <button
@@ -758,6 +783,100 @@ const TrainerProfile = () => {
             <div className={activeTab === 'disponibilites' ? '' : 'hidden'}>
               <AvailabilityManager key="availability-manager-singleton" />
             </div>
+
+            {/* Referral Tab */}
+            {activeTab === 'referral' && (
+              <div className="space-y-8">
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-3xl font-bold text-gray-900">Parrainage</h2>
+                </div>
+
+                {/* Referral Link Widget */}
+                <div className="bg-gradient-to-r from-purple-600 via-purple-500 to-indigo-500 rounded-2xl p-6 text-white shadow-xl">
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="w-14 h-14 bg-white/20 rounded-xl flex items-center justify-center">
+                      <span className="text-3xl">🔗</span>
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-bold">Invitez d'autres formateurs</h3>
+                      <p className="text-purple-100">Partagez votre lien unique pour parrainer des collègues</p>
+                    </div>
+                  </div>
+
+                  <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 flex items-center gap-3">
+                    <input
+                      type="text"
+                      readOnly
+                      value={`${window.location.origin}/register?ref=${referralStats.referral_code}`}
+                      className="flex-1 bg-transparent border-none text-white placeholder-purple-200 focus:outline-none text-sm font-mono"
+                    />
+                    <button
+                      onClick={copyReferralLink}
+                      className="px-4 py-2 bg-white text-purple-600 rounded-lg font-bold hover:bg-purple-100 transition-colors flex items-center gap-2"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                      </svg>
+                      Copier
+                    </button>
+                  </div>
+
+                  <div className="mt-4 text-sm text-purple-200">
+                    <strong>Votre code:</strong> <span className="font-mono bg-white/20 px-2 py-1 rounded">{referralStats.referral_code || 'Chargement...'}</span>
+                  </div>
+                </div>
+
+                {/* Stats Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="bg-white rounded-xl border-2 border-purple-100 p-6 shadow-lg">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
+                        <span className="text-2xl">👥</span>
+                      </div>
+                      <div>
+                        <p className="text-3xl font-black text-purple-600">{referralStats.referral_count}</p>
+                        <p className="text-gray-600 font-medium">Formateurs parrainés</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Referred Trainers List */}
+                {referralStats.referred_trainers?.length > 0 && (
+                  <div className="bg-white rounded-xl border-2 border-gray-100 overflow-hidden shadow-lg">
+                    <div className="px-6 py-4 bg-gray-50 border-b border-gray-100">
+                      <h3 className="font-bold text-gray-900">Formateurs parrainés</h3>
+                    </div>
+                    <div className="divide-y divide-gray-100">
+                      {referralStats.referred_trainers.map((trainer, index) => (
+                        <div key={index} className="px-6 py-4 flex items-center gap-4 hover:bg-gray-50 transition-colors">
+                          <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
+                            <span className="text-lg font-bold text-purple-600">
+                              {trainer.first_name?.[0]}{trainer.last_name?.[0]}
+                            </span>
+                          </div>
+                          <div className="flex-1">
+                            <p className="font-semibold text-gray-900">{trainer.first_name} {trainer.last_name}</p>
+                            <p className="text-sm text-gray-500">{trainer.email}</p>
+                          </div>
+                          <div className="text-sm text-gray-400">
+                            {new Date(trainer.created_at).toLocaleDateString('fr-FR')}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {referralStats.referred_trainers?.length === 0 && (
+                  <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200">
+                    <span className="text-4xl mb-4 block">🎯</span>
+                    <p className="text-gray-600 font-medium">Vous n'avez pas encore parrainé de formateurs.</p>
+                    <p className="text-gray-500 text-sm mt-2">Partagez votre lien pour commencer!</p>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Documents Tab */}
             {activeTab === 'documents' && (
