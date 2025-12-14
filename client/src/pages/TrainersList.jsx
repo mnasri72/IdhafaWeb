@@ -253,7 +253,7 @@ const TrainersList = () => {
           toast.show('Veuillez vous connecter pour voir ce profil', 'error');
           window.location.href = '/login';
         } else if (errorData.requiresSubscription) {
-          toast.show(errorData.message || 'Abonnement requis pour voir ce profil', 'error');
+          toast.show(errorData.message || 'Crédits insuffisants pour voir ce profil', 'error');
         } else if (errorData.accessDeniedReason && errorData.accessDeniedReason.includes('Solde insuffisant')) {
           toast.show(errorData.accessDeniedReason, 'error');
           setShowBuyCreditsModal(true);
@@ -711,11 +711,14 @@ const TrainersList = () => {
                               ) : (
                                 <>
                                   <p className="text-sm text-gray-600 mb-5">
-                                    Vous avez utilisé vos 10 consultations
+                                    Achetez des crédits pour voir plus de profils
                                   </p>
-                                  <a href="/abonnement" className="block px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-black rounded-xl hover:from-emerald-700 hover:to-teal-700 transition-all shadow-xl">
-                                    Souscrire un Pack
-                                  </a>
+                                  <button
+                                    onClick={() => setShowBuyCreditsModal(true)}
+                                    className="block w-full px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-black rounded-xl hover:from-emerald-700 hover:to-teal-700 transition-all shadow-xl"
+                                  >
+                                    Acheter des Crédits
+                                  </button>
                                 </>
                               )}
                             </div>
@@ -831,7 +834,7 @@ const TrainersList = () => {
                                   </svg>
                                 </div>
                                 <span className={`font-semibold ${trainer.email !== 'N/A' ? 'text-gray-700' : 'text-gray-400'}`}>
-                                  {trainer.email !== 'N/A' ? 'Email vérifié' : 'Abonnement requis'}
+                                  {trainer.email !== 'N/A' ? 'Email vérifié' : 'Crédits requis'}
                                 </span>
                               </div>
                               <div className="flex items-center gap-3 text-sm">
@@ -841,7 +844,7 @@ const TrainersList = () => {
                                   </svg>
                                 </div>
                                 <span className={`font-semibold ${trainer.phone !== 'N/A' ? 'text-gray-700' : 'text-gray-400'}`}>
-                                  {trainer.phone !== 'N/A' ? 'Téléphone vérifié' : 'Abonnement requis'}
+                                  {trainer.phone !== 'N/A' ? 'Téléphone vérifié' : 'Crédits requis'}
                                 </span>
                               </div>
                             </div>
@@ -912,17 +915,18 @@ const TrainersList = () => {
                         ) : (
                           <>
                             <h3 className="font-black text-blue-900 mb-3 text-xl">
-                              Pack Gratuit : {companyLimits.freeViewsRemaining || 0} consultations restantes
+                              💰 {credits} Crédits disponibles
                             </h3>
                             <p className="text-blue-700 mb-6 leading-relaxed">
-                              Vous avez utilisé {companyLimits.freeViewsUsed || 0} sur 10 consultations gratuites.
-                              {companyLimits.freeViewsRemaining > 0
-                                ? ' Cliquez sur un profil verrouillé pour le débloquer.'
-                                : ' Souscrivez à un pack pour un accès illimité.'}
+                              Chaque consultation de profil coûte 5 crédits.
+                              Achetez des crédits pour voir plus de profils.
                             </p>
-                            <a href="/abonnement" className="inline-block px-8 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black rounded-2xl hover:from-emerald-700 hover:to-teal-700 transition-all shadow-xl transform hover:scale-105">
-                              Voir les Packs Premium
-                            </a>
+                            <button
+                              onClick={() => setShowBuyCreditsModal(true)}
+                              className="inline-block px-8 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black rounded-2xl hover:from-emerald-700 hover:to-teal-700 transition-all shadow-xl transform hover:scale-105"
+                            >
+                              💳 Acheter des Crédits
+                            </button>
                           </>
                         )}
                       </div>

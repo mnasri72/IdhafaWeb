@@ -789,55 +789,107 @@ router.put('/orders/:id/activate', authenticate, requireAdmin, async (req, res) 
 
     // Check if it's a credit order or subscription
     if (order.credit_amount && order.credit_amount > 0) {
-      // CREDIT ACTIVATION
-      await client.query(
-        'UPDATE companies SET credits = COALESCE(credits, 0) + $1 WHERE id = $2',
-        [order.credit_amount, order.company_id]
-      );
+      // CREDIT ACTIVATION - handle both company and trainer
+      if (order.trainer_id) {
+        // TRAINER CREDIT ACTIVATION
+        await client.query(
+          'UPDATE trainers SET credits = COALESCE(credits, 0) + $1 WHERE id = $2',
+          [order.credit_amount, order.trainer_id]
+        );
 
-      await client.query(
-        `INSERT INTO credit_transactions (company_id, amount, description)
-             VALUES ($1, $2, $3)`,
-        [order.company_id, order.credit_amount, `Achat ${order.pack_name} (Validé par Admin)`]
-      );
+        // Get trainer info for email
+        const trainerRes = await client.query(
+          `SELECT t.id, u.email, u.first_name, u.last_name 
+           FROM trainers t JOIN users u ON t.user_id = u.id 
+           WHERE t.id = $1`,
+          [order.trainer_id]
+        );
+        const trainer = trainerRes.rows[0];
+
+        if (trainer) {
+          const mailOptions = {
+            to: trainer.email,
+            subject: 'Crédits Activés - ' + order.pack_name,
+            html: `
+              <div style="font-family: Arial,sans-serif;max-width:600px;margin:0 auto;">
+                <h2 style="color:#16A34A">Crédits Activés!</h2>
+                <p>Bonjour ${trainer.first_name} ${trainer.last_name},</p>
+                <p>Votre paiement a été confirmé et <b>${order.credit_amount} crédits</b> ont été ajoutés à votre compte.</p>
+                <p>Vous pouvez maintenant publier vos compétences sur la plateforme.</p>
+              </div>
+            `
+          };
+          await sendMail(mailOptions);
+        }
+      } else if (order.company_id) {
+        // COMPANY CREDIT ACTIVATION
+        await client.query(
+          'UPDATE companies SET credits = COALESCE(credits, 0) + $1 WHERE id = $2',
+          [order.credit_amount, order.company_id]
+        );
+
+        await client.query(
+          `INSERT INTO credit_transactions (company_id, amount, description)
+               VALUES ($1, $2, $3)`,
+          [order.company_id, order.credit_amount, `Achat ${order.pack_name} (Validé par Admin)`]
+        );
+
+        // Get company and user email
+        const compRes = await client.query('SELECT company_name, email_1, user_id FROM companies WHERE id = $1', [order.company_id]);
+        const company = compRes.rows[0];
+        const userRes = await client.query('SELECT email FROM users WHERE id = $1', [company.user_id]);
+        const userEmail = company.email_1 || (userRes.rows[0] && userRes.rows[0].email);
+
+        const mailOptions = {
+          to: userEmail,
+          subject: 'Crédits Activés - ' + order.pack_name,
+          html: `
+            <div style="font-family: Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <h2 style="color:#16A34A">Crédits Activés!</h2>
+              <p>Bonjour ${company.company_name || ''},</p>
+              <p>Votre paiement a été confirmé et <b>${order.credit_amount} crédits</b> ont été ajoutés à votre compte.</p>
+            </div>
+          `
+        };
+        await sendMail(mailOptions);
+      }
     } else {
-      // SUBSCRIPTION ACTIVATION (Legacy/Standard)
-      // Activate company subscription
-      await client.query(`UPDATE companies SET statut_abonnement = $1 WHERE id = $2`, ['Pack Standard Annuel', order.company_id]);
+      // SUBSCRIPTION ACTIVATION (Legacy/Standard) - only for companies
+      if (order.company_id) {
+        await client.query(`UPDATE companies SET statut_abonnement = $1 WHERE id = $2`, ['Pack Standard Annuel', order.company_id]);
 
-      // Also mark the associated user subscription_status as active and set an expiration date
-      const compUserRes = await client.query('SELECT user_id FROM companies WHERE id = $1', [order.company_id]);
-      if (compUserRes.rows.length > 0) {
-        const userId = compUserRes.rows[0].user_id;
-        await client.query(`UPDATE users SET subscription_status = $1, subscription_expires_at = (NOW() + INTERVAL '365 days') WHERE id = $2`, ['active', userId]);
+        const compUserRes = await client.query('SELECT user_id FROM companies WHERE id = $1', [order.company_id]);
+        if (compUserRes.rows.length > 0) {
+          const userId = compUserRes.rows[0].user_id;
+          await client.query(`UPDATE users SET subscription_status = $1, subscription_expires_at = (NOW() + INTERVAL '365 days') WHERE id = $2`, ['active', userId]);
+        }
+
+        // Get company and user email for subscription activation
+        const compRes = await client.query('SELECT company_name, email_1, user_id FROM companies WHERE id = $1', [order.company_id]);
+        const company = compRes.rows[0];
+        const userRes = await client.query('SELECT email FROM users WHERE id = $1', [company.user_id]);
+        const userEmail = company.email_1 || (userRes.rows[0] && userRes.rows[0].email);
+
+        const mailOptions = {
+          to: userEmail,
+          subject: 'Activation de votre Pack Standard Annuel',
+          html: `
+            <div style="font-family: Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <h2 style="color:#16A34A">Abonnement activé</h2>
+              <p>Bonjour ${company.company_name || ''},</p>
+              <p>Votre paiement a été confirmé et votre Pack Standard Annuel a été activé.</p>
+              <p>Vous avez désormais un accès illimité aux services.</p>
+            </div>
+          `
+        };
+        await sendMail(mailOptions);
       }
     }
 
-    // Optionally set company counters to a high number so company can view/invite without hitting limits
-    await client.query(`UPDATE companies SET consultations_restantes_formateur_detail = GREATEST(COALESCE(consultations_restantes_formateur_detail,0), 9999), communications_restantes_formateur = GREATEST(COALESCE(communications_restantes_formateur,0), 9999) WHERE id = $1`, [order.company_id]);
-
-    // Optionally, set counters to high numbers or null if desired - keep as-is so statut controls access
-
-    // Get company and user email
-    const compRes = await client.query('SELECT company_name, email_1, user_id FROM companies WHERE id = $1', [order.company_id]);
-    const company = compRes.rows[0];
-    const userRes = await client.query('SELECT email FROM users WHERE id = $1', [company.user_id]);
-    const userEmail = company.email_1 || (userRes.rows[0] && userRes.rows[0].email);
-
-    // Send activation email
-    const mailOptions = {
-      to: userEmail,
-      subject: 'Activation de votre Pack Standard Annuel',
-      html: `
-        <div style="font-family: Arial,sans-serif;max-width:600px;margin:0 auto;">
-          <h2 style="color:#16A34A">Abonnement activé</h2>
-          <p>Bonjour ${company.company_name || ''},</p>
-          <p>Votre paiement a été confirmé et votre Pack Standard Annuel a été activé.</p>
-          <p>Vous avez désormais un accès illimité aux services.</p>
-        </div>
-      `
-    };
-    await sendMail(mailOptions);
+    // Only update company counters if it's a company order
+    if (order.company_id) {
+      await client.query(`UPDATE companies SET consultations_restantes_formateur_detail = GREATEST(COALESCE(consultations_restantes_formateur_detail,0), 9999), communications_restantes_formateur = GREATEST(COALESCE(communications_restantes_formateur,0), 9999) WHERE id = $1`, [order.company_id]);
+    }
 
     await client.query('COMMIT');
     res.json({ success: true });

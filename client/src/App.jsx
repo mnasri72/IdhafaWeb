@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { TrainingsProvider } from './context/TrainingsContext';
 import PrivateRoute from './components/PrivateRoute';
@@ -15,7 +15,6 @@ import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import LeaveReview from './pages/LeaveReview';
 import DeposerAppelOffre from './pages/DeposerAppelOffre';
-import Abonnement from './pages/Abonnement';
 import PaiementPackAnnuel from './pages/PaiementPackAnnuel';
 import ConfirmationAbonnement from './pages/ConfirmationAbonnement';
 import Missions from './pages/Missions';
@@ -68,11 +67,7 @@ const routes = [
       },
       {
         path: 'abonnement',
-        element: (
-          <PrivateRoute roles={['company']}>
-            <Abonnement />
-          </PrivateRoute>
-        ),
+        element: <Navigate to="/mon-profil" replace />,
       },
       {
         path: 'paiement',

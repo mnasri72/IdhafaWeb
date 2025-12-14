@@ -9,14 +9,15 @@ const Missions = () => {
   const { user } = useAuth();
   const [missions, setMissions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [userPlan, setUserPlan] = useState('free');
   const [selectedMission, setSelectedMission] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [showBuyCreditsModal, setShowBuyCreditsModal] = useState(false);
   const [modalLoading, setModalLoading] = useState(false);
   const [missionCount, setMissionCount] = useState(0);
   const [credits, setCredits] = useState(0);
+  const [trainerCredits, setTrainerCredits] = useState(0);
   const [publishedMissions, setPublishedMissions] = useState([]);
+  const [missionSource, setMissionSource] = useState('company'); // 'company' or 'trainer'
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -31,6 +32,8 @@ const Missions = () => {
   const isTrainer = user?.role === 'trainer';
   const isGuest = !user;
   const [showPublishModal, setShowPublishModal] = useState(false);
+  const [editMissionId, setEditMissionId] = useState(null); // null = create, id = edit mode
+  const [myMissions, setMyMissions] = useState([]); // Track user's own missions
   const [pagination, setPagination] = useState({
     page: 1,
     limit: 12,
@@ -38,20 +41,24 @@ const Missions = () => {
   });
 
   useEffect(() => {
-    fetchMissions();
+    fetchMissions(missionSource);
     if (user && isCompany) {
       fetchCompanyMissionCount();
       fetchCompanyProfile();
+      fetchMyMissions();
     }
-  }, [user, isCompany]);
+    if (user && isTrainer) {
+      fetchTrainerCredits();
+      fetchMyMissions();
+    }
+  }, [user, isCompany, isTrainer, missionSource]);
 
-  const fetchMissions = async () => {
+  const fetchMissions = async (source = 'company') => {
     try {
       setLoading(true);
-      const response = await api.get('/missions');
+      const response = await api.get(`/missions?source=${source}`);
       const missionsData = response.data.missions || [];
       setMissions(missionsData);
-      setUserPlan(response.data.userPlan);
       setMissionCount(response.data.missionCount || 0);
       // Set pagination
       setPagination(prev => ({
@@ -60,9 +67,6 @@ const Missions = () => {
       }));
     } catch (error) {
       console.error('Failed to fetch missions:', error);
-      if (error.response?.status === 401 && !isGuest) {
-        // Only redirect if we expected to be authenticated
-      }
     } finally {
       setLoading(false);
     }
@@ -72,7 +76,6 @@ const Missions = () => {
     try {
       const response = await api.get('/missions/company/my-missions');
       setMissionCount(response.data.missionCount || 0);
-      setUserPlan(response.data.userPlan || 'free');
     } catch (error) {
       console.error('Failed to fetch company mission count:', error);
     }
@@ -85,6 +88,99 @@ const Missions = () => {
       setCredits(c.credits || 0);
     } catch (e) {
       console.error('Failed to fetch company profile for credits:', e);
+    }
+  };
+
+  const fetchTrainerCredits = async () => {
+    try {
+      const res = await api.get('/trainers-profile/profile');
+      const t = res.data.trainer || res.data;
+      setTrainerCredits(t.credits || 0);
+    } catch (e) {
+      console.error('Failed to fetch trainer credits:', e);
+    }
+  };
+
+  // Fetch user's own missions to check ownership
+  const fetchMyMissions = async () => {
+    try {
+      if (isCompany) {
+        const res = await api.get('/missions/company/my-missions');
+        setMyMissions(res.data.missions?.map(m => m.id) || []);
+      } else if (isTrainer) {
+        const res = await api.get('/missions/trainer/my-missions');
+        setMyMissions(res.data.missions?.map(m => m.id) || []);
+      }
+    } catch (e) {
+      console.error('Failed to fetch my missions:', e);
+    }
+  };
+
+  // Check if user owns this mission
+  const isMyMission = (missionId) => {
+    return myMissions.includes(missionId);
+  };
+
+  // Open edit modal with mission data
+  const handleOpenEditModal = (mission, e) => {
+    e.stopPropagation(); // Prevent card click
+    setEditMissionId(mission.id);
+    setFormData({
+      title: mission.title || '',
+      description: mission.description || '',
+      requirements: mission.requirements || '',
+      location: mission.location || '',
+      is_remote: mission.is_remote || false,
+      compensation: mission.compensation || '',
+      tags: Array.isArray(mission.tags) ? mission.tags.join(', ') : (mission.tags || '')
+    });
+    setShowPublishModal(true);
+  };
+
+  // Save edited mission
+  const handleEditMission = async (e) => {
+    e.preventDefault();
+    try {
+      const tagsArray = formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag);
+
+      await api.put(`/missions/${editMissionId}`, {
+        ...formData,
+        tags: tagsArray
+      });
+
+      alert('Mission modifiée avec succès! (2 crédits déduits)');
+      setShowPublishModal(false);
+      setEditMissionId(null);
+      setFormData({
+        title: '',
+        description: '',
+        requirements: '',
+        location: '',
+        is_remote: false,
+        compensation: '',
+        tags: ''
+      });
+
+      // Refresh data
+      fetchMissions(missionSource);
+      fetchMyMissions();
+      if (isTrainer) {
+        fetchTrainerCredits();
+      } else if (isCompany) {
+        fetchCompanyProfile();
+      }
+    } catch (error) {
+      console.error('Failed to edit mission:', error);
+      if (error.response?.status === 403) {
+        if (error.response.data.requiresCredits) {
+          alert(error.response.data.error || 'Solde insuffisant (2 crédits requis).');
+          setShowBuyCreditsModal(true);
+        } else {
+          alert(error.response.data.error || 'Accès refusé.');
+        }
+      } else {
+        alert('Erreur lors de la modification de la mission');
+      }
     }
   };
 
@@ -110,14 +206,22 @@ const Missions = () => {
         compensation: '',
         tags: ''
       });
-      fetchMissions();
-      fetchCompanyMissionCount();
-      fetchCompanyProfile();
+
+      // Refresh missions list with appropriate source
+      if (isTrainer) {
+        setMissionSource('trainer');
+        fetchMissions('trainer');
+        fetchTrainerCredits();
+      } else {
+        fetchMissions(missionSource);
+        fetchCompanyMissionCount();
+        fetchCompanyProfile();
+      }
     } catch (error) {
       console.error('Failed to publish mission:', error);
       if (error.response?.status === 403) {
         if (error.response.data.requiresCredits) {
-          alert(error.response.data.message || 'Solde insuffisant.');
+          alert(error.response.data.error || error.response.data.message || 'Solde insuffisant.');
           setShowBuyCreditsModal(true);
         } else {
           alert(error.response.data.error || 'Erreur d\'autorisation.');
@@ -129,32 +233,47 @@ const Missions = () => {
   };
 
   const handleOpenPublishModal = () => {
-    // Removed legacy limit check
+    setEditMissionId(null); // Reset edit mode for new mission
+    setFormData({
+      title: '',
+      description: '',
+      requirements: '',
+      location: '',
+      is_remote: false,
+      compensation: '',
+      tags: ''
+    });
     setShowPublishModal(true);
   };
 
   const handleMissionClick = async (mission) => {
-    if (mission.isBlurred) {
-      setSelectedMission({
-        ...mission,
-        requiresUpgrade: true
-      });
-      setShowModal(true);
-      return;
-    }
-
     try {
       setModalLoading(true);
       setShowModal(true);
       const response = await api.get(`/missions/${mission.id}`);
       setSelectedMission(response.data.mission);
+
+      // Refresh credits after successful view (deduction happened on backend)
+      if (isCompany) {
+        fetchCompanyProfile();
+      } else if (isTrainer) {
+        fetchTrainerCredits();
+      }
     } catch (error) {
       console.error('Failed to fetch mission details:', error);
       if (error.response?.status === 403) {
-        setSelectedMission({
-          ...mission,
-          requiresUpgrade: true
-        });
+        const errorData = error.response.data;
+        // Check if it's a credit-related error
+        if (errorData.requiresCredits) {
+          setShowModal(false);
+          alert(errorData.error || 'Crédits insuffisants');
+          setShowBuyCreditsModal(true);
+        } else {
+          setSelectedMission({
+            ...mission,
+            requiresUpgrade: true
+          });
+        }
       }
     } finally {
       setModalLoading(false);
@@ -232,38 +351,61 @@ const Missions = () => {
                 </button>
               ) : (
                 <>
-                  {isCompany && (
+                  {(isCompany || isTrainer) && (
                     <button
                       onClick={handleOpenPublishModal}
                       className="px-10 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-lg shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
                     >
-                      ➕ Publier une Mission
-                    </button>
-                  )}
-                  {userPlan === 'free' && !isCompany && user?.role !== 'student' && (
-                    <button
-                      onClick={() => navigate('/abonnement')}
-                      className="px-10 py-4 bg-white text-orange-600 rounded-2xl font-black text-lg shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
-                    >
-                      ⭐ Passer à Premium
+                      {isTrainer ? '➕ Publier mes Compétences (10 crédits)' : '➕ Publier une Mission'}
                     </button>
                   )}
                 </>
               )}
             </div>
 
-            {/* Company Plan Info */}
+            {/* Source Toggle Buttons */}
+            {!isGuest && user?.role !== 'student' && (
+              <div className="mt-8 flex justify-center gap-4">
+                <button
+                  onClick={() => setMissionSource('company')}
+                  className={`px-8 py-3 rounded-2xl font-bold text-lg transition-all ${missionSource === 'company'
+                    ? 'bg-white text-orange-600 shadow-2xl scale-105'
+                    : 'bg-white/20 text-white hover:bg-white/30'
+                    }`}
+                >
+                  🏢 Missions Entreprises
+                </button>
+                <button
+                  onClick={() => setMissionSource('trainer')}
+                  className={`px-8 py-3 rounded-2xl font-bold text-lg transition-all ${missionSource === 'trainer'
+                    ? 'bg-white text-orange-600 shadow-2xl scale-105'
+                    : 'bg-white/20 text-white hover:bg-white/30'
+                    }`}
+                >
+                  👨‍🏫 Compétences Formateurs
+                </button>
+              </div>
+            )}
+
+            {/* Credits Display */}
             {isCompany && (
               <div className="mt-8 inline-flex items-center px-6 py-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xl">
-                <span className="text-3xl mr-4">{userPlan === 'free' ? 'ℹ️' : '⭐'}</span>
+                <span className="text-3xl mr-4">💰</span>
                 <div className="text-left">
-                  <p className="font-bold text-lg">
-                    {userPlan === 'free' ? 'Plan Gratuit' : 'Plan Premium'}
-                  </p>
+                  <p className="font-bold text-lg">{credits} Crédits</p>
                   <p className="text-sm text-orange-100">
-                    {userPlan === 'free'
-                      ? `Missions publiées: ${missionCount}/1`
-                      : 'Missions illimitées'}
+                    Publication gratuite, 5 crédits par consultation
+                  </p>
+                </div>
+              </div>
+            )}
+            {isTrainer && (
+              <div className="mt-8 inline-flex items-center px-6 py-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xl">
+                <span className="text-3xl mr-4">💰</span>
+                <div className="text-left">
+                  <p className="font-bold text-lg">{trainerCredits} Crédits</p>
+                  <p className="text-sm text-orange-100">
+                    10 crédits par publication
                   </p>
                 </div>
               </div>
@@ -366,29 +508,6 @@ const Missions = () => {
           </div>
         )}
 
-        {/* Plan Info Banner */}
-        {userPlan === 'free' && !isGuest && user?.role !== 'student' && !isCompany && (
-          <div className="mb-8 bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 rounded-3xl p-8 shadow-xl">
-            <div className="flex items-start gap-6">
-              <div className="w-14 h-14 bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl flex items-center justify-center shadow-xl flex-shrink-0">
-                <svg className="w-7 h-7 text-white" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <div className="flex-1">
-                <h3 className="text-2xl font-black text-gray-900 mb-3">
-                  Plan Gratuit - Accès Limité
-                </h3>
-                <p className="text-gray-700 text-lg leading-relaxed">
-                  Vous pouvez voir les détails complets des <strong className="text-orange-600">5 premières missions</strong>.
-                  Les missions suivantes sont visibles mais floues.
-                  <span className="text-orange-600 font-black"> Passez à Premium</span> pour voir toutes les missions sans limite.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Missions Grid */}
         {!isGuest && user?.role !== 'student' && (
           missions.length === 0 ? (
@@ -411,44 +530,14 @@ const Missions = () => {
                 {missions
                   .slice((pagination.page - 1) * pagination.limit, pagination.page * pagination.limit)
                   .map((mission) => {
-                    const shouldBlur = mission.isBlurred;
-
                     return (
                       <div
                         key={mission.id}
                         onClick={() => handleMissionClick(mission)}
-                        className={`group bg-white/80 backdrop-blur-xl rounded-3xl border-2 border-orange-100/50 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:border-orange-300 transition-all duration-500 cursor-pointer overflow-hidden relative ${shouldBlur ? 'relative' : ''}`}
+                        className="group bg-white/80 backdrop-blur-xl rounded-3xl border-2 border-orange-100/50 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:border-orange-300 transition-all duration-500 cursor-pointer overflow-hidden relative"
                       >
-                        {/* Blur Overlay */}
-                        {shouldBlur && (
-                          <div className="absolute inset-0 bg-white/60 backdrop-blur-md z-20 flex items-center justify-center">
-                            <div className="text-center p-8">
-                              <div className="w-20 h-20 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-2xl">
-                                <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                                </svg>
-                              </div>
-                              <h3 className="text-2xl font-black text-gray-900 mb-3">
-                                Premium Requis
-                              </h3>
-                              <p className="text-gray-600 text-base mb-6">
-                                Passez à Premium pour voir cette mission
-                              </p>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate('/abonnement');
-                                }}
-                                className="px-8 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black hover:shadow-xl transition-all transform hover:scale-105"
-                              >
-                                Débloquer
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
                         {/* Card Content */}
-                        <div className={`p-7 ${shouldBlur ? 'filter blur-sm' : ''}`}>
+                        <div className="p-7">
                           {/* Company Logo/Icon */}
                           <div className="flex items-start justify-between mb-6">
                             {mission.logo_url ? (
@@ -515,10 +604,21 @@ const Missions = () => {
                             </div>
                           )}
 
-                          {/* View Details Button */}
-                          <button className="w-full px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black hover:from-orange-700 hover:to-amber-700 transition-all text-base shadow-xl shadow-orange-200 hover:shadow-2xl hover:shadow-orange-300 transform hover:scale-105">
-                            Voir les détails
-                          </button>
+                          {/* Action Buttons */}
+                          <div className="flex gap-2">
+                            <button className="flex-1 px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black hover:from-orange-700 hover:to-amber-700 transition-all text-base shadow-xl shadow-orange-200 hover:shadow-2xl hover:shadow-orange-300 transform hover:scale-105">
+                              Voir les détails
+                            </button>
+                            {isMyMission(mission.id) && (
+                              <button
+                                onClick={(e) => handleOpenEditModal(mission, e)}
+                                className="px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl font-black hover:from-blue-700 hover:to-indigo-700 transition-all shadow-xl shadow-blue-200 hover:shadow-2xl hover:shadow-blue-300 transform hover:scale-105"
+                                title="Modifier (2 crédits)"
+                              >
+                                ✏️
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
@@ -575,10 +675,10 @@ const Missions = () => {
             <div className="sticky top-0 bg-gradient-to-r from-orange-600 to-amber-600 p-8 flex items-center justify-between rounded-t-3xl">
               <div>
                 <h2 className="text-3xl font-black text-white">
-                  Publier une Nouvelle Mission
+                  {editMissionId ? 'Modifier la Mission' : 'Publier une Nouvelle Mission'}
                 </h2>
                 <p className="text-lg text-orange-100 mt-2">
-                  Trouvez le formateur idéal pour votre entreprise
+                  {editMissionId ? 'Coût: 2 crédits par modification' : 'Trouvez le formateur idéal pour votre entreprise'}
                 </p>
               </div>
               <button
@@ -591,7 +691,7 @@ const Missions = () => {
 
             {/* Modal Body */}
             <div className="p-8">
-              <form onSubmit={handlePublishMission} className="space-y-6">
+              <form onSubmit={editMissionId ? handleEditMission : handlePublishMission} className="space-y-6">
                 <div>
                   <label className="block text-lg font-black text-gray-700 mb-3">
                     Titre de la mission *
@@ -693,7 +793,7 @@ const Missions = () => {
                     type="submit"
                     className="flex-1 px-8 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-xl shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all"
                   >
-                    📢 Publier la mission
+                    {editMissionId ? '✏️ Modifier la mission (2 crédits)' : '📢 Publier la mission'}
                   </button>
                   <button
                     type="button"
@@ -719,25 +819,26 @@ const Missions = () => {
                 <p className="text-gray-600 font-bold text-lg">Chargement...</p>
               </div>
             ) : selectedMission.requiresUpgrade ? (
-              /* Upgrade Required Modal */
+              /* Credits Required Modal */
               <div className="p-12 text-center">
                 <div className="w-32 h-32 bg-gradient-to-br from-orange-500 to-amber-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-2xl">
-                  <svg className="w-16 h-16 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
+                  <span className="text-6xl">💰</span>
                 </div>
                 <h2 className="text-5xl font-black text-gray-900 mb-6">
-                  Passez à Premium
+                  Crédits Insuffisants
                 </h2>
                 <p className="text-xl text-gray-600 mb-10 max-w-xl mx-auto leading-relaxed">
-                  Débloquez l'accès à toutes les missions et opportunités sans limite
+                  Vous avez besoin de 5 crédits pour voir les détails de cette mission
                 </p>
                 <div className="flex gap-4 justify-center">
                   <button
-                    onClick={() => navigate('/abonnement')}
+                    onClick={() => {
+                      closeModal();
+                      setShowBuyCreditsModal(true);
+                    }}
                     className="px-12 py-5 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black text-xl shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
                   >
-                    ⭐ Voir les offres Premium
+                    💳 Acheter des Crédits
                   </button>
                   <button
                     onClick={closeModal}

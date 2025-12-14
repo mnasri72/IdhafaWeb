@@ -4,7 +4,7 @@ import { authenticate, optionalAuthenticate } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Get all trainers with filters (public, with blur indicator for non-subscribed users)
+// Get all trainers with filters (public, credits charged when viewing individual profiles)
 router.get('/', optionalAuthenticate, async (req, res) => {
   try {
     const { specialty, region, search, page = 1, limit = 12, category, years_experience, cv_type, professional_status, availability } = req.query;
@@ -12,73 +12,23 @@ router.get('/', optionalAuthenticate, async (req, res) => {
     // Initialize variables
     const isGuest = !req.user;
     let companyId = null;
-    let freeViewsUsed = 0;
-    let hasActivePaidSubscription = false;
-    let clearVisibleCount = isGuest ? 1 : 5; // Guest: 1, Free User (default): 5
-    let freeViewsRemaining = 0;
-    let unlockedTrainerIds = [];
 
-    // Admin gets full access
-    if (!isGuest && req.user.role === 'admin') {
-      hasActivePaidSubscription = true;
-      clearVisibleCount = 9999;
-    }
-    // Check if user is a company and determine their subscription status
-    else if (!isGuest && req.user.role === 'company') {
+    // Get company ID for logging purposes
+    if (!isGuest && req.user.role === 'company') {
       try {
         const compRow = await pool.query(
-          `SELECT id, statut_abonnement, free_profile_views_used 
-           FROM companies WHERE user_id = $1`,
+          `SELECT id FROM companies WHERE user_id = $1`,
           [req.user.id]
         );
-
         if (compRow.rows.length > 0) {
-          const company = compRow.rows[0];
-          companyId = company.id;
-          freeViewsUsed = company.free_profile_views_used || 0;
-
-          // Check if company has active PAID subscription
-          // Pack Gratuit is NOT a paid subscription
-          const paidPacks = ['Pack Standard Annuel', 'Pack Premium', 'Pack Enterprise'];
-          hasActivePaidSubscription = paidPacks.includes(company.statut_abonnement);
-
-          if (hasActivePaidSubscription) {
-            // Paid subscription: unlimited access
-            clearVisibleCount = 9999;
-          } else {
-            // Free pack or no pack: 10 total views (5 guest + 5 free pack)
-            clearVisibleCount = 10;
-            freeViewsRemaining = Math.max(0, 10 - freeViewsUsed);
-
-            // Get list of trainers this company has already unlocked
-            const unlockedResult = await pool.query(
-              'SELECT trainer_id FROM company_trainer_views WHERE company_id = $1',
-              [companyId]
-            );
-            unlockedTrainerIds = unlockedResult.rows.map(row => row.trainer_id);
-          }
-
-          console.log(`[trainers] company=${companyId} pack=${company.statut_abonnement} paid=${hasActivePaidSubscription} freeUsed=${freeViewsUsed} remaining=${freeViewsRemaining} unlocked=${unlockedTrainerIds.length}`);
+          companyId = compRow.rows[0].id;
         }
       } catch (err) {
         console.warn('[trainers] failed to fetch company info:', err?.message || err);
       }
     }
 
-    // Check Global Premium Setting
-    try {
-      const settingsRes = await pool.query("SELECT value FROM platform_settings WHERE key = 'global_premium_enabled'");
-      const globalPremiumEnabled = settingsRes.rows.length > 0 ? settingsRes.rows[0].value : true;
-
-      // If Global Premium Mode is OFF (false), then all SIGNED-IN users get premium access.
-      // Guests still get guest access.
-      if (!globalPremiumEnabled && !isGuest) {
-        hasActivePaidSubscription = true;
-        clearVisibleCount = 9999;
-      }
-    } catch (err) {
-      console.warn('Failed to check global premium setting:', err.message);
-    }
+    console.log(`[trainers] List request. User: ${isGuest ? 'guest' : req.user.role}, CompanyId: ${companyId}`);
 
     const pageNum = parseInt(page) || 1;
     const limitNum = parseInt(limit) || 12;
@@ -186,54 +136,20 @@ router.get('/', optionalAuthenticate, async (req, res) => {
 
     const result = await pool.query(query, params);
 
-    // Determine blur status for each trainer (HEAD logic)
-    const trainers = result.rows.map((trainer, index) => {
-      const rowNum = trainer.row_num;
-      let isBlurred = false;
-      let canUnlock = false;
-
-      if (hasActivePaidSubscription) {
-        // Paid subscription: no blur, full access
-        isBlurred = false;
-      } else if (isGuest) {
-        // Guest: first 5 clear, rest blurred
-        isBlurred = rowNum > 5;
-      } else if (req.user.role === 'company') {
-        // Company with free pack
-        const isUnlocked = unlockedTrainerIds.includes(trainer.id);
-
-        if (isUnlocked) {
-          // Already unlocked by this company
-          isBlurred = false;
-        } else if (rowNum <= 5) {
-          // First 5 are always visible (guest level)
-          isBlurred = false;
-        } else if (freeViewsRemaining > 0) {
-          // Can be unlocked with remaining free views
-          isBlurred = true;
-          canUnlock = true;
-        } else {
-          // No free views remaining
-          isBlurred = true;
-          canUnlock = false;
-        }
-      } else {
-        // Other user types (students, trainers, etc.)
-        isBlurred = rowNum > 10;
-      }
-
-      // If not admin, remove administrative fields (Develop logic)
+    // All trainers visible - credits are charged when viewing individual profiles
+    const trainers = result.rows.map((trainer) => {
+      // If not admin, remove administrative fields
       if (!req.user || req.user.role !== 'admin') {
         delete trainer.can_create_trainings;
       }
 
       const trainerData = {
         ...trainer,
-        isBlurred,
-        canUnlock
+        isBlurred: false, // No blur - credits system handles access control
+        canUnlock: false
       };
 
-      // Privacy and Masking Logic
+      // Privacy settings still apply
       const isAdmin = req.user && req.user.role === 'admin';
       const privacyShowEmail = trainer.show_email !== false;
       const privacyShowPhone = trainer.show_phone !== false;
@@ -248,8 +164,6 @@ router.get('/', optionalAuthenticate, async (req, res) => {
         }
         if (!privacyShowPhoto) {
           trainerData.photo_url = null;
-        } else if (isBlurred && !hasActivePaidSubscription) {
-          trainerData.cv_url = null;
         }
       }
 
@@ -303,10 +217,6 @@ router.get('/', optionalAuthenticate, async (req, res) => {
     res.json({
       trainers,
       isGuest,
-      hasActivePaidSubscription,
-      freeViewsUsed,
-      freeViewsRemaining,
-      clearVisibleCount,
       pagination: {
         page: pageNum,
         limit: limitNum,
