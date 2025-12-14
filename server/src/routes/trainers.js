@@ -1680,6 +1680,33 @@ router.get('/:id/cv-downloads', authenticate, async (req, res) => {
   }
 });
 
+
+
+// Update trainer permissions (Admin only)
+router.put('/:userId/permissions', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Only admins can update permissions' });
+    }
+    const { userId } = req.params;
+    const { can_create_trainings } = req.body;
+
+    const result = await pool.query(
+      'UPDATE trainers SET can_create_trainings = $1 WHERE user_id = $2 RETURNING *',
+      [can_create_trainings, userId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer not found' });
+    }
+
+    res.json({ success: true, trainer: result.rows[0] });
+  } catch (error) {
+    console.error('Error updating trainer permissions:', error);
+    res.status(500).json({ error: 'Failed to update permissions' });
+  }
+});
+
 // ============================================
 // TRAINER REFERRAL SYSTEM
 // ============================================
@@ -1743,6 +1770,7 @@ router.get('/referral-stats', authenticate, async (req, res) => {
   } catch (error) {
     console.error('Error fetching trainer referral stats:', error);
     res.status(500).json({ error: 'Failed to fetch referral stats' });
+
   }
 });
 

@@ -59,7 +59,7 @@ export const adminAPI = {
   approveUser: (id) => api.put(`/admin/users/${id}/approve`),
   listOrders: (params) => api.get('/admin/orders', { params }),
   activateOrder: (id) => api.put(`/admin/orders/${id}/activate`),
-  updateTrainerPermissions: (id, permissions) => api.put(`/admin/users/${id}/permissions`, permissions),
+  updateTrainerPermissions: (id, permissions) => api.put(`/admin/trainers/${id}/permissions`, permissions),
   getSettings: () => api.get('/admin/settings'),
   updateSettings: (key, value) => api.put('/admin/settings', { key, value }),
 

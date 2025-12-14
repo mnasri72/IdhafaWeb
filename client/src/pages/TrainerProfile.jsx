@@ -12,6 +12,7 @@ import ReviewsCard from '../components/ReviewsCard';
 import PricingCard from '../components/PricingCard';
 import TrainerDashboard from '../components/TrainerDashboard';
 import AvailabilityManager from '../components/AvailabilityManager';
+import MissionManagement from '../components/MissionManagement';
 import Interactions from './Interactions';
 
 const TrainerProfile = () => {
@@ -570,6 +571,7 @@ const TrainerProfile = () => {
                 { id: 'specialties', label: 'Spécialités', icon: '🎯' },
                 { id: 'portfolio', label: 'Portfolio', icon: '🖼️' },
                 { id: 'tarification', label: 'Tarification', icon: '💰' },
+                { id: 'missions', label: 'Mes Missions', icon: '🚀' },
                 { id: 'disponibilites', label: 'Disponibilités', icon: '📅' },
                 { id: 'documents', label: 'Documents', icon: '📄' },
                 { id: 'referral', label: 'Parrainage', icon: '🔗' },
@@ -770,6 +772,11 @@ const TrainerProfile = () => {
             {/* Tarification Tab */}
             {activeTab === 'tarification' && (
               <PricingCard editMode={editMode} />
+            )}
+
+            {/* Missions Tab */}
+            {activeTab === 'missions' && (
+              <MissionManagement />
             )}
 
             {/* Disponibilités Tab */}
