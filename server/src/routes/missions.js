@@ -275,7 +275,8 @@ router.get('/:id', authenticate, authorize('trainer', 'company'), async (req, re
   } catch (error) {
     console.error('Get mission details error:', error);
     res.status(500).json({ error: 'Failed to fetch mission details' });
-  });
+  }
+});
 
 // Create a new mission (company = FREE, trainer = 10 credits)
 router.post('/',
