@@ -7,19 +7,16 @@ const router = express.Router();
 // Get public tenders (no authentication required) - for public listing
 router.get('/public/list', optionalAuthenticate, async (req, res) => {
   try {
+    const { category, search, status, page = 1, limit = 12 } = req.query;
+
     // Guests cannot see any tenders
     if (!req.user) {
-      // Optionally returns 403, or just empty list as per "can't see anything"
-      // The prompt says "you can't see anything". Providing empty list is safer for UI not to crash.
-      // But checking 'public/list' usually means public access.
-      // I'll return an empty list to be safe and consistent with "seeing nothing".
       return res.json({
         tenders: [],
-        pagination: { page: 1, limit, totalCount: 0, totalPages: 0 }
+        pagination: { page: 1, limit: parseInt(limit), totalCount: 0, totalPages: 0 }
       });
     }
 
-    const { category, search, status, page = 1, limit = 12 } = req.query;
     const offset = (page - 1) * limit;
 
     let query = `
@@ -79,7 +76,7 @@ router.get('/', authenticate, async (req, res) => {
     }
 
     const { category, search, status, page = 1, limit = 12 } = req.query;
-    const offset = (page - 1) * limit;
+    const offset = (parseInt(page) - 1) * parseInt(limit);
 
     let query = `
       SELECT t.*, tc.name as category_name, tc.slug as category_slug,
@@ -110,12 +107,15 @@ router.get('/', authenticate, async (req, res) => {
       params.push(`%${search}%`);
       paramCount++;
     }
-    params.push(Math.min(parseInt(limit), maxLimit), offset);
+
+    // Add ORDER BY, LIMIT and OFFSET
+    query += ` ORDER BY t.created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+    params.push(parseInt(limit), offset);
 
     const result = await pool.query(query, params);
 
     const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
-    const totalPages = Math.ceil(totalCount / limit);
+    const totalPages = Math.ceil(totalCount / parseInt(limit));
 
     res.json({
       tenders: result.rows,
@@ -209,14 +209,9 @@ router.get('/:id', authenticate, async (req, res) => {
       WHERE t.id = $1
     `, [id]);
 
-    const isSubscribed = req.user && (req.user.subscription_status === 'active' || req.user.role === 'admin');
-
     const tender = result.rows[0];
-    const safeTender = isSubscribed
-      ? tender
-      : { ...tender, phone_2: 'N/A', email_2: 'N/A' };
-
-    res.json({ tender: safeTender });
+    // Since credits are already deducted, show full tender info
+    res.json({ tender });
   } catch (error) {
     console.error('Get tender error:', error);
     res.status(500).json({ error: 'Failed to fetch tender' });
@@ -245,44 +240,8 @@ router.post('/', authenticate, async (req, res) => {
       if (companyResult.rows.length > 0) {
         const company = companyResult.rows[0];
         companyIdToUse = company.id;
-
-        // Check subscription limit for Company
-        const paidPacks = ['Pack Standard Annuel', 'Pack Premium', 'Pack Enterprise'];
-        let isPaid = paidPacks.includes(company.statut_abonnement);
-
-        // Override with Global Premium Setting
-        if (!isPaid) {
-          try {
-            const settingsRes = await pool.query("SELECT value FROM platform_settings WHERE key = 'global_premium_enabled'");
-            const globalPremiumEnabled = settingsRes.rows.length > 0 ? settingsRes.rows[0].value : true;
-            if (!globalPremiumEnabled) {
-              isPaid = true;
-            }
-          } catch (err) { console.warn('Global setting check failed', err); }
-        }
-
-        if (!isPaid && req.user.role !== 'admin') { // Admin overrides
-          // Credit Deduction Logic for Missions
-          const credits = company.credits || 0;
-          const costPerMission = 5;
-
-          if (credits >= costPerMission) {
-            // Deduct credits
-            await pool.query('UPDATE companies SET credits = credits - $1 WHERE id = $2', [costPerMission, company.id]);
-
-            // Log transaction
-            await pool.query(
-              'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, $2, $3)',
-              [company.id, -costPerMission, 'Publication de mission']
-            );
-            console.log(`[Tenders] Deducted ${costPerMission} credits from company ${company.id} for new mission.`);
-          } else {
-            return res.status(403).json({
-              error: `Solde insuffisant. La publication d'une mission coûte ${costPerMission} crédits. Votre solde: ${credits}`,
-              requiresCredits: true
-            });
-          }
-        }
+        // Tender creation is now FREE for all companies
+        // Credits are charged when VIEWING other companies' tenders
       }
       // For admin without company, companyIdToUse will be undefined (NULL in DB)
     }

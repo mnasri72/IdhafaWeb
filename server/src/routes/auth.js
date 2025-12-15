@@ -172,6 +172,14 @@ router.post('/register',
         // Generate referral code for new trainer
         const trainerReferralCode = 'TRN-' + Math.random().toString(36).substr(2, 6).toUpperCase();
 
+        // Ensure referral columns exist in trainers table
+        try {
+          await pool.query('ALTER TABLE trainers ADD COLUMN IF NOT EXISTS referral_code VARCHAR(50) UNIQUE');
+          await pool.query('ALTER TABLE trainers ADD COLUMN IF NOT EXISTS referred_by_trainer_id INTEGER');
+        } catch (migrationError) {
+          console.warn('Trainer referral column migration:', migrationError.message);
+        }
+
         await pool.query(
           'INSERT INTO trainers (user_id, photo_url, domaine, mots_cles, referral_code, referred_by_trainer_id) VALUES ($1, $2, $3, $4, $5, $6)',
           [user.id, resizedPhoto || null, domaine || null, mots_cles_array, trainerReferralCode, referredByTrainerId]

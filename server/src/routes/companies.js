@@ -49,18 +49,42 @@ router.post('/subscription/finalize-offline', authenticate, async (req, res) => 
       await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by INTEGER'); // Stores company_id
     } catch (e) { console.log('Columns likely exist'); }
 
-    if (req.user.role !== 'company') {
-      return res.status(403).json({ error: 'Only companies can finalize orders' });
+    if (req.user.role !== 'company' && req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only companies and trainers can purchase credits' });
     }
 
-    // Get company
-    const companyRes = await pool.query('SELECT * FROM companies WHERE user_id = $1', [req.user.id]);
-    if (companyRes.rows.length === 0) {
-      return res.status(404).json({ error: 'Company profile not found' });
-    }
-    const company = companyRes.rows[0];
+    const { packType, creditAmount, paymentMethod = 'virement' } = req.body;
 
-    const { packType, creditAmount, paymentMethod = 'virement' } = req.body; // 'subscription' or 'credits'
+    let entityId = null;
+    let entityName = '';
+    let entityEmail = '';
+
+    // Get entity info based on role
+    if (req.user.role === 'company') {
+      const companyRes = await pool.query('SELECT * FROM companies WHERE user_id = $1', [req.user.id]);
+      if (companyRes.rows.length === 0) {
+        return res.status(404).json({ error: 'Company profile not found' });
+      }
+      const company = companyRes.rows[0];
+      entityId = company.id;
+      entityName = company.company_name;
+      entityEmail = company.email_1 || '';
+    } else if (req.user.role === 'trainer') {
+      const trainerRes = await pool.query(
+        `SELECT t.id, t.credits, u.email, u.first_name, u.last_name
+         FROM trainers t
+         JOIN users u ON t.user_id = u.id
+         WHERE t.user_id = $1`,
+        [req.user.id]
+      );
+      if (trainerRes.rows.length === 0) {
+        return res.status(404).json({ error: 'Trainer profile not found' });
+      }
+      const trainer = trainerRes.rows[0];
+      entityId = trainer.id;
+      entityName = `${trainer.first_name} ${trainer.last_name}`;
+      entityEmail = trainer.email;
+    } // 'subscription' or 'credits'
 
     // Create order
     const orderReference = generateOrderReference();
@@ -85,11 +109,28 @@ router.post('/subscription/finalize-offline', authenticate, async (req, res) => 
       }
     }
 
-    const orderRes = await pool.query(
-      `INSERT INTO company_orders (company_id, order_reference, pack_name, amount, credit_amount, payment_method)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [company.id, orderReference, packName, amount, finalCreditAmount, paymentMethod]
-    );
+    // Ensure trainer_id column exists in company_orders
+    try {
+      await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS trainer_id INTEGER REFERENCES trainers(id)');
+      await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS user_role VARCHAR(20)');
+    } catch (e) { console.log('trainer_id column likely exists'); }
+
+    // Insert order with correct ID column based on role
+    let orderRes;
+    if (req.user.role === 'company') {
+      orderRes = await pool.query(
+        `INSERT INTO company_orders (company_id, order_reference, pack_name, amount, credit_amount, payment_method, user_role)
+         VALUES ($1, $2, $3, $4, $5, $6, 'company') RETURNING *`,
+        [entityId, orderReference, packName, amount, finalCreditAmount, paymentMethod]
+      );
+    } else {
+      // Trainer - use trainer_id column instead of company_id
+      orderRes = await pool.query(
+        `INSERT INTO company_orders (trainer_id, order_reference, pack_name, amount, credit_amount, payment_method, user_role)
+         VALUES ($1, $2, $3, $4, $5, $6, 'trainer') RETURNING *`,
+        [entityId, orderReference, packName, amount, finalCreditAmount, paymentMethod]
+      );
+    }
 
     // Send email with RIB and order reference
     const rib = process.env.RIB_BANCAIRE || 'RIB: 123 456 789 00000000000 - Banque: AL-IDHAFA';
@@ -111,12 +152,12 @@ router.post('/subscription/finalize-offline', authenticate, async (req, res) => 
     }
 
     const mailOptions = {
-      to: company.email_1 || company.email || req.user.email,
+      to: entityEmail || req.user.email,
       subject: emailSubject,
       html: `
         <div style="font-family: Arial,sans-serif;max-width:600px;margin:0 auto;">
           <h2 style="color:#4F46E5;">Confirmation de Commande</h2>
-          <p>Bonjour ${company.company_name},</p>
+          <p>Bonjour ${entityName},</p>
           <p>Votre commande pour le <b>${packName}</b> (${amount} DT) a bien été enregistrée.</p>
           <p><b>Référence de commande :</b> <span style="color:#4F46E5;">${orderReference}</span></p>
           ${paymentInstructions}
@@ -347,7 +388,13 @@ router.get('/profile', authenticate, async (req, res) => {
       return res.json({ company: userResult.rows[0] });
     }
 
-    res.json({ company: result.rows[0] });
+    // Fix logo URL port if needed
+    const company = result.rows[0];
+    if (company.logo_url && company.logo_url.includes('localhost:5001')) {
+      company.logo_url = company.logo_url.replace('localhost:5001', 'localhost:5000');
+    }
+
+    res.json({ company });
   } catch (error) {
     console.error('Error fetching company profile:', error);
     res.status(500).json({ error: 'Failed to fetch company profile' });

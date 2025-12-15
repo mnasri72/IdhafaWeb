@@ -9,14 +9,15 @@ const Missions = () => {
   const { user } = useAuth();
   const [missions, setMissions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [userPlan, setUserPlan] = useState('free');
   const [selectedMission, setSelectedMission] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [showBuyCreditsModal, setShowBuyCreditsModal] = useState(false);
   const [modalLoading, setModalLoading] = useState(false);
   const [missionCount, setMissionCount] = useState(0);
   const [credits, setCredits] = useState(0);
+  const [trainerCredits, setTrainerCredits] = useState(0);
   const [publishedMissions, setPublishedMissions] = useState([]);
+  const [missionSource, setMissionSource] = useState('company'); // 'company' or 'trainer'
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -31,6 +32,8 @@ const Missions = () => {
   const isTrainer = user?.role === 'trainer';
   const isGuest = !user;
   const [showPublishModal, setShowPublishModal] = useState(false);
+  const [editMissionId, setEditMissionId] = useState(null); // null = create, id = edit mode
+  const [myMissions, setMyMissions] = useState([]); // Track user's own missions
   const [pagination, setPagination] = useState({
     page: 1,
     limit: 12,
@@ -38,22 +41,24 @@ const Missions = () => {
   });
 
   useEffect(() => {
-    fetchMissions();
+    fetchMissions(missionSource);
     if (user && isCompany) {
       fetchCompanyMissionCount();
       fetchCompanyProfile();
-    } else if (user && isTrainer) {
-       // Optional: Fetch trainer specific mission stats if needed
+      fetchMyMissions();
     }
-  }, [user, isCompany, isTrainer]);
+    if (user && isTrainer) {
+      fetchTrainerCredits();
+      fetchMyMissions();
+    }
+  }, [user, isCompany, isTrainer, missionSource]);
 
-  const fetchMissions = async () => {
+  const fetchMissions = async (source = 'company') => {
     try {
       setLoading(true);
-      const response = await api.get('/missions');
+      const response = await api.get(`/missions?source=${source}`);
       const missionsData = response.data.missions || [];
       setMissions(missionsData);
-      setUserPlan(response.data.userPlan);
       setMissionCount(response.data.missionCount || 0);
       // Set pagination
       setPagination(prev => ({
@@ -62,9 +67,6 @@ const Missions = () => {
       }));
     } catch (error) {
       console.error('Failed to fetch missions:', error);
-      if (error.response?.status === 401 && !isGuest) {
-        // Only redirect if we expected to be authenticated
-      }
     } finally {
       setLoading(false);
     }
@@ -74,7 +76,6 @@ const Missions = () => {
     try {
       const response = await api.get('/missions/company/my-missions');
       setMissionCount(response.data.missionCount || 0);
-      setUserPlan(response.data.userPlan || 'free');
     } catch (error) {
       console.error('Failed to fetch company mission count:', error);
     }
@@ -87,6 +88,99 @@ const Missions = () => {
       setCredits(c.credits || 0);
     } catch (e) {
       console.error('Failed to fetch company profile for credits:', e);
+    }
+  };
+
+  const fetchTrainerCredits = async () => {
+    try {
+      const res = await api.get('/trainers-profile/profile');
+      const t = res.data.trainer || res.data;
+      setTrainerCredits(t.credits || 0);
+    } catch (e) {
+      console.error('Failed to fetch trainer credits:', e);
+    }
+  };
+
+  // Fetch user's own missions to check ownership
+  const fetchMyMissions = async () => {
+    try {
+      if (isCompany) {
+        const res = await api.get('/missions/company/my-missions');
+        setMyMissions(res.data.missions?.map(m => m.id) || []);
+      } else if (isTrainer) {
+        const res = await api.get('/missions/trainer/my-missions');
+        setMyMissions(res.data.missions?.map(m => m.id) || []);
+      }
+    } catch (e) {
+      console.error('Failed to fetch my missions:', e);
+    }
+  };
+
+  // Check if user owns this mission
+  const isMyMission = (missionId) => {
+    return myMissions.includes(missionId);
+  };
+
+  // Open edit modal with mission data
+  const handleOpenEditModal = (mission, e) => {
+    e.stopPropagation(); // Prevent card click
+    setEditMissionId(mission.id);
+    setFormData({
+      title: mission.title || '',
+      description: mission.description || '',
+      requirements: mission.requirements || '',
+      location: mission.location || '',
+      is_remote: mission.is_remote || false,
+      compensation: mission.compensation || '',
+      tags: Array.isArray(mission.tags) ? mission.tags.join(', ') : (mission.tags || '')
+    });
+    setShowPublishModal(true);
+  };
+
+  // Save edited mission
+  const handleEditMission = async (e) => {
+    e.preventDefault();
+    try {
+      const tagsArray = formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag);
+
+      await api.put(`/missions/${editMissionId}`, {
+        ...formData,
+        tags: tagsArray
+      });
+
+      alert('Mission modifiée avec succès! (2 crédits déduits)');
+      setShowPublishModal(false);
+      setEditMissionId(null);
+      setFormData({
+        title: '',
+        description: '',
+        requirements: '',
+        location: '',
+        is_remote: false,
+        compensation: '',
+        tags: ''
+      });
+
+      // Refresh data
+      fetchMissions(missionSource);
+      fetchMyMissions();
+      if (isTrainer) {
+        fetchTrainerCredits();
+      } else if (isCompany) {
+        fetchCompanyProfile();
+      }
+    } catch (error) {
+      console.error('Failed to edit mission:', error);
+      if (error.response?.status === 403) {
+        if (error.response.data.requiresCredits) {
+          alert(error.response.data.error || 'Solde insuffisant (2 crédits requis).');
+          setShowBuyCreditsModal(true);
+        } else {
+          alert(error.response.data.error || 'Accès refusé.');
+        }
+      } else {
+        alert('Erreur lors de la modification de la mission');
+      }
     }
   };
 
@@ -112,9 +206,14 @@ const Missions = () => {
         compensation: '',
         tags: ''
       });
-      fetchMissions();
-      fetchMissions();
-      if (isCompany) {
+
+      // Refresh missions list with appropriate source
+      if (isTrainer) {
+        setMissionSource('trainer');
+        fetchMissions('trainer');
+        fetchTrainerCredits();
+      } else {
+        fetchMissions(missionSource);
         fetchCompanyMissionCount();
         fetchCompanyProfile();
       }
@@ -122,7 +221,7 @@ const Missions = () => {
       console.error('Failed to publish mission:', error);
       if (error.response?.status === 403) {
         if (error.response.data.requiresCredits) {
-          alert(error.response.data.message || 'Solde insuffisant.');
+          alert(error.response.data.error || error.response.data.message || 'Solde insuffisant.');
           setShowBuyCreditsModal(true);
         } else {
           alert(error.response.data.error || 'Erreur d\'autorisation.');
@@ -134,32 +233,47 @@ const Missions = () => {
   };
 
   const handleOpenPublishModal = () => {
-    // Removed legacy limit check
+    setEditMissionId(null); // Reset edit mode for new mission
+    setFormData({
+      title: '',
+      description: '',
+      requirements: '',
+      location: '',
+      is_remote: false,
+      compensation: '',
+      tags: ''
+    });
     setShowPublishModal(true);
   };
 
   const handleMissionClick = async (mission) => {
-    if (mission.isBlurred) {
-      setSelectedMission({
-        ...mission,
-        requiresUpgrade: true
-      });
-      setShowModal(true);
-      return;
-    }
-
     try {
       setModalLoading(true);
       setShowModal(true);
       const response = await api.get(`/missions/${mission.id}`);
       setSelectedMission(response.data.mission);
+
+      // Refresh credits after successful view (deduction happened on backend)
+      if (isCompany) {
+        fetchCompanyProfile();
+      } else if (isTrainer) {
+        fetchTrainerCredits();
+      }
     } catch (error) {
       console.error('Failed to fetch mission details:', error);
       if (error.response?.status === 403) {
-        setSelectedMission({
-          ...mission,
-          requiresUpgrade: true
-        });
+        const errorData = error.response.data;
+        // Check if it's a credit-related error
+        if (errorData.requiresCredits) {
+          setShowModal(false);
+          alert(errorData.error || 'Crédits insuffisants');
+          setShowBuyCreditsModal(true);
+        } else {
+          setSelectedMission({
+            ...mission,
+            requiresUpgrade: true
+          });
+        }
       }
     } finally {
       setModalLoading(false);
@@ -242,33 +356,56 @@ const Missions = () => {
                       onClick={handleOpenPublishModal}
                       className="px-10 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-lg shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
                     >
-                      ➕ Publier une Mission
-                    </button>
-                  )}
-                  {userPlan === 'free' && !isCompany && user?.role !== 'student' && (
-                    <button
-                      onClick={() => navigate('/abonnement')}
-                      className="px-10 py-4 bg-white text-orange-600 rounded-2xl font-black text-lg shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
-                    >
-                      ⭐ Passer à Premium
+                      {isTrainer ? '➕ Publier mes Compétences (10 crédits)' : '➕ Publier une Mission'}
                     </button>
                   )}
                 </>
               )}
             </div>
 
-            {/* Company Plan Info */}
+            {/* Source Toggle Buttons */}
+            {!isGuest && user?.role !== 'student' && (
+              <div className="mt-8 flex justify-center gap-4">
+                <button
+                  onClick={() => setMissionSource('company')}
+                  className={`px-8 py-3 rounded-2xl font-bold text-lg transition-all ${missionSource === 'company'
+                    ? 'bg-white text-orange-600 shadow-2xl scale-105'
+                    : 'bg-white/20 text-white hover:bg-white/30'
+                    }`}
+                >
+                  🏢 Missions Entreprises
+                </button>
+                <button
+                  onClick={() => setMissionSource('trainer')}
+                  className={`px-8 py-3 rounded-2xl font-bold text-lg transition-all ${missionSource === 'trainer'
+                    ? 'bg-white text-orange-600 shadow-2xl scale-105'
+                    : 'bg-white/20 text-white hover:bg-white/30'
+                    }`}
+                >
+                  👨‍🏫 Compétences Formateurs
+                </button>
+              </div>
+            )}
+
+            {/* Credits Display */}
             {isCompany && (
               <div className="mt-8 inline-flex items-center px-6 py-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xl">
-                <span className="text-3xl mr-4">{userPlan === 'free' ? 'ℹ️' : '⭐'}</span>
+                <span className="text-3xl mr-4">💰</span>
                 <div className="text-left">
-                  <p className="font-bold text-lg">
-                    {userPlan === 'free' ? 'Plan Gratuit' : 'Plan Premium'}
-                  </p>
+                  <p className="font-bold text-lg">{credits} Crédits</p>
                   <p className="text-sm text-orange-100">
-                    {userPlan === 'free'
-                      ? `Missions publiées: ${missionCount}/1`
-                      : 'Missions illimitées'}
+                    Publication gratuite, 5 crédits par consultation
+                  </p>
+                </div>
+              </div>
+            )}
+            {isTrainer && (
+              <div className="mt-8 inline-flex items-center px-6 py-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xl">
+                <span className="text-3xl mr-4">💰</span>
+                <div className="text-left">
+                  <p className="font-bold text-lg">{trainerCredits} Crédits</p>
+                  <p className="text-sm text-orange-100">
+                    10 crédits par publication
                   </p>
                 </div>
               </div>
@@ -371,582 +508,549 @@ const Missions = () => {
           </div>
         )}
 
-        {/* Plan Info Banner */}
-        {userPlan === 'free' && !isGuest && user?.role !== 'student' && !isCompany && !isTrainer && (
-          <div className="mb-8 bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 rounded-3xl p-8 shadow-xl">
-            <div className="flex items-start gap-6">
-              <div className="w-14 h-14 bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl flex items-center justify-center shadow-xl flex-shrink-0">
-                <svg className="w-7 h-7 text-white" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <div className="flex-1">
-                <h3 className="text-2xl font-black text-gray-900 mb-3">
-                  Plan Gratuit - Accès Limité
-                </h3>
-                <p className="text-gray-700 text-lg leading-relaxed">
-                  Vous pouvez voir les détails complets des <strong className="text-orange-600">5 premières missions</strong>.
-                  Les missions suivantes sont visibles mais floues.
-                  <span className="text-orange-600 font-black"> Passez à Premium</span> pour voir toutes les missions sans limite.
+        {/* Missions Grid */}
+        {
+          !isGuest && user?.role !== 'student' && (
+            missions.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-32 bg-white/60 backdrop-blur-xl rounded-3xl border-2 border-dashed border-orange-200 shadow-xl">
+                <div className="w-24 h-24 bg-gradient-to-br from-orange-100 to-amber-100 rounded-full flex items-center justify-center mb-8 shadow-inner">
+                  <svg className="w-12 h-12 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                  </svg>
+                </div>
+                <h2 className="text-3xl font-black text-gray-900 mb-3">
+                  Aucune mission disponible
+                </h2>
+                <p className="text-xl text-gray-600 font-medium">
+                  Revenez plus tard pour découvrir de nouvelles opportunités
                 </p>
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* Missions Grid */}
-        {!isGuest && user?.role !== 'student' && (
-          missions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-32 bg-white/60 backdrop-blur-xl rounded-3xl border-2 border-dashed border-orange-200 shadow-xl">
-              <div className="w-24 h-24 bg-gradient-to-br from-orange-100 to-amber-100 rounded-full flex items-center justify-center mb-8 shadow-inner">
-                <svg className="w-12 h-12 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                </svg>
-              </div>
-              <h2 className="text-3xl font-black text-gray-900 mb-3">
-                Aucune mission disponible
-              </h2>
-              <p className="text-xl text-gray-600 font-medium">
-                Revenez plus tard pour découvrir de nouvelles opportunités
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {missions
-                  .slice((pagination.page - 1) * pagination.limit, pagination.page * pagination.limit)
-                  .map((mission) => {
-                    const shouldBlur = mission.isBlurred;
-
-                    return (
-                      <div
-                        key={mission.id}
-                        onClick={() => handleMissionClick(mission)}
-                        className={`group bg-white/80 backdrop-blur-xl rounded-3xl border-2 border-orange-100/50 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:border-orange-300 transition-all duration-500 cursor-pointer overflow-hidden relative ${shouldBlur ? 'relative' : ''}`}
-                      >
-                        {/* Blur Overlay */}
-                        {shouldBlur && (
-                          <div className="absolute inset-0 bg-white/60 backdrop-blur-md z-20 flex items-center justify-center">
-                            <div className="text-center p-8">
-                              <div className="w-20 h-20 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-2xl">
-                                <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                                </svg>
-                              </div>
-                              <h3 className="text-2xl font-black text-gray-900 mb-3">
-                                Premium Requis
-                              </h3>
-                              <p className="text-gray-600 text-base mb-6">
-                                Passez à Premium pour voir cette mission
-                              </p>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate('/abonnement');
-                                }}
-                                className="px-8 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black hover:shadow-xl transition-all transform hover:scale-105"
-                              >
-                                Débloquer
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Card Content */}
-                        <div className={`p-7 ${shouldBlur ? 'filter blur-sm' : ''}`}>
-                          {/* Company Logo/Icon */}
-                          <div className="flex items-start justify-between mb-6">
-                            {mission.logo_url || mission.trainer_photo_url ? (
-                              <img
-                                src={mission.logo_url || mission.trainer_photo_url}
-                                alt={mission.company_name || 'Publisher'}
-                                className="w-16 h-16 rounded-2xl object-cover shadow-lg ring-2 ring-orange-100"
-                              />
-                            ) : (
-                              <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl flex items-center justify-center text-white text-3xl shadow-lg">
-                                {mission.company_name ? '🏢' : '👤'}
-                              </div>
-                            )}
-                            {mission.is_remote && (
-                              <span className="px-4 py-2 bg-emerald-100 text-emerald-700 rounded-xl text-sm font-black border-2 border-emerald-200">
-                                🌍 Remote
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Mission Title */}
-                          <h3 className="text-2xl font-black text-gray-900 mb-3 line-clamp-2 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-orange-600 group-hover:to-amber-600 transition-all">
-                            {mission.title}
-                          </h3>
-
-                          {/* Publisher Name */}
-                          <p className="text-lg text-orange-600 font-black mb-4">
-                            {mission.company_name || `${mission.trainer_first_name || ''} ${mission.trainer_last_name || ''}`.trim() || 'Auteur inconnu'}
-                          </p>
-
-                          {/* Description */}
-                          <p className="text-gray-600 text-base mb-6 line-clamp-3 leading-relaxed">
-                            {mission.description}
-                          </p>
-
-                          {/* Location */}
-                          {mission.location && (
-                            <div className="flex items-center text-gray-500 mb-5">
-                              <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center mr-3">
-                                <svg className="w-4 h-4 text-orange-600" fill="currentColor" viewBox="0 0 20 20">
-                                  <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                                </svg>
-                              </div>
-                              <span className="font-semibold">{mission.location}</span>
-                            </div>
-                          )}
-
-                          {/* Tags */}
-                          {mission.tags && mission.tags.length > 0 && (
-                            <div className="flex flex-wrap gap-2 mb-6">
-                              {mission.tags.slice(0, 3).map((tag, idx) => (
-                                <span
-                                  key={idx}
-                                  className="px-3 py-1.5 bg-orange-50 text-orange-700 rounded-xl text-sm font-bold border border-orange-200"
-                                >
-                                  {tag}
-                                </span>
-                              ))}
-                              {mission.tags.length > 3 && (
-                                <span className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-xl text-sm font-bold">
-                                  +{mission.tags.length - 3}
+            ) : (
+              <>
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                  {missions
+                    .slice((pagination.page - 1) * pagination.limit, pagination.page * pagination.limit)
+                    .map((mission) => {
+                      return (
+                        <div
+                          key={mission.id}
+                          onClick={() => handleMissionClick(mission)}
+                          className="group bg-white/80 backdrop-blur-xl rounded-3xl border-2 border-orange-100/50 shadow-xl hover:shadow-2xl hover:-translate-y-2 hover:border-orange-300 transition-all duration-500 cursor-pointer overflow-hidden relative"
+                        >
+                          {/* Card Content */}
+                          <div className="p-7">
+                            {/* Company Logo/Icon */}
+                            <div className="flex items-start justify-between mb-6">
+                              {mission.logo_url || mission.trainer_photo_url ? (
+                                <img
+                                  src={mission.logo_url || mission.trainer_photo_url}
+                                  alt={mission.company_name || 'Publisher'}
+                                  className="w-16 h-16 rounded-2xl object-cover shadow-lg ring-2 ring-orange-100"
+                                />
+                              ) : (
+                                <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl flex items-center justify-center text-white text-3xl shadow-lg">
+                                  {mission.company_name ? '🏢' : '👤'}
+                                </div>
+                              )}
+                              {mission.is_remote && (
+                                <span className="px-4 py-2 bg-emerald-100 text-emerald-700 rounded-xl text-sm font-black border-2 border-emerald-200">
+                                  🌍 Remote
                                 </span>
                               )}
                             </div>
-                          )}
 
-                          {/* View Details Button */}
-                          <button className="w-full px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black hover:from-orange-700 hover:to-amber-700 transition-all text-base shadow-xl shadow-orange-200 hover:shadow-2xl hover:shadow-orange-300 transform hover:scale-105">
-                            Voir les détails
-                          </button>
+                            {/* Mission Title */}
+                            <h3 className="text-2xl font-black text-gray-900 mb-3 line-clamp-2 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-orange-600 group-hover:to-amber-600 transition-all">
+                              {mission.title}
+                            </h3>
+
+                            {/* Publisher Name */}
+                            <p className="text-lg text-orange-600 font-black mb-4">
+                              {mission.company_name || `${mission.trainer_first_name || ''} ${mission.trainer_last_name || ''}`.trim() || 'Auteur inconnu'}
+                            </p>
+
+                            {/* Description */}
+                            <p className="text-gray-600 text-base mb-6 line-clamp-3 leading-relaxed">
+                              {mission.description}
+                            </p>
+
+                            {/* Location */}
+                            {mission.location && (
+                              <div className="flex items-center text-gray-500 mb-5">
+                                <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center mr-3">
+                                  <svg className="w-4 h-4 text-orange-600" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+                                  </svg>
+                                </div>
+                                <span className="font-semibold">{mission.location}</span>
+                              </div>
+                            )}
+
+                            {/* Tags */}
+                            {mission.tags && mission.tags.length > 0 && (
+                              <div className="flex flex-wrap gap-2 mb-6">
+                                {mission.tags.slice(0, 3).map((tag, idx) => (
+                                  <span
+                                    key={idx}
+                                    className="px-3 py-1.5 bg-orange-50 text-orange-700 rounded-xl text-sm font-bold border border-orange-200"
+                                  >
+                                    {tag}
+                                  </span>
+                                ))}
+                                {mission.tags.length > 3 && (
+                                  <span className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-xl text-sm font-bold">
+                                    +{mission.tags.length - 3}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Action Buttons */}
+                            <div className="flex gap-2">
+                              <button className="flex-1 px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black hover:from-orange-700 hover:to-amber-700 transition-all text-base shadow-xl shadow-orange-200 hover:shadow-2xl hover:shadow-orange-300 transform hover:scale-105">
+                                Voir les détails
+                              </button>
+                              {isMyMission(mission.id) && (
+                                <button
+                                  onClick={(e) => handleOpenEditModal(mission, e)}
+                                  className="px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl font-black hover:from-blue-700 hover:to-indigo-700 transition-all shadow-xl shadow-blue-200 hover:shadow-2xl hover:shadow-blue-300 transform hover:scale-105"
+                                  title="Modifier (2 crédits)"
+                                >
+                                  ✏️
+                                </button>
+                              )}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-              </div>
-
-              {/* Simplified Pagination */}
-              {pagination.totalPages > 1 && (
-                <div className="mt-16 flex flex-col items-center gap-6">
-                  {/* Page Info */}
-                  <div className="px-8 py-4 bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border-2 border-orange-200">
-                    <p className="text-gray-700 font-bold text-lg">
-                      Page <span className="text-3xl font-black bg-gradient-to-r from-orange-600 to-amber-600 bg-clip-text text-transparent mx-2">{pagination.page}</span>
-                      sur <span className="text-3xl font-black bg-gradient-to-r from-orange-600 to-amber-600 bg-clip-text text-transparent mx-2">{pagination.totalPages}</span>
-                    </p>
-                  </div>
-
-                  {/* Navigation Buttons */}
-                  <div className="flex items-center gap-4">
-                    <button
-                      onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
-                      disabled={pagination.page === 1}
-                      className="group px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white font-black rounded-2xl shadow-xl shadow-orange-300 hover:shadow-2xl hover:shadow-orange-400 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3"
-                    >
-                      <svg className="w-6 h-6 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M15 19l-7-7 7-7" />
-                      </svg>
-                      <span className="text-lg">Précédent</span>
-                    </button>
-
-                    <button
-                      onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
-                      disabled={pagination.page === pagination.totalPages}
-                      className="group px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white font-black rounded-2xl shadow-xl shadow-orange-300 hover:shadow-2xl hover:shadow-orange-400 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3"
-                    >
-                      <span className="text-lg">Suivant</span>
-                      <svg className="w-6 h-6 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </button>
-                  </div>
+                      );
+                    })}
                 </div>
-              )}
-            </>
+
+                {/* Simplified Pagination */}
+                {pagination.totalPages > 1 && (
+                  <div className="mt-16 flex flex-col items-center gap-6">
+                    {/* Page Info */}
+                    <div className="px-8 py-4 bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border-2 border-orange-200">
+                      <p className="text-gray-700 font-bold text-lg">
+                        Page <span className="text-3xl font-black bg-gradient-to-r from-orange-600 to-amber-600 bg-clip-text text-transparent mx-2">{pagination.page}</span>
+                        sur <span className="text-3xl font-black bg-gradient-to-r from-orange-600 to-amber-600 bg-clip-text text-transparent mx-2">{pagination.totalPages}</span>
+                      </p>
+                    </div>
+
+                    {/* Navigation Buttons */}
+                    <div className="flex items-center gap-4">
+                      <button
+                        onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+                        disabled={pagination.page === 1}
+                        className="group px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white font-black rounded-2xl shadow-xl shadow-orange-300 hover:shadow-2xl hover:shadow-orange-400 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3"
+                      >
+                        <svg className="w-6 h-6 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M15 19l-7-7 7-7" />
+                        </svg>
+                        <span className="text-lg">Précédent</span>
+                      </button>
+
+                      <button
+                        onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
+                        disabled={pagination.page === pagination.totalPages}
+                        className="group px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white font-black rounded-2xl shadow-xl shadow-orange-300 hover:shadow-2xl hover:shadow-orange-400 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3"
+                      >
+                        <span className="text-lg">Suivant</span>
+                        <svg className="w-6 h-6 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M9 5l7 7-7 7" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )
           )
-        )}
-      </div>
+        }
+      </div >
 
       {/* Publish Mission Modal */}
-      {showPublishModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center just ify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl my-8">
-            {/* Modal Header */}
-            <div className="sticky top-0 bg-gradient-to-r from-orange-600 to-amber-600 p-8 flex items-center justify-between rounded-t-3xl">
-              <div>
-                <h2 className="text-3xl font-black text-white">
-                  Publier une Nouvelle Mission
-                </h2>
-                <p className="text-lg text-orange-100 mt-2">
-                  Trouvez le formateur idéal pour votre entreprise
-                </p>
+      {
+        showPublishModal && (
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center just ify-center p-4 overflow-y-auto">
+            <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl my-8">
+              {/* Modal Header */}
+              <div className="sticky top-0 bg-gradient-to-r from-orange-600 to-amber-600 p-8 flex items-center justify-between rounded-t-3xl">
+                <div>
+                  <h2 className="text-3xl font-black text-white">
+                    {editMissionId ? 'Modifier la Mission' : 'Publier une Nouvelle Mission'}
+                  </h2>
+                  <p className="text-lg text-orange-100 mt-2">
+                    {editMissionId ? 'Coût: 2 crédits par modification' : 'Trouvez le formateur idéal pour votre entreprise'}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowPublishModal(false)}
+                  className="text-white hover:text-orange-100 text-4xl font-light transition-colors"
+                >
+                  ×
+                </button>
               </div>
-              <button
-                onClick={() => setShowPublishModal(false)}
-                className="text-white hover:text-orange-100 text-4xl font-light transition-colors"
-              >
-                ×
-              </button>
-            </div>
 
-            {/* Modal Body */}
-            <div className="p-8">
-              <form onSubmit={handlePublishMission} className="space-y-6">
-                <div>
-                  <label className="block text-lg font-black text-gray-700 mb-3">
-                    Titre de la mission *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
-                    placeholder="Ex: Formateur en développement web"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-lg font-black text-gray-700 mb-3">
-                    Description *
-                  </label>
-                  <textarea
-                    required
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    rows="6"
-                    className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
-                    placeholder="Décrivez la mission en détail..."
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-lg font-black text-gray-700 mb-3">
-                    Compétences requises
-                  </label>
-                  <textarea
-                    value={formData.requirements}
-                    onChange={(e) => setFormData({ ...formData, requirements: e.target.value })}
-                    rows="4"
-                    className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
-                    placeholder="Listez les compétences nécessaires..."
-                  />
-                </div>
-
-                <div className="grid md:grid-cols-2 gap-6">
+              {/* Modal Body */}
+              <div className="p-8">
+                <form onSubmit={editMissionId ? handleEditMission : handlePublishMission} className="space-y-6">
                   <div>
                     <label className="block text-lg font-black text-gray-700 mb-3">
-                      Localisation
+                      Titre de la mission *
                     </label>
                     <input
                       type="text"
-                      value={formData.location}
-                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                      required
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                       className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
-                      placeholder="Ex: Tunis, Tunisie"
+                      placeholder="Ex: Formateur en développement web"
                     />
                   </div>
 
                   <div>
                     <label className="block text-lg font-black text-gray-700 mb-3">
-                      Compensation
+                      Description *
+                    </label>
+                    <textarea
+                      required
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      rows="6"
+                      className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
+                      placeholder="Décrivez la mission en détail..."
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-lg font-black text-gray-700 mb-3">
+                      Compétences requises
+                    </label>
+                    <textarea
+                      value={formData.requirements}
+                      onChange={(e) => setFormData({ ...formData, requirements: e.target.value })}
+                      rows="4"
+                      className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
+                      placeholder="Listez les compétences nécessaires..."
+                    />
+                  </div>
+
+                  <div className="grid md:grid-cols-2 gap-6">
+                    <div>
+                      <label className="block text-lg font-black text-gray-700 mb-3">
+                        Localisation
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.location}
+                        onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                        className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
+                        placeholder="Ex: Tunis, Tunisie"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-lg font-black text-gray-700 mb-3">
+                        Compensation
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.compensation}
+                        onChange={(e) => setFormData({ ...formData, compensation: e.target.value })}
+                        className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
+                        placeholder="Ex: 500 DT/jour"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="flex items-center space-x-4 cursor-pointer p-4 bg-emerald-50 rounded-2xl border-2 border-emerald-200 hover:border-emerald-400 transition-all">
+                      <input
+                        type="checkbox"
+                        checked={formData.is_remote}
+                        onChange={(e) => setFormData({ ...formData, is_remote: e.target.checked })}
+                        className="w-7 h-7 text-emerald-600 border-gray-300 rounded-lg focus:ring-emerald-500"
+                      />
+                      <span className="text-lg font-black text-gray-700 flex items-center gap-2">
+                        <span className="text-2xl">🌍</span> Mission en remote
+                      </span>
+                    </label>
+                  </div>
+
+                  <div>
+                    <label className="block text-lg font-black text-gray-700 mb-3">
+                      Mots-clés (séparés par des virgules)
                     </label>
                     <input
                       type="text"
-                      value={formData.compensation}
-                      onChange={(e) => setFormData({ ...formData, compensation: e.target.value })}
+                      value={formData.tags}
+                      onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
                       className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
-                      placeholder="Ex: 500 DT/jour"
+                      placeholder="Ex: JavaScript, React, Formation"
                     />
                   </div>
-                </div>
 
-                <div>
-                  <label className="flex items-center space-x-4 cursor-pointer p-4 bg-emerald-50 rounded-2xl border-2 border-emerald-200 hover:border-emerald-400 transition-all">
-                    <input
-                      type="checkbox"
-                      checked={formData.is_remote}
-                      onChange={(e) => setFormData({ ...formData, is_remote: e.target.checked })}
-                      className="w-7 h-7 text-emerald-600 border-gray-300 rounded-lg focus:ring-emerald-500"
-                    />
-                    <span className="text-lg font-black text-gray-700 flex items-center gap-2">
-                      <span className="text-2xl">🌍</span> Mission en remote
-                    </span>
-                  </label>
-                </div>
-
-                <div>
-                  <label className="block text-lg font-black text-gray-700 mb-3">
-                    Mots-clés (séparés par des virgules)
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.tags}
-                    onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-                    className="w-full px-5 py-4 border-2 border-gray-300 rounded-2xl focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none text-lg transition-all"
-                    placeholder="Ex: JavaScript, React, Formation"
-                  />
-                </div>
-
-                <div className="flex gap-4 pt-6">
-                  <button
-                    type="submit"
-                    className="flex-1 px-8 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-xl shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all"
-                  >
-                    📢 Publier la mission
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowPublishModal(false)}
-                    className="px-8 py-4 bg-gray-200 text-gray-700 rounded-2xl font-black text-xl hover:bg-gray-300 transition-colors"
-                  >
-                    Annuler
-                  </button>
-                </div>
-              </form>
+                  <div className="flex gap-4 pt-6">
+                    <button
+                      type="submit"
+                      className="flex-1 px-8 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-xl shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all"
+                    >
+                      {editMissionId ? '✏️ Modifier la mission (2 crédits)' : '📢 Publier la mission'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowPublishModal(false)}
+                      className="px-8 py-4 bg-gray-200 text-gray-700 rounded-2xl font-black text-xl hover:bg-gray-300 transition-colors"
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* Mission Details Modal */}
-      {showModal && selectedMission && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl my-8">
-            {modalLoading ? (
-              <div className="p-12 text-center">
-                <div className="w-20 h-20 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin mb-6 shadow-lg mx-auto"></div>
-                <p className="text-gray-600 font-bold text-lg">Chargement...</p>
-              </div>
-            ) : selectedMission.requiresUpgrade ? (
-              /* Upgrade Required Modal */
-              <div className="p-12 text-center">
-                <div className="w-32 h-32 bg-gradient-to-br from-orange-500 to-amber-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-2xl">
-                  <svg className="w-16 h-16 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
+      {
+        showModal && selectedMission && (
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+            <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl my-8">
+              {modalLoading ? (
+                <div className="p-12 text-center">
+                  <div className="w-20 h-20 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin mb-6 shadow-lg mx-auto"></div>
+                  <p className="text-gray-600 font-bold text-lg">Chargement...</p>
                 </div>
-                <h2 className="text-5xl font-black text-gray-900 mb-6">
-                  Passez à Premium
-                </h2>
-                <p className="text-xl text-gray-600 mb-10 max-w-xl mx-auto leading-relaxed">
-                  Débloquez l'accès à toutes les missions et opportunités sans limite
-                </p>
-                <div className="flex gap-4 justify-center">
-                  <button
-                    onClick={() => navigate('/abonnement')}
-                    className="px-12 py-5 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black text-xl shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
-                  >
-                    ⭐ Voir les offres Premium
-                  </button>
-                  <button
-                    onClick={closeModal}
-                    className="px-12 py-5 bg-gray-200 text-gray-700 rounded-2xl font-black text-xl hover:bg-gray-300 transition-colors"
-                  >
-                    Fermer
-                  </button>
-                </div>
-              </div>
-            ) : (
-              /* Full Mission Details */
-              <>
-                {/* Modal Header */}
-                <div className="sticky top-0 bg-gradient-to-r from-orange-600 to-amber-600 p-8 flex items-center justify-between rounded-t-3xl">
-                  <div className="flex items-center">
-                    {selectedMission.logo_url || selectedMission.trainer_photo_url ? (
-                      <img
-                        src={selectedMission.logo_url || selectedMission.trainer_photo_url}
-                        alt={selectedMission.company_name || 'Publisher'}
-                        className="w-16 h-16 rounded-2xl object-cover mr-4 ring-4 ring-white/50"
-                      />
-                    ) : (
-                      <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-4xl mr-4 shadow-xl">
-                        {selectedMission.company_name ? '🏢' : '👤'}
-                      </div>
-                    )}
-                    <div>
-                      <h2 className="text-3xl font-black text-white">
-                        {selectedMission.title}
-                      </h2>
-                      <p className="text-xl text-orange-100 font-bold">
-                        {selectedMission.company_name || `${selectedMission.trainer_first_name || ''} ${selectedMission.trainer_last_name || ''}`.trim() || 'Auteur inconnu'}
-                      </p>
-                    </div>
+              ) : selectedMission.requiresUpgrade ? (
+                /* Credits Required Modal */
+                <div className="p-12 text-center">
+                  <div className="w-32 h-32 bg-gradient-to-br from-orange-500 to-amber-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-2xl">
+                    <span className="text-6xl">💰</span>
                   </div>
-                  <button
-                    onClick={closeModal}
-                    className="text-white hover:text-orange-100 text-4xl font-light transition-colors"
-                  >
-                    ×
-                  </button>
-                </div>
-
-                {/* Modal Body */}
-                <div className="p-8">
-                  {/* Mission Info */}
-                  <div className="grid md:grid-cols-3 gap-6 mb-8">
-                    {selectedMission.location && (
-                      <div className="flex items-center p-4 bg-orange-50 rounded-2xl border-2 border-orange-200">
-                        <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-amber-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                          <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                          </svg>
-                        </div>
-                        <div>
-                          <p className="text-sm text-gray-500 font-bold">Localisation</p>
-                          <p className="text-lg font-black text-gray-900">
-                            {selectedMission.location}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                    {selectedMission.is_remote !== undefined && (
-                      <div className="flex items-center p-4 bg-emerald-50 rounded-2xl border-2 border-emerald-200">
-                        <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                          <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM4.332 8.027a6.012 6.012 0 011.912-2.706C6.512 5.73 6.974 6 7.5 6A1.5 1.5 0 019 7.5V8a2 2 0 004 0 2 2 0 011.523-1.943A5.977 5.977 0 0116 10c0 .34-.028.675-.083 1H15a2 2 0 00-2 2v2.197A5.973 5.973 0 0110 16v-2a2 2 0 00-2-2 2 2 0 01-2-2 2 2 0 00-1.668-1.973z" clipRule="evenodd" />
-                          </svg>
-                        </div>
-                        <div>
-                          <p className="text-sm text-gray-500 font-bold">Mode de travail</p>
-                          <p className="text-lg font-black text-gray-900">
-                            {selectedMission.is_remote ? 'Remote' : 'Sur site'}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                    {selectedMission.compensation && (
-                      <div className="flex items-center p-4 bg-yellow-50 rounded-2xl border-2 border-yellow-200">
-                        <div className="w-12 h-12 bg-gradient-to-br from-yellow-500 to-amber-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                          <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-                            <path d="M8.433 7.418c.155-.103.346-.196.567-.267v1.698a2.305 2.305 0 01-.567-.267C8.07 8.34 8 8.114 8 8c0-.114.07-.34.433-.582zM11 12.849v-1.698c.22.071.412.164.567.267.364.243.433.468.433.582 0 .114-.07.34-.433.582a2.305 2.305 0 01-.567.267z" />
-                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-13a1 1 0 10-2 0v.092a4.535 4.535 0 00-1.676.662C6.602 6.234 6 7.009 6 8c0 .99.602 1.765 1.324 2.246.48.32 1.054.545 1.676.662v1.941c-.391-.127-.68-.317-.843-.504a1 1 0 10-1.51 1.31c.562.649 1.413 1.076 2.353 1.253V15a1 1 0 102 0v-.092a4.535 4.535 0 001.676-.662C13.398 13.766 14 12.991 14 12c0-.99-.602-1.765-1.324-2.246A4.535 4.535 0 0011 9.092V7.151c.391.127.68.317.843.504a1 1 0 101.511-1.31c-.563-.649-1.413-1.076-2.354-1.253V5z" clipRule="evenodd" />
-                          </svg>
-                        </div>
-                        <div>
-                          <p className="text-sm text-gray-500 font-bold">Compensation</p>
-                          <p className="text-lg font-black text-gray-900">
-                            {selectedMission.compensation}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Description */}
-                  <div className="mb-8">
-                    <h3 className="text-2xl font-black text-gray-900 mb-4">
-                      Description de la mission
-                    </h3>
-                    <p className="text-gray-700 text-lg leading-relaxed whitespace-pre-wrap">
-                      {selectedMission.description}
-                    </p>
-                  </div>
-
-                  {/* Requirements */}
-                  {selectedMission.requirements && (
-                    <div className="mb-8">
-                      <h3 className="text-2xl font-black text-gray-900 mb-4">
-                        Compétences requises
-                      </h3>
-                      <p className="text-gray-700 text-lg leading-relaxed whitespace-pre-wrap">
-                        {selectedMission.requirements}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Tags */}
-                  {selectedMission.tags && selectedMission.tags.length > 0 && (
-                    <div className="mb-8">
-                      <h3 className="text-2xl font-black text-gray-900 mb-4">
-                        Mots-clés
-                      </h3>
-                      <div className="flex flex-wrap gap-3">
-                        {selectedMission.tags.map((tag, idx) => (
-                          <span
-                            key={idx}
-                            className="px-5 py-2.5 bg-orange-50 text-orange-700 rounded-xl text-base font-black border-2 border-orange-200"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Company Contact */}
-                  <div className="bg-gradient-to-br from-orange-50 to-amber-50 rounded-3xl p-8 border-2 border-orange-200">
-                    <h3 className="text-2xl font-black text-gray-900 mb-6">
-                      Informations de contact
-                    </h3>
-                    <div className="space-y-4">
-                      {selectedMission.company_email && (
-                        <p className="text-gray-700 text-lg flex items-center gap-3">
-                          <span className="w-10 h-10 bg-orange-500 rounded-xl flex items-center justify-center text-white shadow-lg">
-                            ✉️
-                          </span>
-                          <span><span className="font-black">Email:</span> {selectedMission.company_email}</span>
-                        </p>
-                      )}
-                      {selectedMission.phone_1 && (
-                        <p className="text-gray-700 text-lg flex items-center gap-3">
-                          <span className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center text-white shadow-lg">
-                            📞
-                          </span>
-                          <span><span className="font-black">Téléphone:</span> {selectedMission.phone_1}</span>
-                        </p>
-                      )}
-                      {selectedMission.domain && (
-                        <p className="text-gray-700 text-lg flex items-center gap-3">
-                          <span className="w-10 h-10 bg-indigo-500 rounded-xl flex items-center justify-center text-white shadow-lg">
-                            🏢
-                          </span>
-                          <span><span className="font-black">Domaine:</span> {selectedMission.domain}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="mt-8 flex gap-4">
+                  <h2 className="text-5xl font-black text-gray-900 mb-6">
+                    Crédits Insuffisants
+                  </h2>
+                  <p className="text-xl text-gray-600 mb-10 max-w-xl mx-auto leading-relaxed">
+                    Vous avez besoin de 5 crédits pour voir les détails de cette mission
+                  </p>
+                  <div className="flex gap-4 justify-center">
                     <button
                       onClick={() => {
-                        alert('Fonctionnalité de candidature à venir');
+                        closeModal();
+                        setShowBuyCreditsModal(true);
                       }}
-                      className="flex-1 px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black text-xl shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
+                      className="px-12 py-5 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black text-xl shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
                     >
-                      📧 Postuler à cette mission
+                      💳 Acheter des Crédits
                     </button>
                     <button
                       onClick={closeModal}
-                      className="px-8 py-4 bg-gray-200 text-gray-700 rounded-2xl font-black text-xl hover:bg-gray-300 transition-colors"
+                      className="px-12 py-5 bg-gray-200 text-gray-700 rounded-2xl font-black text-xl hover:bg-gray-300 transition-colors"
                     >
                       Fermer
                     </button>
                   </div>
                 </div>
-              </>
-            )}
+              ) : (
+                /* Full Mission Details */
+                <>
+                  {/* Modal Header */}
+                  <div className="sticky top-0 bg-gradient-to-r from-orange-600 to-amber-600 p-8 flex items-center justify-between rounded-t-3xl">
+                    <div className="flex items-center">
+                      {selectedMission.logo_url || selectedMission.trainer_photo_url ? (
+                        <img
+                          src={selectedMission.logo_url || selectedMission.trainer_photo_url}
+                          alt={selectedMission.company_name || 'Publisher'}
+                          className="w-16 h-16 rounded-2xl object-cover mr-4 ring-4 ring-white/50"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-4xl mr-4 shadow-xl">
+                          {selectedMission.company_name ? '🏢' : '👤'}
+                        </div>
+                      )}
+                      <div>
+                        <h2 className="text-3xl font-black text-white">
+                          {selectedMission.title}
+                        </h2>
+                        <p className="text-xl text-orange-100 font-bold">
+                          {selectedMission.company_name || `${selectedMission.trainer_first_name || ''} ${selectedMission.trainer_last_name || ''}`.trim() || 'Auteur inconnu'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={closeModal}
+                      className="text-white hover:text-orange-100 text-4xl font-light transition-colors"
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  {/* Modal Body */}
+                  <div className="p-8">
+                    {/* Mission Info */}
+                    <div className="grid md:grid-cols-3 gap-6 mb-8">
+                      {selectedMission.location && (
+                        <div className="flex items-center p-4 bg-orange-50 rounded-2xl border-2 border-orange-200">
+                          <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-amber-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                            <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                              <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+                            </svg>
+                          </div>
+                          <div>
+                            <p className="text-sm text-gray-500 font-bold">Localisation</p>
+                            <p className="text-lg font-black text-gray-900">
+                              {selectedMission.location}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                      {selectedMission.is_remote !== undefined && (
+                        <div className="flex items-center p-4 bg-emerald-50 rounded-2xl border-2 border-emerald-200">
+                          <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                            <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM4.332 8.027a6.012 6.012 0 011.912-2.706C6.512 5.73 6.974 6 7.5 6A1.5 1.5 0 019 7.5V8a2 2 0 004 0 2 2 0 011.523-1.943A5.977 5.977 0 0116 10c0 .34-.028.675-.083 1H15a2 2 0 00-2 2v2.197A5.973 5.973 0 0110 16v-2a2 2 0 00-2-2 2 2 0 01-2-2 2 2 0 00-1.668-1.973z" clipRule="evenodd" />
+                            </svg>
+                          </div>
+                          <div>
+                            <p className="text-sm text-gray-500 font-bold">Mode de travail</p>
+                            <p className="text-lg font-black text-gray-900">
+                              {selectedMission.is_remote ? 'Remote' : 'Sur site'}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                      {selectedMission.compensation && (
+                        <div className="flex items-center p-4 bg-yellow-50 rounded-2xl border-2 border-yellow-200">
+                          <div className="w-12 h-12 bg-gradient-to-br from-yellow-500 to-amber-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                            <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                              <path d="M8.433 7.418c.155-.103.346-.196.567-.267v1.698a2.305 2.305 0 01-.567-.267C8.07 8.34 8 8.114 8 8c0-.114.07-.34.433-.582zM11 12.849v-1.698c.22.071.412.164.567.267.364.243.433.468.433.582 0 .114-.07.34-.433.582a2.305 2.305 0 01-.567.267z" />
+                              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-13a1 1 0 10-2 0v.092a4.535 4.535 0 00-1.676.662C6.602 6.234 6 7.009 6 8c0 .99.602 1.765 1.324 2.246.48.32 1.054.545 1.676.662v1.941c-.391-.127-.68-.317-.843-.504a1 1 0 10-1.51 1.31c.562.649 1.413 1.076 2.353 1.253V15a1 1 0 102 0v-.092a4.535 4.535 0 001.676-.662C13.398 13.766 14 12.991 14 12c0-.99-.602-1.765-1.324-2.246A4.535 4.535 0 0011 9.092V7.151c.391.127.68.317.843.504a1 1 0 101.511-1.31c-.563-.649-1.413-1.076-2.354-1.253V5z" clipRule="evenodd" />
+                            </svg>
+                          </div>
+                          <div>
+                            <p className="text-sm text-gray-500 font-bold">Compensation</p>
+                            <p className="text-lg font-black text-gray-900">
+                              {selectedMission.compensation}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Description */}
+                    <div className="mb-8">
+                      <h3 className="text-2xl font-black text-gray-900 mb-4">
+                        Description de la mission
+                      </h3>
+                      <p className="text-gray-700 text-lg leading-relaxed whitespace-pre-wrap">
+                        {selectedMission.description}
+                      </p>
+                    </div>
+
+                    {/* Requirements */}
+                    {selectedMission.requirements && (
+                      <div className="mb-8">
+                        <h3 className="text-2xl font-black text-gray-900 mb-4">
+                          Compétences requises
+                        </h3>
+                        <p className="text-gray-700 text-lg leading-relaxed whitespace-pre-wrap">
+                          {selectedMission.requirements}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Tags */}
+                    {selectedMission.tags && selectedMission.tags.length > 0 && (
+                      <div className="mb-8">
+                        <h3 className="text-2xl font-black text-gray-900 mb-4">
+                          Mots-clés
+                        </h3>
+                        <div className="flex flex-wrap gap-3">
+                          {selectedMission.tags.map((tag, idx) => (
+                            <span
+                              key={idx}
+                              className="px-5 py-2.5 bg-orange-50 text-orange-700 rounded-xl text-base font-black border-2 border-orange-200"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Company Contact */}
+                    <div className="bg-gradient-to-br from-orange-50 to-amber-50 rounded-3xl p-8 border-2 border-orange-200">
+                      <h3 className="text-2xl font-black text-gray-900 mb-6">
+                        Informations de contact
+                      </h3>
+                      <div className="space-y-4">
+                        {selectedMission.company_email && (
+                          <p className="text-gray-700 text-lg flex items-center gap-3">
+                            <span className="w-10 h-10 bg-orange-500 rounded-xl flex items-center justify-center text-white shadow-lg">
+                              ✉️
+                            </span>
+                            <span><span className="font-black">Email:</span> {selectedMission.company_email}</span>
+                          </p>
+                        )}
+                        {selectedMission.phone_1 && (
+                          <p className="text-gray-700 text-lg flex items-center gap-3">
+                            <span className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center text-white shadow-lg">
+                              📞
+                            </span>
+                            <span><span className="font-black">Téléphone:</span> {selectedMission.phone_1}</span>
+                          </p>
+                        )}
+                        {selectedMission.domain && (
+                          <p className="text-gray-700 text-lg flex items-center gap-3">
+                            <span className="w-10 h-10 bg-indigo-500 rounded-xl flex items-center justify-center text-white shadow-lg">
+                              🏢
+                            </span>
+                            <span><span className="font-black">Domaine:</span> {selectedMission.domain}</span>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="mt-8 flex gap-4">
+                      <button
+                        onClick={() => {
+                          alert('Fonctionnalité de candidature à venir');
+                        }}
+                        className="flex-1 px-8 py-4 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-2xl font-black text-xl shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all"
+                      >
+                        📧 Postuler à cette mission
+                      </button>
+                      <button
+                        onClick={closeModal}
+                        className="px-8 py-4 bg-gray-200 text-gray-700 rounded-2xl font-black text-xl hover:bg-gray-300 transition-colors"
+                      >
+                        Fermer
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* Buy Credits Modal */}
-      {showBuyCreditsModal && (
-        <BuyCreditsModal
-          onClose={() => setShowBuyCreditsModal(false)}
-          onSuccess={() => {
-            fetchCompanyMissionCount();
-            // Maybe retry publish?
-          }}
-        />
-      )}
-    </div>
+      {
+        showBuyCreditsModal && (
+          <BuyCreditsModal
+            onClose={() => setShowBuyCreditsModal(false)}
+            onSuccess={() => {
+              fetchCompanyMissionCount();
+              // Maybe retry publish?
+            }}
+          />
+        )
+      }
+    </div >
   );
 };
 
