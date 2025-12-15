@@ -394,28 +394,28 @@ router.post('/:id/invite', authenticate, async (req, res) => {
     }
 
     // Check if invitation already exists
-    console.log(`[Invite] 🔍 Checking for existing pending invitation...`);
+    console.log(`[Invite] 🔍 Checking for existing invitation (any status)...`);
     const existingInvitation = await pool.query(
-      'SELECT id, message, created_at FROM invitations WHERE sender_id = $1 AND receiver_id = $2 AND status = $3',
-      [req.user.id, receiver_id, 'pending']
+      'SELECT id, status, created_at FROM invitations WHERE sender_id = $1 AND receiver_id = $2',
+      [req.user.id, receiver_id]
     );
 
     if (existingInvitation.rows.length > 0) {
-      console.log(`[Invite] ⚠️  Found existing pending invitation (ID: ${existingInvitation.rows[0].id})`);
-      console.log(`[Invite] Updating existing invitation with new message`);
-      // Update existing invitation with new message
-      const updatedResult = await pool.query(`
-        UPDATE invitations 
-        SET message = $1, created_at = CURRENT_TIMESTAMP
-        WHERE id = $2
-        RETURNING *
-      `, [message, existingInvitation.rows[0].id]);
+      const existing = existingInvitation.rows[0];
+      console.log(`[Invite] ⚠️  Found existing invitation (ID: ${existing.id}, Status: ${existing.status})`);
+      
+      let errorMessage = 'Une invitation existe déjà pour ce formateur.';
+      if (existing.status === 'pending') {
+        errorMessage = 'Une invitation est déjà en attente pour ce formateur.';
+      } else if (existing.status === 'accepted') {
+        errorMessage = 'Vous êtes déjà connecté avec ce formateur.';
+      } else if (existing.status === 'rejected') {
+        errorMessage = 'Une invitation précédente a été refusée.';
+      }
 
-      console.log(`[Invite] ✅ Invitation updated successfully!`);
-      console.log('═══════════════════════════════════════════════════════\n');
-      return res.status(200).json({
-        invitation: updatedResult.rows[0],
-        message: 'Invitation mise à jour avec succès'
+      return res.status(409).json({ 
+        error: errorMessage,
+        status: existing.status 
       });
     }
 
@@ -490,7 +490,7 @@ router.get('/invitations/received', authenticate, async (req, res) => {
 
     // FORCE FIX 1: Get ALL invitations for this user_id regardless of role
     let query = `
-      SELECT i.*, u.first_name, u.last_name, u.email, c.company_name
+      SELECT i.*, u.first_name, u.last_name, u.email, c.company_name, c.id as company_id
       FROM invitations i
       JOIN users u ON i.sender_id = u.id
       LEFT JOIN companies c ON c.user_id = u.id
@@ -554,20 +554,40 @@ router.get('/invitations/sent', authenticate, async (req, res) => {
   try {
     console.log('\n[SENT INVITATIONS] Fetching for user:', req.user.id);
 
-    const { status, limit = 50, offset = 0 } = req.query;
+    const { status, limit = 50, offset = 0, trainer_id } = req.query;
+    
+    // Base params
+    const params = [req.user.id];
     let query = `
       SELECT i.*, u.first_name, u.last_name, u.email, c.company_name
       FROM invitations i
       JOIN users u ON i.receiver_id = u.id
       LEFT JOIN companies c ON c.user_id = u.id
       WHERE i.sender_id = $1
-      `;
-    const params = [req.user.id];
+    `;
+
+    // Filter by specific trainer if requested
+    if (trainer_id) {
+      // First resolve the trainer's user_id
+      const trainerRes = await pool.query('SELECT user_id FROM trainers WHERE id = $1', [trainer_id]);
+      if (trainerRes.rows.length > 0) {
+        const targetUserId = trainerRes.rows[0].user_id;
+        params.push(targetUserId);
+        query += ` AND i.receiver_id = $${params.length} `;
+      } else {
+        // Provided trainer_id invalid - return empty
+        return res.json({ invitations: [] });
+      }
+    }
+
     if (status) {
       params.push(status);
       query += ` AND i.status = $${params.length} `;
     }
+
     query += ` ORDER BY i.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2} `;
+    
+    // Add limit and offset
     params.push(limit, offset);
 
     const result = await pool.query(query, params);
@@ -620,14 +640,93 @@ router.put('/invitations/:id/respond', authenticate, async (req, res) => {
       UPDATE invitations 
       SET status = $1, responded_at = CURRENT_TIMESTAMP
       WHERE id = $2 AND receiver_id = $3
-    RETURNING *
-      `, [status, id, req.user.id]);
+      RETURNING *
+    `, [status, id, req.user.id]);
 
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Invitation not found' });
     }
 
-    res.json({ invitation: result.rows[0] });
+    const invitation = result.rows[0];
+
+    // If invitation is accepted, automatically create a conversation
+    if (status === 'accepted') {
+      console.log('[INVITATION] Invitation accepted, attempting to create conversation');
+      console.log('[INVITATION] Current user (trainer) user_id:', req.user.id);
+      
+      try {
+        // Get trainer_id for the current user
+        const trainerResult = await pool.query(
+          'SELECT id FROM trainers WHERE user_id = $1',
+          [req.user.id]
+        );
+
+        if (trainerResult.rows.length > 0) {
+          const trainerId = trainerResult.rows[0].id;
+          const senderUserId = invitation.sender_id;
+          
+          // Get company_id from the sender user_id
+          const companyResult = await pool.query(
+            'SELECT id FROM companies WHERE user_id = $1',
+            [senderUserId]
+          );
+
+          if (companyResult.rows.length > 0) {
+            const actualCompanyId = companyResult.rows[0].id;
+            let conversationId = null;
+
+            // Check if conversation already exists
+            const existingConv = await pool.query(
+              'SELECT id FROM conversations WHERE company_id = $1 AND trainer_id = $2',
+              [actualCompanyId, trainerId]
+            );
+
+            if (existingConv.rows.length === 0) {
+              // Create new conversation
+              console.log('[INVITATION] Creating conversation...');
+              const convResult = await pool.query(`
+                INSERT INTO conversations (company_id, trainer_id)
+                VALUES ($1, $2)
+                RETURNING id
+              `, [actualCompanyId, trainerId]);
+              conversationId = convResult.rows[0].id;
+              console.log(`✅ [INVITATION] Conversation created:`, conversationId);
+            } else {
+              conversationId = existingConv.rows[0].id;
+              console.log('[INVITATION] Conversation already exists:', conversationId);
+            }
+
+            // Send reply message if provided
+            const { message } = req.body;
+            if (conversationId && message && message.trim()) {
+              console.log('[INVITATION] Sending reply message...');
+              await pool.query(
+                'INSERT INTO messages (conversation_id, sender_id, content) VALUES ($1, $2, $3)',
+                [conversationId, req.user.id, message.trim()]
+              );
+              
+              // Update conversation updated_at
+              await pool.query(
+                'UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = $1',
+                [conversationId]
+              );
+              console.log('[INVITATION] Reply message sent');
+            }
+
+          } else {
+            console.error('[INVITATION] ❌ No company found for user_id:', senderUserId);
+          }
+        } else {
+          console.error('[INVITATION] ❌ No trainer found for user_id:', req.user.id);
+        }
+      } catch (convError) {
+        console.error('[INVITATION] ❌ Error creating conversation:', convError);
+        console.error('[INVITATION] Stack:', convError.stack);
+        // Don't fail the invitation response if conversation creation fails
+      }
+    }
+
+    res.json({ invitation });
   } catch (error) {
     console.error('Respond to invitation error:', error);
     res.status(500).json({ error: 'Failed to respond to invitation' });

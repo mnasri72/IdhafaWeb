@@ -19,6 +19,8 @@ const MissionManagement = () => {
   });
   const [submitting, setSubmitting] = useState(false);
 
+  const [credits, setCredits] = useState(0);
+
   useEffect(() => {
     fetchMissions();
   }, []);
@@ -30,6 +32,7 @@ const MissionManagement = () => {
       setMissions(response.data.missions);
       setUserPlan(response.data.userPlan);
       setCanCreateMore(response.data.canCreateMore);
+      setCredits(response.data.credits || 0);
     } catch (error) {
       console.error('Failed to fetch missions:', error);
     } finally {
@@ -40,6 +43,11 @@ const MissionManagement = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
+    if (userPlan !== 'premium' && credits < 5) {
+      alert('Solde insuffisant: Vous avez besoin de 5 crédits pour publier une mission.');
+      return;
+    }
+
     try {
       setSubmitting(true);
       
@@ -71,10 +79,10 @@ const MissionManagement = () => {
       // Refresh missions list
       fetchMissions();
       
-      alert('Mission créée avec succès!');
+      alert('Mission créée avec succès! (5 Crédits déduits)');
     } catch (error) {
       console.error('Failed to create mission:', error);
-      if (error.response?.data?.requiresUpgrade) {
+      if (error.response?.data?.requiresUpgrade || error.response?.data?.requiresCredits) {
         alert(error.response.data.message);
       } else {
         alert('Erreur lors de la création de la mission');
@@ -126,10 +134,14 @@ const MissionManagement = () => {
               alert('Vous avez atteint la limite de missions pour votre plan. Passez à Premium pour publier des missions illimitées.');
               return;
             }
+            if (userPlan !== 'premium' && credits < 5) {
+               alert(`Solde insuffisant: Vous avez ${credits} crédits. Il en faut 5.`);
+               return;
+            }
             setShowCreateModal(true);
           }}
           className={`px-8 py-4 rounded-full font-semibold text-lg shadow-xl transition-all ${
-            canCreateMore
+            canCreateMore && (userPlan === 'premium' || credits >= 5)
               ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:shadow-2xl transform hover:-translate-y-1'
               : 'bg-gray-300 text-gray-500 cursor-not-allowed'
           }`}
@@ -138,21 +150,33 @@ const MissionManagement = () => {
         </button>
       </div>
 
-      {/* Plan Info */}
-      {userPlan === 'free' && (
-        <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-200 rounded-2xl p-6">
+      {/* Plan Info / Credits Info */}
+      {userPlan === 'premium' ? (
+        <div className="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded-2xl p-6">
+           <div className="flex items-start">
+             <div className="text-4xl mr-4">🌟</div>
+             <div>
+               <h3 className="text-xl font-bold text-gray-900 mb-2">Plan Premium</h3>
+               <p className="text-gray-700 text-lg">Vous bénéficiez de publications illimitées et gratuites.</p>
+             </div>
+           </div>
+        </div>
+      ) : (
+        <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-200 rounded-2xl p-6 flex flex-col md:flex-row justify-between items-center gap-4">
           <div className="flex items-start">
-            <div className="text-4xl mr-4">ℹ️</div>
+            <div className="text-4xl mr-4">💰</div>
             <div>
               <h3 className="text-xl font-bold text-gray-900 mb-2">
-                Plan Gratuit - Limite: 1 Mission Active
+                Solde Crédits: {credits}
               </h3>
               <p className="text-gray-700 text-lg">
-                Vous pouvez publier <strong>1 mission active</strong> avec le plan gratuit. 
-                <span className="text-indigo-600 font-semibold"> Passez à Premium</span> pour publier des missions illimitées.
+                Publier une mission coûte <span className="font-bold">5 crédits</span>.
               </p>
             </div>
           </div>
+          <button className="px-6 py-2 bg-amber-500 text-white rounded-lg font-semibold hover:bg-amber-600 transition-colors shadow">
+             Recharger Crédits
+          </button>
         </div>
       )}
 

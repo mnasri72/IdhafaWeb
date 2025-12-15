@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const BASE_URL = 'http://localhost:5000';
+export const BASE_URL = 'http://localhost:6002';
 const API_URL = `${BASE_URL}/api`;
 
 const api = axios.create({
@@ -15,9 +15,24 @@ api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+    // console.log('[API] Attaching token to request:', config.url);
+  } else {
+    console.warn('[API] No token found in localStorage for request:', config.url);
   }
   return config;
 });
+
+// Handle 401 responses
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response && error.response.status === 401) {
+      localStorage.removeItem('token');
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
 
 // Trainings API
 export const trainingsAPI = {
@@ -48,6 +63,7 @@ export const trainersAPI = {
   getById: (id) => api.get(`/trainers/${id}`),
   invite: (id, message) => api.post(`/trainers/${id}/invite`, { message }),
   getInvitations: () => api.get('/trainers/invitations/received'),
+  getSentInvitations: (params) => api.get('/trainers/invitations/sent', { params }),
   respondToInvitation: (id, status) => api.put(`/trainers/invitations/${id}/respond`, { status }),
   addReview: (id, rating, comment) => api.post(`/trainers/${id}/review`, { rating, comment }),
   recordDownload: (trainerId, cvType) => api.post(`/trainers/${trainerId}/cv-download`, { cv_type: cvType })
@@ -66,7 +82,8 @@ export const adminAPI = {
   // Quotations
   listQuotationRequests: (params) => api.get('/admin/quotation-requests', { params }),
   getQuotationStats: () => api.get('/admin/quotation-requests/stats'),
-  updateQuotationStatus: (id, status) => api.put(`/admin/quotation-requests/${id}/status`, { status })
+  updateQuotationStatus: (id, status) => api.put(`/admin/quotation-requests/${id}/status`, { status }),
+  getAllMessages: (params) => api.get('/admin/messages', { params })
 };
 
 // Collaboration API
@@ -75,7 +92,7 @@ export const collaborationAPI = {
   sendRequest: (data) => api.post('/collaboration/requests', data),
   getReceivedRequests: () => api.get('/collaboration/requests/received'),
   getSentRequests: () => api.get('/collaboration/requests/sent'),
-  updateRequestStatus: (id, status, visibility) => api.patch(`/collaboration/requests/${id}/status`, { status, visibility }),
+  updateRequestStatus: (id, status, visibility, message, createConversation) => api.patch(`/collaboration/requests/${id}/status`, { status, visibility, message, createConversation }),
 
   // Trainer Documents
   uploadDocument: (formData) => api.post('/collaboration/documents', formData, {
@@ -112,6 +129,18 @@ export const contentAPI = {
 export const abonnementAPI = {
   getInfo: () => api.get('/companies/subscription/info'),
   finalizeOffline: (data) => api.post('/companies/subscription/finalize-offline', data)
+};
+
+// Chat API
+export const chatAPI = {
+  // Initialize conversation: pass either trainerId or companyId based on who you are
+  initConversation: (data) => api.post('/chat/conversations', data),
+  getConversations: () => api.get('/chat/conversations'),
+  getMessages: (id) => api.get(`/chat/conversations/${id}/messages`),
+  sendMessage: (id, content) => api.post(`/chat/conversations/${id}/messages`, { content }),
+  uploadFile: (formData) => api.post('/chat/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
 };
 
 export default api;

@@ -241,20 +241,51 @@ router.post('/',
              });
            }
            await pool.query('UPDATE companies SET credits = credits - 5 WHERE id = $1', [companyId]);
+
+           // Log transaction
+           await pool.query(
+             'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, -5, $2)',
+             [companyId, 'Publication mission']
+           );
         }
       } 
       // Handle Trainer
       else if (req.user.role === 'trainer') {
         const trainerResult = await pool.query(
-            'SELECT id FROM trainers WHERE user_id = $1',
+            'SELECT id, credits FROM trainers WHERE user_id = $1',
             [req.user.id]
         );
         if (trainerResult.rows.length === 0) {
             return res.status(404).json({ error: 'Trainer profile not found' });
         }
-        trainerId = trainerResult.rows[0].id;
+        const trainer = trainerResult.rows[0];
+        trainerId = trainer.id;
         
-        // Potential future: check limits for trainers
+        // Check user's subscription status
+        const userResult = await pool.query(
+          'SELECT subscription_status FROM users WHERE id = $1',
+          [req.user.id]
+        );
+
+        const isPremium = userResult.rows[0]?.subscription_status === 'premium';
+
+        if (!isPremium) {
+           const credits = trainer.credits || 0;
+           if (credits < 5) {
+             return res.status(403).json({
+               error: 'Insufficient credits',
+               message: 'Solde insuffisant. Vous avez besoin de 5 crédits pour publier une mission.',
+               requiresCredits: true
+             });
+           }
+           await pool.query('UPDATE trainers SET credits = credits - 5 WHERE id = $1', [trainerId]);
+           
+           // Log transaction
+           await pool.query(
+             'INSERT INTO credit_transactions (trainer_id, amount, description) VALUES ($1, -5, $2)',
+             [trainerId, 'Publication mission']
+           );
+        }
       }
 
       // Create mission
@@ -401,17 +432,20 @@ router.get('/company/my-missions', authenticate, authorize('company', 'trainer')
   try {
     let ownerId = null;
     let ownerType = ''; // 'company' or 'trainer'
+    let credits = 0;
 
     if (req.user.role === 'company') {
-      const companyResult = await pool.query('SELECT id FROM companies WHERE user_id = $1', [req.user.id]);
+      const companyResult = await pool.query('SELECT id, credits FROM companies WHERE user_id = $1', [req.user.id]);
       if (companyResult.rows.length === 0) return res.status(404).json({ error: 'Company profile not found' });
       ownerId = companyResult.rows[0].id;
       ownerType = 'company';
+      credits = companyResult.rows[0].credits || 0;
     } else if (req.user.role === 'trainer') {
-      const trainerResult = await pool.query('SELECT id FROM trainers WHERE user_id = $1', [req.user.id]);
+      const trainerResult = await pool.query('SELECT id, credits FROM trainers WHERE user_id = $1', [req.user.id]);
       if (trainerResult.rows.length === 0) return res.status(404).json({ error: 'Trainer profile not found' });
       ownerId = trainerResult.rows[0].id;
       ownerType = 'trainer';
+      credits = trainerResult.rows[0].credits || 0;
     }
 
     // Get user's subscription status
@@ -454,7 +488,8 @@ router.get('/company/my-missions', authenticate, authorize('company', 'trainer')
       userPlan: isPremium ? 'premium' : 'free',
       canCreateMore: isPremium || activeMissionsCount < 100, // Reasonable limit for now or 1 per free user if decided
       activeMissionsCount,
-      limit: isPremium ? 'unlimited' : 100
+      limit: isPremium ? 'unlimited' : 100,
+      credits: credits
     });
   } catch (error) {
     console.error('Get my missions error:', error);

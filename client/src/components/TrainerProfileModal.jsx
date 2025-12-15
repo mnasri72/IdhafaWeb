@@ -35,8 +35,28 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
   useEffect(() => {
     if (trainer && trainer.id) {
       loadPortfolio(trainer.id);
+      if (user?.role === 'company') {
+        checkInvitationStatus(trainer.id);
+      }
     }
-  }, [trainer]);
+  }, [trainer, user]);
+
+  const [invitationStatus, setInvitationStatus] = useState(null);
+  const [showWarningModal, setShowWarningModal] = useState(false);
+
+  const checkInvitationStatus = async (trainerId) => {
+    try {
+      const response = await trainersAPI.getSentInvitations({ trainer_id: trainerId });
+      if (response.data.invitations && response.data.invitations.length > 0) {
+        // An invitation exists
+        const inv = response.data.invitations[0];
+        setInvitationStatus(inv.status);
+        setShowWarningModal(true);
+      }
+    } catch (error) {
+      console.error('Failed to check invitation status:', error);
+    }
+  };
 
   const loadPortfolio = async (trainerId) => {
     try {
@@ -744,10 +764,15 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                     <div className="space-y-3">
                       <button
                         onClick={() => setShowInviteForm(!showInviteForm)}
-                        className="w-full bg-gradient-to-r from-violet-600 to-indigo-600 text-white py-3.5 px-4 rounded-xl font-semibold hover:shadow-lg hover:shadow-indigo-200 transition-all duration-200 transform hover:-translate-y-0.5 flex items-center justify-center gap-2"
+                        disabled={!!invitationStatus}
+                        className={`w-full py-3.5 px-4 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center gap-2 ${
+                          invitationStatus 
+                            ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
+                            : 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:shadow-lg hover:shadow-indigo-200 transform hover:-translate-y-0.5'
+                        }`}
                       >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-                        Envoyer une invitation
+                        {invitationStatus === 'accepted' ? 'Déjà connecté' : invitationStatus ? 'Invitation envoyée' : 'Envoyer une invitation'}
                       </button>
                       <button
                         onClick={() => setShowReviewForm(!showReviewForm)}
@@ -760,7 +785,6 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                   </div>
                 )}
 
-                {/* Invite Form Overlay */}
                 {showInviteForm && (
                   <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
                     <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl animate-in fade-in zoom-in duration-200">
@@ -789,6 +813,27 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                           {loading ? 'Envoi...' : 'Envoyer'}
                         </button>
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Warning Modal for Existing Invitation */}
+                {showWarningModal && (
+                  <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                    <div className="bg-white rounded-2xl p-8 w-full max-w-sm shadow-2xl animate-in fade-in zoom-in duration-200 border border-slate-100">
+                      <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-amber-100">
+                        <span className="text-3xl text-amber-500">⚠️</span>
+                      </div>
+                      <h5 className="font-bold text-slate-900 text-xl mb-3 text-center">Invitation existante</h5>
+                      <p className="text-slate-600 text-center mb-8 leading-relaxed">
+                        Vous avez déjà envoyé une invitation à ce formateur.
+                      </p>
+                      <button
+                        onClick={() => setShowWarningModal(false)}
+                        className="w-full bg-slate-900 text-white py-3.5 px-4 rounded-xl font-semibold hover:bg-slate-800 transition-colors shadow-lg shadow-slate-200"
+                      >
+                        Compris
+                      </button>
                     </div>
                   </div>
                 )}

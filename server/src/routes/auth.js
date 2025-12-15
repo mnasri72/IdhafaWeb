@@ -260,6 +260,7 @@ router.post('/login',
     body('password').notEmpty()
   ],
   async (req, res) => {
+    console.log('🔐 LOGIN ATTEMPT RECEIVED:', { email: req.body.email, ip: req.ip });
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) {

@@ -19,10 +19,37 @@ const Login = () => {
     setLoading(true);
 
     try {
+      console.log('Attempting login with:', formData.email);
       const user = await login(formData.email, formData.password);
+      console.log('Login successful:', user);
       navigate(getProfilePath(user));
     } catch (err) {
-      setError(err.response?.data?.error || 'Échec de la connexion');
+      console.error('Login error full object:', err);
+      
+      let errorMessage = 'Échec de la connexion';
+      
+      if (err.response) {
+        console.error('Server Error Data:', err.response.data);
+        console.error('Server Status:', err.response.status);
+        
+        // Handle specific "Invalid credentials"
+        if (err.response.data?.error === 'Invalid credentials') {
+          errorMessage = 'Email ou mot de passe incorrect';
+        } 
+        // Handle explicit error message
+        else if (err.response.data?.error) {
+          errorMessage = err.response.data.error;
+        }
+        // Handle validation errors array (express-validator)
+        else if (err.response.data?.errors && Array.isArray(err.response.data.errors)) {
+          errorMessage = err.response.data.errors[0].msg || 'Données invalides';
+        }
+      } else if (err.request) {
+         const targetUrl = err.config?.url ? `${err.config.baseURL || ''}${err.config.url}` : 'Unknown URL';
+         errorMessage = `Impossible de contacter le serveur (${targetUrl}). Vérifiez que le backend tourne sur le port 5000.`;
+      }
+
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }

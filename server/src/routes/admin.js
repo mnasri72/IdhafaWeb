@@ -850,3 +850,80 @@ router.put('/orders/:id/activate', authenticate, requireAdmin, async (req, res) 
   }
 });
 
+/* -------------------- MESSAGES MONITORING -------------------- */
+// GET /api/admin/messages
+router.get('/messages', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { page = 1, limit = 20, search = '' } = req.query;
+    const offset = (page - 1) * limit;
+
+    let where = 'WHERE 1=1';
+    const params = [];
+    let paramIdx = 1;
+
+    if (search) {
+      where += ` AND (
+        m.content ILIKE $${paramIdx} OR
+        u_sender.first_name ILIKE $${paramIdx} OR
+        u_sender.last_name ILIKE $${paramIdx} OR
+        comp.company_name ILIKE $${paramIdx} OR
+        u_trainer.first_name ILIKE $${paramIdx} OR
+        u_trainer.last_name ILIKE $${paramIdx}
+      )`;
+      params.push(`%${search}%`);
+      paramIdx++;
+    }
+
+    const query = `
+      SELECT 
+        m.id,
+        m.content,
+        m.created_at,
+        m.conversation_id,
+        m.sender_id,
+        CASE 
+          WHEN m.sender_id = u_trainer.id THEN u_trainer.first_name || ' ' || u_trainer.last_name 
+          WHEN m.sender_id = u_comp.id THEN comp.company_name 
+          ELSE 'Unknown'
+        END as sender_name,
+        CASE 
+          WHEN m.sender_id = u_trainer.id THEN comp.company_name
+          WHEN m.sender_id = u_comp.id THEN u_trainer.first_name || ' ' || u_trainer.last_name 
+          ELSE 'Unknown'
+        END as receiver_name,
+        comp.company_name as conversation_company,
+        u_trainer.first_name || ' ' || u_trainer.last_name as conversation_trainer,
+        COUNT(*) OVER() as total_count
+      FROM messages m
+      JOIN conversations c ON m.conversation_id = c.id
+      JOIN companies comp ON c.company_id = comp.id
+      JOIN users u_comp ON comp.user_id = u_comp.id
+      JOIN trainers t ON c.trainer_id = t.id
+      JOIN users u_trainer ON t.user_id = u_trainer.id
+      JOIN users u_sender ON m.sender_id = u_sender.id
+      ${where}
+      ORDER BY m.created_at DESC
+      LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
+    `;
+    
+    params.push(limit, offset);
+
+    const result = await pool.query(query, params);
+    const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
+
+    res.json({
+      messages: result.rows,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        totalCount,
+        totalPages: Math.ceil(totalCount / limit)
+      }
+    });
+
+  } catch (err) {
+    console.error('Admin messages fetch error:', err);
+    res.status(500).json({ error: 'Failed to fetch messages' });
+  }
+});
+

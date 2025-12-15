@@ -7,6 +7,7 @@ import { useToast } from '../components/ToastContext';
 import SearchableSelect from '../components/SearchableSelect';
 import PaymentsTab from '../components/PaymentsTab';
 import LogoManager from '../components/LogoManager';
+import AdminMessages from './AdminMessages';
 
 const AdminDashboard = () => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -539,6 +540,7 @@ const AdminDashboard = () => {
 
   const tabs = [
     { id: 'users', label: 'Utilisateurs', icon: '👥', desc: 'Gérer les utilisateurs' },
+    { id: 'messages', label: 'Messages', icon: '💬', desc: 'Suivi des discussions' },
     { id: 'trainings', label: 'Formations', icon: '📚', desc: 'Gérer les formations' },
     { id: 'tenders', label: "Appels d'Offres", icon: '📋', desc: 'Gérer les appels' },
     { id: 'trainers', label: 'Formateurs', icon: '👨‍🏫', desc: 'Gérer les formateurs' },
@@ -1112,6 +1114,12 @@ const AdminDashboard = () => {
                     />
                   )}
                 </div>
+              )}
+
+
+              {/* Messages Tab */}
+              {activeTab === 'messages' && (
+                <AdminMessages />
               )}
 
               {/* Payments Tab */}
