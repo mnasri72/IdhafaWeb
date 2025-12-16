@@ -262,6 +262,18 @@ router.post('/register',
   }
 );
 
+// Helper to ensure schema
+let blockedColumnEnsured = false;
+const ensureBlockedColumn = async () => {
+  if (blockedColumnEnsured) return;
+  try {
+    await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN DEFAULT FALSE');
+    blockedColumnEnsured = true;
+  } catch (e) {
+    console.warn('ensureBlockedColumn error:', e.message);
+  }
+};
+
 // Login
 router.post('/login',
   [
@@ -269,7 +281,9 @@ router.post('/login',
     body('password').notEmpty()
   ],
   async (req, res) => {
+    console.log('🔐 LOGIN ATTEMPT RECEIVED:', { email: req.body.email, ip: req.ip });
     try {
+      await ensureBlockedColumn();
       const errors = validationResult(req);
       if (!errors.isEmpty()) {
         return res.status(400).json({ errors: errors.array() });
@@ -279,7 +293,7 @@ router.post('/login',
 
       // Get user
       const result = await pool.query(
-        'SELECT id, email, password, role, first_name, last_name, is_approved FROM users WHERE email = $1',
+        'SELECT id, email, password, role, first_name, last_name, is_approved, is_blocked FROM users WHERE email = $1',
         [email]
       );
 
@@ -288,6 +302,10 @@ router.post('/login',
       }
 
       const user = result.rows[0];
+
+      if (user.is_blocked) {
+        return res.status(403).json({ error: 'Your account has been blocked by the admin.' });
+      }
 
       // Check if approved (except for students)
       // Students don't need approval, trainers/companies must be approved

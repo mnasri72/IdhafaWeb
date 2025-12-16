@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { getInvitationsReceived, respondInvitation } from '../services/trainerService';
+import ChatModal from './ChatModal';
 
 export default function InvitationsReceived() {
   const [invitations, setInvitations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [chatModalOpen, setChatModalOpen] = useState(false);
+  const [selectedInvitation, setSelectedInvitation] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -28,6 +31,11 @@ export default function InvitationsReceived() {
     }
   };
 
+  const handleReply = (invitation) => {
+    setSelectedInvitation(invitation);
+    setChatModalOpen(true);
+  };
+
   return (
     <div className="p-4 bg-white rounded-md shadow-sm">
       <h3 className="text-lg font-semibold mb-3">Invitations reçues</h3>
@@ -48,6 +56,7 @@ export default function InvitationsReceived() {
                   <>
                     <button onClick={() => handleResponse(inv.id, 'accepted')} className="bg-green-600 text-white px-3 py-1 rounded">Accepter</button>
                     <button onClick={() => handleResponse(inv.id, 'rejected')} className="bg-red-500 text-white px-3 py-1 rounded">Refuser</button>
+                    <button onClick={() => handleReply(inv)} className="bg-blue-600 text-white px-3 py-1 rounded">Répondre</button>
                   </>
                 ) : (
                   <div className="text-sm italic text-gray-600">{inv.status}</div>
@@ -56,6 +65,16 @@ export default function InvitationsReceived() {
             </div>
           ))}
         </div>
+      )}
+
+      {chatModalOpen && selectedInvitation && (
+        <ChatModal
+          invitation={selectedInvitation}
+          onClose={() => {
+            setChatModalOpen(false);
+            setSelectedInvitation(null);
+          }}
+        />
       )}
     </div>
   );

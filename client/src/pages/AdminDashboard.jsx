@@ -7,6 +7,7 @@ import { useToast } from '../components/ToastContext';
 import SearchableSelect from '../components/SearchableSelect';
 import PaymentsTab from '../components/PaymentsTab';
 import LogoManager from '../components/LogoManager';
+import AdminMessages from './AdminMessages';
 
 const AdminDashboard = () => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -537,8 +538,39 @@ const AdminDashboard = () => {
     reader.readAsDataURL(file);
   };
 
+  const onBlockUser = async (user) => {
+    if (!confirm(`Voulez-vous bloquer ${user.first_name} ${user.last_name} ?`)) return;
+    try {
+      setRowLoadingId(user.id);
+      await adminAPI.blockUser(user.id);
+      toast.show('Utilisateur bloqué', 'success');
+      await fetchUsersPage(usersPage, usersSearch, usersRoleFilter, usersStatusFilter);
+    } catch (e) {
+      console.error(e);
+      toast.show('Échec du blocage', 'error');
+    } finally {
+      setRowLoadingId(null);
+    }
+  };
+
+  const onUnblockUser = async (user) => {
+    if (!confirm(`Voulez-vous débloquer ${user.first_name} ${user.last_name} ?`)) return;
+    try {
+      setRowLoadingId(user.id);
+      await adminAPI.unblockUser(user.id);
+      toast.show('Utilisateur débloqué', 'success');
+      await fetchUsersPage(usersPage, usersSearch, usersRoleFilter, usersStatusFilter);
+    } catch (e) {
+      console.error(e);
+      toast.show('Échec du déblocage', 'error');
+    } finally {
+      setRowLoadingId(null);
+    }
+  };
+
   const tabs = [
     { id: 'users', label: 'Utilisateurs', icon: '👥', desc: 'Gérer les utilisateurs' },
+    { id: 'messages', label: 'Messages', icon: '💬', desc: 'Suivi des discussions' },
     { id: 'trainings', label: 'Formations', icon: '📚', desc: 'Gérer les formations' },
     { id: 'tenders', label: "Appels d'Offres", icon: '📋', desc: 'Gérer les appels' },
     { id: 'trainers', label: 'Formateurs', icon: '👨‍🏫', desc: 'Gérer les formateurs' },
@@ -725,10 +757,26 @@ const AdminDashboard = () => {
                               </td>
                               <td className="px-4 py-3 text-sm">
                                 {statusPill(user.approval_status, user.is_approved)}
+                                {user.is_blocked && (
+                                  <span className="ml-2 px-2 py-1 rounded text-xs bg-red-600 text-white font-bold shadow-sm">
+                                    BLOQUÉ
+                                  </span>
+                                )}
                               </td>
                               <td className="px-4 py-3 text-sm capitalize">{user.subscription_status}</td>
                               <td className="px-4 py-3 text-sm">
                                 <div className="flex gap-2 items-center flex-wrap">
+                                  <button
+                                    className={`text-xs px-2 py-1 rounded border-2 transition-colors font-semibold ${
+                                      user.is_blocked 
+                                        ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' 
+                                        : 'border-red-200 text-red-700 hover:bg-red-50'
+                                    }`}
+                                    disabled={rowLoadingId === user.id}
+                                    onClick={() => user.is_blocked ? onUnblockUser(user) : onBlockUser(user)}
+                                  >
+                                    {user.is_blocked ? '🔓 Débloquer' : '🚫 Bloquer'}
+                                  </button>
                                   <button
                                     className="text-blue-600 hover:text-blue-700 disabled:opacity-50 text-xs px-2 py-1 rounded hover:bg-blue-50"
                                     disabled={rowLoadingId === user.id}
@@ -1112,6 +1160,12 @@ const AdminDashboard = () => {
                     />
                   )}
                 </div>
+              )}
+
+
+              {/* Messages Tab */}
+              {activeTab === 'messages' && (
+                <AdminMessages />
               )}
 
               {/* Payments Tab */}

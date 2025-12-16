@@ -576,17 +576,20 @@ router.get('/company/my-missions', authenticate, authorize('company', 'trainer')
   try {
     let ownerId = null;
     let ownerType = ''; // 'company' or 'trainer'
+    let credits = 0;
 
     if (req.user.role === 'company') {
-      const companyResult = await pool.query('SELECT id FROM companies WHERE user_id = $1', [req.user.id]);
+      const companyResult = await pool.query('SELECT id, credits FROM companies WHERE user_id = $1', [req.user.id]);
       if (companyResult.rows.length === 0) return res.status(404).json({ error: 'Company profile not found' });
       ownerId = companyResult.rows[0].id;
       ownerType = 'company';
+      credits = companyResult.rows[0].credits || 0;
     } else if (req.user.role === 'trainer') {
-      const trainerResult = await pool.query('SELECT id FROM trainers WHERE user_id = $1', [req.user.id]);
+      const trainerResult = await pool.query('SELECT id, credits FROM trainers WHERE user_id = $1', [req.user.id]);
       if (trainerResult.rows.length === 0) return res.status(404).json({ error: 'Trainer profile not found' });
       ownerId = trainerResult.rows[0].id;
       ownerType = 'trainer';
+      credits = trainerResult.rows[0].credits || 0;
     }
 
     // Get missions
@@ -620,7 +623,8 @@ router.get('/company/my-missions', authenticate, authorize('company', 'trainer')
       canCreateMore: true, // Unlimited publishing for companies
       activeMissionsCount,
       missionCount: activeMissionsCount,
-      limit: 'unlimited'
+      limit: 'unlimited',
+      credits: credits
     });
   } catch (error) {
     console.error('Get my missions error:', error);

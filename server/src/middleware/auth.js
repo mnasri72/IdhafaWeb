@@ -1,29 +1,60 @@
 import jwt from 'jsonwebtoken';
 import pool from '../config/database.js';
 
+
+// Helper to ensure schema
+let blockedColumnEnsured = false;
+const ensureBlockedColumn = async () => {
+  if (blockedColumnEnsured) return;
+  try {
+    await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN DEFAULT FALSE');
+    blockedColumnEnsured = true;
+  } catch (e) {
+    console.warn('ensureBlockedColumn error:', e.message); // benign if parallel
+  }
+};
+
 export const authenticate = async (req, res, next) => {
   try {
-    const token = req.headers.authorization?.split(' ')[1];
+    await ensureBlockedColumn();
+    const authHeader = req.headers.authorization;
+    // console.log('[Auth] Header:', authHeader ? 'Present' : 'Missing');
+
+    const token = authHeader?.split(' ')[1];
 
     if (!token) {
-      return res.status(401).json({ error: 'Authentication required' });
+      console.warn('[Auth] No token provided in header');
+      return res.status(401).json({ error: 'Authentication required: No token provided' });
     }
 
+    // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
+    
+    // Check if user exists
     const result = await pool.query(
-      'SELECT id, email, role, subscription_status FROM users WHERE id = $1',
+      'SELECT id, email, role, subscription_status, is_blocked FROM users WHERE id = $1',
       [decoded.userId]
     );
 
     if (result.rows.length === 0) {
+      console.warn(`[Auth] User ID ${decoded.userId} not found in database`);
       return res.status(401).json({ error: 'User not found' });
     }
 
-    req.user = result.rows[0];
+    const user = result.rows[0];
+
+    if (user.is_blocked) {
+      return res.status(403).json({ error: 'Your account has been blocked by the admin.' });
+    }
+
+    req.user = user;
     next();
   } catch (error) {
-    return res.status(401).json({ error: 'Invalid or expired token' });
+    console.error('[Auth] Verification failed:', error.message);
+    if (error.name === 'TokenExpiredError') {
+      return res.status(401).json({ error: 'Token expired' });
+    }
+    return res.status(401).json({ error: 'Invalid token', details: error.message });
   }
 };
 
@@ -36,13 +67,20 @@ export const optionalAuthenticate = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     const result = await pool.query(
-      'SELECT id, email, role, subscription_status FROM users WHERE id = $1',
+      'SELECT id, email, role, subscription_status, is_blocked FROM users WHERE id = $1',
       [decoded.userId]
     );
 
     if (result.rows.length === 0) return next();
 
-    req.user = result.rows[0];
+    const user = result.rows[0];
+    
+    // If blocked, treat as unauthenticated
+    if (user.is_blocked) {
+      return next();
+    }
+
+    req.user = user;
     return next();
   } catch (error) {
     // If token invalid or any error, continue as unauthenticated (do not block public routes)

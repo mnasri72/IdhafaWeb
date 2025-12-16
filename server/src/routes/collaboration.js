@@ -238,6 +238,50 @@ router.patch('/requests/:id/status', authenticate, async (req, res) => {
 
     const request = result.rows[0];
 
+    // Handle Conversation Creation and Initial Message
+    if (status === 'accepted') {
+      const { message, createConversation } = req.body;
+      
+      if (createConversation || (message && message.trim())) {
+        try {
+          // Check if conversation already exists
+          let conversationId;
+          const convResult = await pool.query(
+            'SELECT id FROM conversations WHERE company_id = $1 AND trainer_id = $2',
+            [request.company_id, request.trainer_id]
+          );
+
+          if (convResult.rows.length > 0) {
+            conversationId = convResult.rows[0].id;
+          } else {
+            // Create new conversation
+            const newConv = await pool.query(
+              'INSERT INTO conversations (company_id, trainer_id) VALUES ($1, $2) RETURNING id',
+              [request.company_id, request.trainer_id]
+            );
+            conversationId = newConv.rows[0].id;
+          }
+
+          // Send message if provided
+          if (message && message.trim()) {
+            await pool.query(
+              'INSERT INTO messages (conversation_id, sender_id, content) VALUES ($1, $2, $3)',
+              [conversationId, userId, message.trim()]
+            );
+            
+            // Update conversation updated_at
+            await pool.query(
+              'UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = $1',
+              [conversationId]
+            );
+          }
+        } catch (convError) {
+          console.error('Error creating conversation/message:', convError);
+          // Don't fail the request status update if chat operations fail
+        }
+      }
+    }
+
     // Send notification to company if status changed to accepted or rejected
     if (status === 'accepted' || status === 'rejected') {
       try {

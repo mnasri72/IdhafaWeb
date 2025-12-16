@@ -19,12 +19,14 @@ import PaiementPackAnnuel from './pages/PaiementPackAnnuel';
 import ConfirmationAbonnement from './pages/ConfirmationAbonnement';
 import Missions from './pages/Missions';
 import AdminDashboard from './pages/AdminDashboard';
+import AdminMessages from './pages/AdminMessages';
 import CompanyProfile from './pages/CompanyProfile';
 import TrainerProfile from './pages/TrainerProfile';
 import Interactions from './pages/Interactions';
 import ReviewsPage from './components/ReviewsCard';
 import AvailabilityPage from './components/AvailabilityManager';
 import CompanyPage from './pages/CompanyPage';
+import Chat from './components/Chat';
 
 const routes = [
   {
@@ -94,6 +96,14 @@ const routes = [
           </PrivateRoute>
         ),
       },
+      {
+        path: 'admin/messages',
+        element: (
+          <PrivateRoute roles={['admin']}>
+            <AdminMessages />
+          </PrivateRoute>
+        ),
+      },
       // Company Routes
       {
         path: 'profile/company',
@@ -148,6 +158,15 @@ const routes = [
       {
         path: 'company/:id',
         element: <CompanyPage />,
+      },
+      // Chat Routes (accessible to both company and trainer)
+      {
+        path: 'chat',
+        element: (
+          <PrivateRoute roles={['company', 'trainer']}>
+            <Chat />
+          </PrivateRoute>
+        ),
       },
     ],
   },

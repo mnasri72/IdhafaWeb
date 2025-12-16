@@ -36,7 +36,7 @@ export const getInvitationsReceived = async () => {
     throw error;
   }
 };
-export const respondInvitation = (id, status) => api.put(`/trainers/invitations/${id}/respond`, { status }).then(r => r.data);
+export const respondInvitation = (id, status, message) => api.put(`/trainers/invitations/${id}/respond`, { status, message }).then(r => r.data);
 export const getInvitationsSent = () => api.get('/trainers/invitations/sent').then(r => r.data);
 
 // Profile Views

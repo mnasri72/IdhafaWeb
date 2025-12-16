@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import { getInvitationsReceived, getInvitationsSent, respondInvitation, getProfileViews } from '../services/trainerService';
+import { chatAPI } from '../services/api';
 import { useToast } from '../components/ToastContext';
 
 const Card = ({ children }) => (
@@ -8,11 +10,18 @@ const Card = ({ children }) => (
 
 const Interactions = () => {
   const toast = useToast();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('received');
   const [received, setReceived] = useState([]);
   const [sent, setSent] = useState([]);
   const [views, setViews] = useState({ totalViews: 0, monthlyViews: 0, views: [] });
+
   const [loading, setLoading] = useState(false);
+
+  // Accept Modal State
+  const [showAcceptModal, setShowAcceptModal] = useState(false);
+  const [selectedInvite, setSelectedInvite] = useState(null);
+  const [replyMessage, setReplyMessage] = useState('');
 
   useEffect(() => {
     loadAll();
@@ -57,15 +66,42 @@ const Interactions = () => {
   };
 
   const handleRespond = async (id, status) => {
+    if (status === 'accepted') {
+      const invite = received.find(i => i.id === id);
+      setSelectedInvite(invite);
+      setReplyMessage('');
+      setShowAcceptModal(true);
+      return;
+    }
+
     try {
       await respondInvitation(id, status);
-      toast.show(`Invitation ${status === 'accepted' ? 'acceptée' : 'refusée'}`, 'success');
+      toast.show(`Invitation refusée`, 'success');
       
       // Emit event to notify dashboard to refresh metrics (pending count will change)
       console.log('[Interactions] 📢 Emitting invitation:responded event');
       window.dispatchEvent(new CustomEvent('invitation:responded', { detail: { status } }));
       
       // refresh lists
+      await loadAll();
+    } catch (err) {
+      console.error('Respond failed', err);
+      toast.show('Erreur lors de la réponse', 'error');
+    }
+  };
+
+  const confirmRespond = async () => {
+    if (!selectedInvite) return;
+    
+    try {
+      await respondInvitation(selectedInvite.id, 'accepted', replyMessage);
+      toast.show(`Invitation acceptée`, 'success');
+      setShowAcceptModal(false);
+      
+      // Emit event
+      window.dispatchEvent(new CustomEvent('invitation:responded', { detail: { status: 'accepted' } }));
+      
+      // Refresh
       await loadAll();
     } catch (err) {
       console.error('Respond failed', err);
@@ -145,13 +181,58 @@ const Interactions = () => {
                           </button>
                         </>
                       )}
-                      {inv.status !== 'pending' && (
-                        <span className={`px-3 py-1 rounded-full text-sm font-medium ${
-                          inv.status === 'accepted' 
-                            ? 'bg-green-100 text-green-700' 
-                            : 'bg-red-100 text-red-700'
-                        }`}>
-                          {inv.status === 'accepted' ? '✓ Acceptée' : '✗ Refusée'}
+                      {inv.status === 'accepted' && (
+                        <div className="flex gap-2 items-center">
+                          <span className="px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-700">
+                            ✓ Acceptée
+                          </span>
+                          <button
+                            onClick={async () => {
+                              try {
+                                // Explicit payload mapping as requested
+                                const payload = { 
+                                  trainer_id: inv.receiver_id,
+                                  company_id: inv.sender_id
+                                };
+                                
+                                console.log('[Interactions] Init Payload:', payload);
+
+                                // Safety check
+                                if (!payload.trainer_id || !payload.company_id) {
+                                  console.error('[Interactions] Missing IDs:', payload);
+                                  toast.show("Erreur: Impossible d'identifier les interlocuteurs", "error");
+                                  return;
+                                }
+
+                                const response = await chatAPI.initConversation(payload);
+                                console.log('[Interactions] Init success:', response.data);
+                                
+                                const finalCompanyId = response.data.conversation?.company_id;
+                                
+                                if (finalCompanyId) {
+                                  navigate('/chat', { state: { companyId: finalCompanyId } });
+                                } else {
+                                  throw new Error("No company_id returned in conversation");
+                                }
+                                
+                              } catch (e) {
+                                console.error("[Interactions] Chat initialization failed", e);
+                                const errorMsg = e.response?.data?.error || "Impossible d'ouvrir le chat";
+                                toast.show(errorMsg, "error");
+                              }
+                            }}
+                            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+                            </svg>
+                            Répondre
+                          </button>
+                        </div>
+                      )}
+                      {inv.status === 'rejected' && (
+                        <span className="px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-700">
+                          ✗ Refusée
                         </span>
                       )}
                     </div>
@@ -205,7 +286,18 @@ const Interactions = () => {
                 <Card key={v.id}>
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="font-semibold">{v.viewerName}</div>
+                      <div className="font-semibold">
+                        {v.viewerType === 'company' && v.companyId ? (
+                          <Link 
+                            to={`/company/${v.companyId}`}
+                            className="text-indigo-600 hover:text-indigo-800 hover:underline transition-colors"
+                          >
+                            {v.viewerName}
+                          </Link>
+                        ) : (
+                          v.viewerName
+                        )}
+                      </div>
                       <div className="text-xs text-gray-500">Type: {v.viewerType}</div>
                     </div>
                     <div className="text-xs text-gray-400">{new Date(v.date).toLocaleString()}</div>
@@ -216,6 +308,45 @@ const Interactions = () => {
           </div>
         )}
       </div>
+
+      {/* Accept Invitation Modal */}
+      {showAcceptModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-lg w-full p-6">
+            <h3 className="text-xl font-semibold mb-4">Accepter l'invitation</h3>
+            <p className="text-gray-600 mb-4">
+              Vous allez accepter l'invitation de <strong>{selectedInvite?.company_name || 'cette entreprise'}</strong>.
+            </p>
+            
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Envoyer un message de réponse (recommandé)
+              </label>
+              <textarea
+                className="w-full border rounded-md p-2 h-24 focus:ring-purple-500 focus:border-purple-500"
+                placeholder="Bonjour, merci pour votre invitation..."
+                value={replyMessage}
+                onChange={(e) => setReplyMessage(e.target.value)}
+              />
+            </div>
+            
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowAcceptModal(false)}
+                className="px-4 py-2 border rounded-md text-gray-600 hover:bg-gray-50 transition-colors"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={confirmRespond}
+                className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors"
+              >
+                Confirmer l'acceptation
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -11,6 +11,14 @@ const TrainerDashboard = () => {
   const [loading, setLoading] = useState(false);
   const [showAddAvailability, setShowAddAvailability] = useState(false);
   const [uploadingDoc, setUploadingDoc] = useState(false);
+  
+  // State for accept modal
+  const [showAcceptModal, setShowAcceptModal] = useState(false);
+  const [selectedRequest, setSelectedRequest] = useState(null);
+  const [replyMessage, setReplyMessage] = useState('');
+  const [startConversation, setStartConversation] = useState(false);
+  const [acceptVisibility, setAcceptVisibility] = useState(false);
+
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -60,13 +68,43 @@ const TrainerDashboard = () => {
   };
 
   const handleRequestAction = async (requestId, status, visibility) => {
+    if (status === 'accepted') {
+      const request = requests.find(r => r.id === requestId);
+      setSelectedRequest(request);
+      setAcceptVisibility(visibility);
+      setReplyMessage('');
+      setStartConversation(false);
+      setShowAcceptModal(true);
+      return;
+    }
+
     try {
       await collaborationAPI.updateRequestStatus(requestId, status, visibility);
-      toast.show(`Demande ${status === 'accepted' ? 'acceptée' : 'rejetée'} avec succès`, 'success');
+      toast.show(`Demande rejetée avec succès`, 'success');
       fetchRequests();
     } catch (error) {
       console.error('Error updating request:', error);
       toast.show('Erreur lors de la mise à jour', 'error');
+    }
+  };
+
+  const confirmAccept = async () => {
+    if (!selectedRequest) return;
+    
+    try {
+      await collaborationAPI.updateRequestStatus(
+        selectedRequest.id, 
+        'accepted', 
+        acceptVisibility,
+        replyMessage,
+        startConversation
+      );
+      toast.show('Demande acceptée avec succès', 'success');
+      setShowAcceptModal(false);
+      fetchRequests();
+    } catch (error) {
+       console.error('Error updating request:', error);
+       toast.show('Erreur lors de la mise à jour', 'error');
     }
   };
 
@@ -437,6 +475,60 @@ const TrainerDashboard = () => {
           </div>
         )}
       </div>
+
+      {/* Accept Request Modal */}
+      {showAcceptModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-lg w-full p-6">
+            <h3 className="text-xl font-semibold mb-4">Accepter la demande</h3>
+            <p className="text-gray-600 mb-4">
+              Vous êtes sur le point d'accepter la collaboration avec <strong>{selectedRequest?.company_name}</strong>.
+            </p>
+            
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Envoyer un message de réponse (optionnel)
+              </label>
+              <textarea
+                className="w-full border rounded-md p-2 h-24 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="Merci pour votre proposition..."
+                value={replyMessage}
+                onChange={(e) => setReplyMessage(e.target.value)}
+              />
+            </div>
+
+            <div className="mb-6">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={startConversation}
+                  onChange={(e) => setStartConversation(e.target.checked)}
+                  className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+                />
+                <span className="text-gray-700 font-medium">Commencer une conversation</span>
+              </label>
+              <p className="text-xs text-gray-500 mt-1 ml-6">
+                Cela créera une conversation dans votre messagerie avec cette entreprise.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowAcceptModal(false)}
+                className="px-4 py-2 border rounded-md text-gray-600 hover:bg-gray-50 transition-colors"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={confirmAccept}
+                className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors"
+              >
+                Confirmer l'acceptation
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -15,6 +15,7 @@ import notificationsRoutes from './routes/notifications.js';
 import missionsRoutes from './routes/missions.js';
 import usersRoutes from './routes/users.js';
 import contentRoutes from './routes/content.js';
+import chatRoutes from './routes/chat.js';
 import runMigrations from './config/migrate.js';
 
 dotenv.config();
@@ -111,6 +112,7 @@ app.use('/api/notifications', notificationsRoutes);
 app.use('/api/missions', missionsRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/content', contentRoutes);
+app.use('/api/chat', chatRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -128,8 +130,8 @@ app.use((req, res) => {
   res.status(404).json({ error: 'Route not found' });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`🚀 SERVER RESTARTED AND LISTENING ON 0.0.0.0:${PORT}`);
   console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`🔗 API URL: http://localhost:${PORT}`);
 });
