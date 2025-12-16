@@ -28,6 +28,14 @@ const Register = () => {
   const [codeSentMessage, setCodeSentMessage] = useState('');
   const [codeResendCountdown, setCodeResendCountdown] = useState(0);
 
+  // WhatsApp OTP verification states
+  const [whatsappOTP, setWhatsappOTP] = useState('');
+  const [sendingWhatsappOTP, setSendingWhatsappOTP] = useState(false);
+  const [whatsappVerified, setWhatsappVerified] = useState(false);
+  const [verifyingWhatsappOTP, setVerifyingWhatsappOTP] = useState(false);
+  const [whatsappSentMessage, setWhatsappSentMessage] = useState('');
+  const [whatsappResendCountdown, setWhatsappResendCountdown] = useState(0);
+
   const { register } = useAuth();
   const navigate = useNavigate();
 
@@ -101,18 +109,23 @@ const Register = () => {
   ];
 
   const getTotalSteps = () => {
-    return selectedRole === 'student' ? 1 : 3;
+    return selectedRole === 'student' ? 2 : 4; // +1 for OTP verification step
   };
 
   const getCurrentStepLabel = () => {
     const total = getTotalSteps();
     if (selectedRole === 'student') {
+      if (currentStep === 1) {
+        return `Étape ${currentStep}/${total} : Vérification du contact`;
+      }
       return `Étape ${currentStep}/${total} : Informations personnelles`;
     }
 
     if (currentStep === 1) {
-      return `Étape ${currentStep}/${total} : Informations personnelles`;
+      return `Étape ${currentStep}/${total} : Vérification du contact`;
     } else if (currentStep === 2) {
+      return `Étape ${currentStep}/${total} : Informations personnelles`;
+    } else if (currentStep === 3) {
       return `Étape ${currentStep}/${total} : Informations professionnelles`;
     } else {
       return `Étape ${currentStep}/${total} : Compétences`;
@@ -243,7 +256,21 @@ const Register = () => {
   const handleNext = async () => {
     let isValid = false;
 
+    // Step 1: OTP Verification - require both email and WhatsApp verified
     if (currentStep === 1) {
+      if (!codeVerified) {
+        setSubmitError('Veuillez vérifier votre email');
+        return;
+      }
+      if (!whatsappVerified) {
+        setSubmitError('Veuillez vérifier votre numéro de téléphone');
+        return;
+      }
+      setSubmitError('');
+      isValid = true;
+    }
+    // Step 2: Personal Information (old step 1)
+    else if (currentStep === 2) {
       isValid = validateStep1();
 
       if (isValid) {
@@ -256,13 +283,10 @@ const Register = () => {
           return;
         }
       }
-    } else if (currentStep === 2) {
+    }
+    // Step 3: Professional Information (old step 2) - only for trainers/companies
+    else if (currentStep === 3 && selectedRole !== 'student') {
       isValid = validateStep2();
-
-      if (isValid) {
-        // Send verification code after validating step 2
-        await handleSendVerificationCode();
-      }
     }
 
     if (isValid) {
@@ -395,6 +419,95 @@ const Register = () => {
     }
   };
 
+  // Send WhatsApp OTP
+  const handleSendWhatsappOTP = async () => {
+    const phone = selectedRole === 'student' ? formData.phone : formData.phone2;
+
+    if (!phone) {
+      setErrors(prev => ({ ...prev, phone: 'Numéro de téléphone requis' }));
+      return;
+    }
+
+    setSendingWhatsappOTP(true);
+    setWhatsappSentMessage('');
+    setErrors(prev => ({ ...prev, whatsappOTP: '' }));
+
+    try {
+      const response = await fetch(`${BASE_URL}/api/auth/send-whatsapp-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        const errorMsg = data.error || 'Erreur lors de l\'envoi du code WhatsApp';
+        console.error('WhatsApp OTP error:', errorMsg);
+        setErrors(prev => ({ ...prev, whatsappOTP: errorMsg }));
+        return;
+      }
+
+      setWhatsappSentMessage('✓ Code envoyé par SMS! Vérifiez votre téléphone.');
+      setWhatsappResendCountdown(60);
+      setWhatsappOTP('');
+      setWhatsappVerified(false);
+
+      const interval = setInterval(() => {
+        setWhatsappResendCountdown(prev => {
+          if (prev <= 1) {
+            clearInterval(interval);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    } catch (error) {
+      console.error('Network error sending WhatsApp OTP:', error);
+      setErrors(prev => ({ ...prev, whatsappOTP: 'Erreur réseau - vérifiez votre connexion' }));
+    } finally {
+      setSendingWhatsappOTP(false);
+    }
+  };
+
+  // Verify WhatsApp OTP
+  const handleVerifyWhatsappOTP = async () => {
+    const phone = selectedRole === 'student' ? formData.phone : formData.phone2;
+
+    if (!whatsappOTP) {
+      setErrors(prev => ({ ...prev, whatsappOTP: 'Code requis' }));
+      return;
+    }
+
+    setVerifyingWhatsappOTP(true);
+
+    try {
+      const response = await fetch(`${BASE_URL}/api/auth/verify-whatsapp-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone,
+          otp: whatsappOTP
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setErrors(prev => ({ ...prev, whatsappOTP: data.error || 'Code invalide' }));
+        return;
+      }
+
+      setWhatsappVerified(true);
+      setErrors(prev => ({ ...prev, whatsappOTP: '' }));
+      setWhatsappSentMessage('✓ Numéro vérifié avec succès!');
+    } catch (error) {
+      setErrors(prev => ({ ...prev, whatsappOTP: 'Erreur lors de la vérification du code' }));
+    } finally {
+      setVerifyingWhatsappOTP(false);
+    }
+  };
+
   const handleRoleSelect = (roleId) => {
     setSelectedRole(roleId);
     setCurrentStep(1);
@@ -413,30 +526,32 @@ const Register = () => {
     setSubmitError('');
     console.log('handleSubmit called for role:', selectedRole);
 
-    // Students only: validate step 1 (no email verification needed)
-    if (selectedRole === 'student') {
-      console.log('Student registration - validating step 1');
-      if (!validateStep1()) {
-        console.log('Step 1 validation failed');
-        return;
-      }
-      console.log('Step 1 validation passed');
-    } else {
-      // Trainers and Companies: require email verification and step 3 validation
-      if (!codeVerified) {
-        console.log('Email not verified');
-        setSubmitError('Veuillez vérifier votre email avant de continuer');
-        return;
-      }
-      console.log('Email verified');
+    // Both email and WhatsApp must be verified for ALL roles
+    if (!codeVerified) {
+      console.log('Email not verified');
+      setSubmitError('Veuillez vérifier votre email avant de continuer');
+      return;
+    }
+    if (!whatsappVerified) {
+      console.log('WhatsApp not verified');
+      setSubmitError('Veuillez vérifier votre numéro de téléphone avant de continuer');
+      return;
+    }
+    console.log('Email and WhatsApp verified');
 
-      if (!validateStep3()) {
-        console.log('Step 3 validation failed');
-        return;
-      }
-      console.log('Step 3 validation passed');
+    // Validate step 2 (personal info) for all roles
+    if (!validateStep1()) {
+      console.log('Personal info validation failed');
+      return;
     }
 
+    // For trainers and companies: also validate step 4 (competences)
+    if (selectedRole !== 'student') {
+      if (!validateStep3()) {
+        console.log('Competences validation failed');
+        return;
+      }
+    }
 
     setLoading(true);
 
@@ -563,8 +678,168 @@ const Register = () => {
           )}
 
           <form onSubmit={currentStep === getTotalSteps() ? handleSubmit : (e) => e.preventDefault()} className="space-y-6">
-            {/* STEP 1: Informations personnelles */}
+            {/* STEP 1: Email + Phone + OTP Verification */}
             {currentStep === 1 && (
+              <div className="space-y-6">
+                <div className="bg-gradient-to-r from-teal-50 to-blue-50 border border-teal-200 rounded-xl p-6">
+                  <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    🔐 Vérification de votre contact
+                  </h3>
+                  <p className="text-gray-600 mb-6">
+                    Pour sécuriser votre compte, veuillez vérifier votre email et votre numéro de téléphone.
+                  </p>
+
+                  {/* Email Input */}
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Email *</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="email"
+                        value={selectedRole === 'student' ? formData.email : formData.email2}
+                        onChange={(e) => setFormData({
+                          ...formData,
+                          [selectedRole === 'student' ? 'email' : 'email2']: e.target.value
+                        })}
+                        disabled={codeVerified}
+                        className={`flex-1 px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${codeVerified ? 'bg-green-50 border-green-300' : errors.email ? 'border-red-300' : 'border-gray-300'
+                          }`}
+                        placeholder="votre.email@exemple.com"
+                      />
+                      {!codeVerified ? (
+                        <button
+                          type="button"
+                          onClick={handleSendVerificationCode}
+                          disabled={sendingCode || codeResendCountdown > 0}
+                          className="px-4 py-3 bg-teal-600 text-white rounded-lg hover:bg-teal-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-sm whitespace-nowrap"
+                        >
+                          {sendingCode ? '⏳' : codeResendCountdown > 0 ? `${codeResendCountdown}s` : '📧 Envoyer code'}
+                        </button>
+                      ) : (
+                        <span className="px-4 py-3 bg-green-100 text-green-700 rounded-lg text-sm flex items-center">✓ Vérifié</span>
+                      )}
+                    </div>
+                    {errors.email && <p className="text-red-600 text-sm mt-1">{errors.email}</p>}
+                  </div>
+
+                  {/* Email OTP Input */}
+                  {codeSentMessage && !codeVerified && (
+                    <div className="mb-4 bg-blue-50 border border-blue-200 rounded-lg p-4">
+                      <p className="text-sm text-blue-800 mb-3">📧 {codeSentMessage}</p>
+                      <div className="flex gap-3">
+                        <input
+                          type="text"
+                          placeholder="Code email à 6 chiffres"
+                          value={verificationCode}
+                          onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          maxLength="6"
+                          className={`flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${errors.verificationCode ? 'border-red-300 bg-red-50' : 'border-gray-300 focus:ring-teal-500'
+                            }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleVerifyCode}
+                          disabled={verifyingCode || verificationCode.length !== 6}
+                          className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                        >
+                          {verifyingCode ? 'Vérification...' : 'Vérifier'}
+                        </button>
+                      </div>
+                      {errors.verificationCode && <p className="text-red-600 text-sm mt-2">{errors.verificationCode}</p>}
+                    </div>
+                  )}
+
+                  <hr className="my-6 border-gray-200" />
+
+                  {/* Phone Input */}
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone Mobile *</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="tel"
+                        value={selectedRole === 'student' ? formData.phone : formData.phone2}
+                        onChange={(e) => setFormData({
+                          ...formData,
+                          [selectedRole === 'student' ? 'phone' : 'phone2']: e.target.value
+                        })}
+                        disabled={whatsappVerified}
+                        className={`flex-1 px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 ${whatsappVerified ? 'bg-green-50 border-green-300' : errors.phone ? 'border-red-300' : 'border-gray-300'
+                          }`}
+                        placeholder="+216 XX XXX XXX"
+                      />
+                      {!whatsappVerified ? (
+                        <button
+                          type="button"
+                          onClick={handleSendWhatsappOTP}
+                          disabled={sendingWhatsappOTP || whatsappResendCountdown > 0}
+                          className="px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-sm whitespace-nowrap"
+                        >
+                          {sendingWhatsappOTP ? '⏳' : whatsappResendCountdown > 0 ? `${whatsappResendCountdown}s` : '📱 Envoyer code'}
+                        </button>
+                      ) : (
+                        <span className="px-4 py-3 bg-green-100 text-green-700 rounded-lg text-sm flex items-center">✓ Vérifié</span>
+                      )}
+                    </div>
+                    {errors.phone && <p className="text-red-600 text-sm mt-1">{errors.phone}</p>}
+                  </div>
+
+                  {/* WhatsApp OTP Input */}
+                  {whatsappSentMessage && !whatsappVerified && (
+                    <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                      <p className="text-sm text-green-800 mb-3">📱 {whatsappSentMessage}</p>
+                      <div className="flex gap-3">
+                        <input
+                          type="text"
+                          placeholder="Code WhatsApp à 6 chiffres"
+                          value={whatsappOTP}
+                          onChange={(e) => setWhatsappOTP(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          maxLength="6"
+                          className={`flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${errors.whatsappOTP ? 'border-red-300 bg-red-50' : 'border-gray-300 focus:ring-green-500'
+                            }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleVerifyWhatsappOTP}
+                          disabled={verifyingWhatsappOTP || whatsappOTP.length !== 6}
+                          className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                        >
+                          {verifyingWhatsappOTP ? 'Vérification...' : 'Vérifier'}
+                        </button>
+                      </div>
+                      {errors.whatsappOTP && <p className="text-red-600 text-sm mt-2">{errors.whatsappOTP}</p>}
+                    </div>
+                  )}
+                </div>
+
+                {/* Verification Status */}
+                <div className="flex gap-4">
+                  <div className={`flex-1 p-4 rounded-lg border-2 ${codeVerified ? 'bg-green-50 border-green-300' : 'bg-gray-50 border-gray-200'}`}>
+                    <div className="flex items-center gap-2">
+                      <span className={`text-2xl ${codeVerified ? '' : 'opacity-50'}`}>{codeVerified ? '✅' : '📧'}</span>
+                      <div>
+                        <p className="font-medium text-gray-800">Email</p>
+                        <p className={`text-sm ${codeVerified ? 'text-green-600' : 'text-gray-500'}`}>
+                          {codeVerified ? 'Vérifié' : 'Non vérifié'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className={`flex-1 p-4 rounded-lg border-2 ${whatsappVerified ? 'bg-green-50 border-green-300' : 'bg-gray-50 border-gray-200'}`}>
+                    <div className="flex items-center gap-2">
+                      <span className={`text-2xl ${whatsappVerified ? '' : 'opacity-50'}`}>{whatsappVerified ? '✅' : '📱'}</span>
+                      <div>
+                        <p className="font-medium text-gray-800">WhatsApp</p>
+                        <p className={`text-sm ${whatsappVerified ? 'text-green-600' : 'text-gray-500'}`}>
+                          {whatsappVerified ? 'Vérifié' : 'Non vérifié'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 2: Informations personnelles */}
+            {currentStep === 2 && (
               <>
                 {/* Photo Upload */}
                 <div>
@@ -771,17 +1046,61 @@ const Register = () => {
 
                     {/* Phone */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone Mobile *</label>
-                      <input
-                        type="tel"
-                        value={formData.phone}
-                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                        className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.phone ? 'border-red-300' : 'border-gray-300'
-                          }`}
-                        placeholder="+216 XX XXX XXX"
-                      />
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone WhatsApp *</label>
+                      <div className="flex gap-2">
+                        <input
+                          type="tel"
+                          value={formData.phone}
+                          onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                          disabled={whatsappVerified}
+                          className={`flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${whatsappVerified ? 'bg-green-50 border-green-300' : errors.phone ? 'border-red-300' : 'border-gray-300'
+                            }`}
+                          placeholder="+216 XX XXX XXX"
+                        />
+                        {!whatsappVerified && (
+                          <button
+                            type="button"
+                            onClick={handleSendWhatsappOTP}
+                            disabled={sendingWhatsappOTP || whatsappResendCountdown > 0 || !formData.phone}
+                            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-sm whitespace-nowrap"
+                          >
+                            {sendingWhatsappOTP ? '⏳' : whatsappResendCountdown > 0 ? `${whatsappResendCountdown}s` : '📱 Vérifier'}
+                          </button>
+                        )}
+                        {whatsappVerified && (
+                          <span className="px-4 py-2 bg-green-100 text-green-700 rounded-lg text-sm flex items-center">✓ Vérifié</span>
+                        )}
+                      </div>
                       {errors.phone && <p className="text-red-600 text-sm mt-1">{errors.phone}</p>}
+                      <p className="text-xs text-gray-500 mt-1">Un code OTP sera envoyé via WhatsApp</p>
                     </div>
+
+                    {/* WhatsApp OTP Verification Section */}
+                    {whatsappSentMessage && !whatsappVerified && (
+                      <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                        <p className="text-sm text-green-800 mb-3">📱 {whatsappSentMessage}</p>
+                        <div className="flex gap-3">
+                          <input
+                            type="text"
+                            placeholder="Entrez le code à 6 chiffres"
+                            value={whatsappOTP}
+                            onChange={(e) => setWhatsappOTP(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                            maxLength="6"
+                            className={`flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${errors.whatsappOTP ? 'border-red-300 bg-red-50' : 'border-gray-300 focus:ring-green-500'
+                              }`}
+                          />
+                          <button
+                            type="button"
+                            onClick={handleVerifyWhatsappOTP}
+                            disabled={verifyingWhatsappOTP || whatsappOTP.length !== 6}
+                            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                          >
+                            {verifyingWhatsappOTP ? 'Vérification...' : 'Vérifier'}
+                          </button>
+                        </div>
+                        {errors.whatsappOTP && <p className="text-red-600 text-sm mt-2">{errors.whatsappOTP}</p>}
+                      </div>
+                    )}
 
                     {/* Véhiculé */}
                     <div>
@@ -900,8 +1219,8 @@ const Register = () => {
               </>
             )}
 
-            {/* STEP 2: Informations professionnelles (Trainer/Company only) */}
-            {currentStep === 2 && selectedRole !== 'student' && (
+            {/* STEP 3: Informations professionnelles (Trainer/Company only) */}
+            {currentStep === 3 && selectedRole !== 'student' && (
               <>
                 {/* Statut Social / Statut Juridique */}
                 <div>
@@ -956,17 +1275,61 @@ const Register = () => {
 
                 {/* Phone */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone Mobile *</label>
-                  <input
-                    type="tel"
-                    value={formData.phone2}
-                    onChange={(e) => setFormData({ ...formData, phone2: e.target.value })}
-                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.phone2 ? 'border-red-300' : 'border-gray-300'
-                      }`}
-                    placeholder="+216 XX XXX XXX"
-                  />
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone WhatsApp *</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="tel"
+                      value={formData.phone2}
+                      onChange={(e) => setFormData({ ...formData, phone2: e.target.value })}
+                      disabled={whatsappVerified}
+                      className={`flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${whatsappVerified ? 'bg-green-50 border-green-300' : errors.phone2 ? 'border-red-300' : 'border-gray-300'
+                        }`}
+                      placeholder="+216 XX XXX XXX"
+                    />
+                    {!whatsappVerified && (
+                      <button
+                        type="button"
+                        onClick={handleSendWhatsappOTP}
+                        disabled={sendingWhatsappOTP || whatsappResendCountdown > 0 || !formData.phone2}
+                        className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-sm whitespace-nowrap"
+                      >
+                        {sendingWhatsappOTP ? '⏳' : whatsappResendCountdown > 0 ? `${whatsappResendCountdown}s` : '📱 Vérifier'}
+                      </button>
+                    )}
+                    {whatsappVerified && (
+                      <span className="px-4 py-2 bg-green-100 text-green-700 rounded-lg text-sm flex items-center">✓ Vérifié</span>
+                    )}
+                  </div>
                   {errors.phone2 && <p className="text-red-600 text-sm mt-1">{errors.phone2}</p>}
+                  <p className="text-xs text-gray-500 mt-1">Un code OTP sera envoyé via WhatsApp</p>
                 </div>
+
+                {/* WhatsApp OTP Verification Section */}
+                {whatsappSentMessage && !whatsappVerified && (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                    <p className="text-sm text-green-800 mb-3">📱 {whatsappSentMessage}</p>
+                    <div className="flex gap-3">
+                      <input
+                        type="text"
+                        placeholder="Entrez le code à 6 chiffres"
+                        value={whatsappOTP}
+                        onChange={(e) => setWhatsappOTP(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        maxLength="6"
+                        className={`flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${errors.whatsappOTP ? 'border-red-300 bg-red-50' : 'border-gray-300 focus:ring-green-500'
+                          }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleVerifyWhatsappOTP}
+                        disabled={verifyingWhatsappOTP || whatsappOTP.length !== 6}
+                        className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                      >
+                        {verifyingWhatsappOTP ? 'Vérification...' : 'Vérifier'}
+                      </button>
+                    </div>
+                    {errors.whatsappOTP && <p className="text-red-600 text-sm mt-2">{errors.whatsappOTP}</p>}
+                  </div>
+                )}
 
                 {/* Website */}
                 <div>
@@ -998,8 +1361,8 @@ const Register = () => {
               </>
             )}
 
-            {/* STEP 3: Compétences (Trainer/Company only) */}
-            {currentStep === 3 && selectedRole !== 'student' && (
+            {/* STEP 4: Compétences (Trainer/Company only) */}
+            {currentStep === 4 && selectedRole !== 'student' && (
               <>
                 {/* Domain */}
                 <div className="mb-6">

@@ -6,6 +6,7 @@ import pool from '../config/database.js';
 import { authenticate } from '../middleware/auth.js';
 import { sendVerificationCode, verifyCode, clearVerification } from '../utils/emailService.js';
 import { resizeBase64Image } from '../utils/imageResizer.js';
+import { sendWhatsAppOTP, verifyWhatsAppOTP, clearWhatsAppOTP } from '../utils/whatsappService.js';
 
 const router = express.Router();
 
@@ -561,6 +562,69 @@ router.post('/test-email', async (req, res) => {
       error: `Email test failed: ${error.message}`,
       hint: 'Check EMAIL_USER, EMAIL_PASSWORD, EMAIL_HOST, and EMAIL_PORT in .env file'
     });
+  }
+});
+
+// ============================================
+// WHATSAPP OTP VERIFICATION
+// ============================================
+
+// Send WhatsApp OTP
+router.post('/send-whatsapp-otp', async (req, res) => {
+  try {
+    const { phone } = req.body;
+
+    if (!phone) {
+      return res.status(400).json({ error: 'Numéro de téléphone requis' });
+    }
+
+    // Validate phone format (basic check)
+    const phoneRegex = /^[\+]?[0-9]{8,15}$/;
+    const cleanPhone = phone.replace(/[\s-]/g, '');
+    if (!phoneRegex.test(cleanPhone)) {
+      return res.status(400).json({ error: 'Numéro de téléphone invalide' });
+    }
+
+    const result = await sendWhatsAppOTP(phone);
+
+    res.json({
+      success: true,
+      message: 'Code de vérification envoyé via WhatsApp',
+      phone: result.phone
+    });
+  } catch (error) {
+    console.error('Send WhatsApp OTP error:', error);
+    res.status(500).json({
+      error: error.message || 'Erreur lors de l\'envoi du code WhatsApp'
+    });
+  }
+});
+
+// Verify WhatsApp OTP
+router.post('/verify-whatsapp-otp', async (req, res) => {
+  try {
+    const { phone, otp } = req.body;
+
+    if (!phone || !otp) {
+      return res.status(400).json({ error: 'Téléphone et code requis' });
+    }
+
+    const result = await verifyWhatsAppOTP(phone, otp);
+
+    if (!result.success) {
+      return res.status(400).json({
+        error: result.message
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Numéro vérifié avec succès',
+      phone: result.phone
+    });
+  } catch (error) {
+    console.error('Verify WhatsApp OTP error:', error);
+    res.status(500).json({ error: error.message || 'Erreur lors de la vérification' });
   }
 });
 

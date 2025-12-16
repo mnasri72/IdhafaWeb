@@ -1632,7 +1632,17 @@ router.get('/:id/cv-downloads', authenticate, async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Verify trainer existence and ownership
+    // Ensure cv_downloads table exists
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS cv_downloads (
+        id SERIAL PRIMARY KEY,
+        trainer_id INTEGER REFERENCES trainers(id),
+        downloader_id INTEGER REFERENCES users(id),
+        cv_type VARCHAR(50) DEFAULT 'cv_standard',
+        downloaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     const trainerCheck = await pool.query('SELECT user_id FROM trainers WHERE id = $1', [id]);
 
     if (trainerCheck.rows.length === 0) {
