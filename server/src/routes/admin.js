@@ -134,6 +134,15 @@ const ensureSettingsTable = async () => {
   }
 };
 
+// Ensure users table has is_blocked column
+const ensureUsersBlockedColumn = async () => {
+  try {
+    await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN DEFAULT FALSE');
+  } catch (err) {
+    console.warn('ensureUsersBlockedColumn error:', err.message);
+  }
+};
+
 
 /* -------------------- PLATFORM SETTINGS -------------------- */
 // GET /api/admin/settings
@@ -183,6 +192,7 @@ router.put('/settings', authenticate, requireAdmin, async (req, res) => {
 // GET /api/admin/users
 router.get('/users', authenticate, requireAdmin, async (req, res) => {
   try {
+    await ensureUsersBlockedColumn(); // Ensure column exists
     const { search = '', page = 1, limit = 20, role = '', status = '' } = req.query;
     const pageNum = Math.max(parseInt(page, 10) || 1, 1);
     const limitNum = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
@@ -216,7 +226,7 @@ router.get('/users', authenticate, requireAdmin, async (req, res) => {
     const query = `
       SELECT
         id, email, role, first_name, last_name,
-        is_approved, subscription_status, created_at,
+        is_approved, subscription_status, is_blocked, created_at,
         COUNT(*) OVER() AS total_count
       FROM users
       ${where}
@@ -245,7 +255,7 @@ router.get('/users', authenticate, requireAdmin, async (req, res) => {
 
 /* -------------------- UPDATE USER (approve/reject/role/subscription) -------------------- */
 // PUT /api/admin/users/:id
-// Body supports any of: { is_approved, role, subscription_status, fiscal_id (when role = 'company') }
+// Body supports any of: { is_approved, role, subscription_status, is_blocked, fiscal_id (when role = 'company') }
 router.put('/users/:id', authenticate, requireAdmin, async (req, res) => {
   const client = await pool.connect();
   try {
@@ -253,7 +263,7 @@ router.put('/users/:id', authenticate, requireAdmin, async (req, res) => {
     const { role, fiscal_id, ...otherUpdates } = req.body;
 
     // Validate inputs
-    const allowed = ['is_approved', 'subscription_status'];
+    const allowed = ['is_approved', 'subscription_status', 'is_blocked'];
     const updates = Object.fromEntries(
       Object.entries(otherUpdates).filter(([k]) => allowed.includes(k))
     );
@@ -287,7 +297,7 @@ router.put('/users/:id', authenticate, requireAdmin, async (req, res) => {
     const values = [id, ...Object.values(updates)];
 
     const result = await client.query(
-      `UPDATE users SET ${fields} WHERE id = $1 RETURNING id, email, role, first_name, last_name, is_approved, subscription_status, created_at`,
+      `UPDATE users SET ${fields} WHERE id = $1 RETURNING id, email, role, first_name, last_name, is_approved, subscription_status, is_blocked, created_at`,
       values
     );
 
@@ -396,6 +406,41 @@ router.put('/users/:id/reject', authenticate, requireAdmin, async (req, res) => 
   } catch (err) {
     console.error('Admin reject user error:', err);
     res.status(500).json({ error: 'Failed to reject user' });
+  }
+});
+
+/* -------------------- BLOCK / UNBLOCK USER -------------------- */
+// PUT /api/admin/users/:id/block
+router.put('/users/:id/block', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await pool.query(
+      `UPDATE users SET is_blocked = TRUE WHERE id = $1
+       RETURNING id, email, role, first_name, last_name, is_approved, subscription_status, is_blocked, created_at`,
+      [id]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'User not found' });
+    res.json({ user: result.rows[0] });
+  } catch (err) {
+    console.error('Admin block user error:', err);
+    res.status(500).json({ error: 'Failed to block user' });
+  }
+});
+
+// PUT /api/admin/users/:id/unblock
+router.put('/users/:id/unblock', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await pool.query(
+      `UPDATE users SET is_blocked = FALSE WHERE id = $1
+       RETURNING id, email, role, first_name, last_name, is_approved, subscription_status, is_blocked, created_at`,
+      [id]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'User not found' });
+    res.json({ user: result.rows[0] });
+  } catch (err) {
+    console.error('Admin unblock user error:', err);
+    res.status(500).json({ error: 'Failed to unblock user' });
   }
 });
 

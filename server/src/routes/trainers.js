@@ -933,7 +933,7 @@ router.get('/profile/views', authenticate, async (req, res) => {
     );
 
     const viewsRes = await pool.query(
-      `SELECT pv.id, pv.viewed_at as created_at, u.id as viewer_user_id, u.first_name, u.last_name, u.email, u.role, c.company_name
+      `SELECT pv.id, pv.viewed_at as created_at, u.id as viewer_user_id, u.first_name, u.last_name, u.email, u.role, c.company_name, c.id as company_id
        FROM profile_views pv
        LEFT JOIN users u ON pv.viewer_id = u.id
        LEFT JOIN companies c ON c.user_id = u.id
@@ -947,7 +947,9 @@ router.get('/profile/views', authenticate, async (req, res) => {
       id: v.id,
       viewerType: v.role || 'guest',
       viewerName: v.company_name || v.first_name || v.email || 'Visiteur anonyme',
-      date: v.created_at
+      date: v.created_at,
+      companyId: v.company_id,
+      viewerUserId: v.viewer_user_id
     }));
 
     const totalViews = parseInt(totalRes.rows[0].count, 10) || 0;

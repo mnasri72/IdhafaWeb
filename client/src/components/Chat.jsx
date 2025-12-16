@@ -76,7 +76,7 @@ const Chat = ({ isEmbedded = false, initialConversationId = null }) => {
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const messagesEndRef = useRef(null);
+
 
   const location = useLocation();
 
@@ -169,13 +169,7 @@ const Chat = ({ isEmbedded = false, initialConversationId = null }) => {
     }
   }, [selectedConversation]);
 
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
 
   const fetchMessages = async (conversationId) => {
     try {
@@ -249,7 +243,6 @@ const Chat = ({ isEmbedded = false, initialConversationId = null }) => {
       setMessages([...messages, response.data.message]);
       setNewMessage('');
       removeAttachment();
-      scrollToBottom();
     } catch (error) {
       console.error('Failed to send message:', error);
       alert('Erreur lors de l\'envoi du message');
@@ -522,7 +515,7 @@ const Chat = ({ isEmbedded = false, initialConversationId = null }) => {
                   );
                 })
               )}
-              <div ref={messagesEndRef} />
+
             </div>
 
             {/* Input Area - Messenger Style */}

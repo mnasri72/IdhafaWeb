@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { getInvitationsReceived, getInvitationsSent, respondInvitation, getProfileViews } from '../services/trainerService';
 import { chatAPI } from '../services/api';
 import { useToast } from '../components/ToastContext';
@@ -286,7 +286,18 @@ const Interactions = () => {
                 <Card key={v.id}>
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="font-semibold">{v.viewerName}</div>
+                      <div className="font-semibold">
+                        {v.viewerType === 'company' && v.companyId ? (
+                          <Link 
+                            to={`/company/${v.companyId}`}
+                            className="text-indigo-600 hover:text-indigo-800 hover:underline transition-colors"
+                          >
+                            {v.viewerName}
+                          </Link>
+                        ) : (
+                          v.viewerName
+                        )}
+                      </div>
                       <div className="text-xs text-gray-500">Type: {v.viewerType}</div>
                     </div>
                     <div className="text-xs text-gray-400">{new Date(v.date).toLocaleString()}</div>
