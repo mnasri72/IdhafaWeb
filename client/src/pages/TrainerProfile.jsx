@@ -14,6 +14,7 @@ import TrainerDashboard from '../components/TrainerDashboard';
 import AvailabilityManager from '../components/AvailabilityManager';
 import MissionManagement from '../components/MissionManagement';
 import Interactions from './Interactions';
+import BuyCreditsModal from '../components/BuyCreditsModal';
 
 const TrainerProfile = () => {
   const { user, refreshUser } = useAuth();
@@ -33,6 +34,8 @@ const TrainerProfile = () => {
   const [selectedTraining, setSelectedTraining] = useState(null);
   const [showTrainerModal, setShowTrainerModal] = useState(false);
   const [selectedTrainer, setSelectedTrainer] = useState(null);
+  const [credits, setCredits] = useState(0);
+  const [showBuyCreditsModal, setShowBuyCreditsModal] = useState(false);
 
   // Specialties
   const specialtyOptions = [
@@ -161,6 +164,9 @@ const TrainerProfile = () => {
         } else if (trainer.specialties) {
           setSpecialties(trainer.specialties.map(s => ({ name: s, visible: true })));
         }
+
+        // Load credits
+        setCredits(trainer.credits || 0);
 
         loadDocuments();
       }
@@ -561,6 +567,21 @@ const TrainerProfile = () => {
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Sidebar (left) */}
           <aside className="w-full lg:w-64 bg-white rounded-lg shadow p-4">
+            {/* Credits Display */}
+            <div className="mb-4 p-4 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-lg text-white">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs opacity-80">Mes Crédits</p>
+                  <p className="text-2xl font-bold">{credits}</p>
+                </div>
+                <button
+                  onClick={() => setShowBuyCreditsModal(true)}
+                  className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-sm font-medium transition-colors"
+                >
+                  + Acheter
+                </button>
+              </div>
+            </div>
             <nav className="space-y-2">
               {[
                 { id: 'dashboard', label: 'Tableau de Bord', icon: '📄' },
@@ -1306,6 +1327,17 @@ const DocumentCard = ({ title, description, icon, type, document, onUpload, onDo
           </div>
         )}
       </div>
+
+      {/* Buy Credits Modal */}
+      {showBuyCreditsModal && (
+        <BuyCreditsModal
+          onClose={() => setShowBuyCreditsModal(false)}
+          onSuccess={() => {
+            loadTrainerData();
+            toast.show('Commande de crédits enregistrée!', 'success');
+          }}
+        />
+      )}
     </div>
   );
 };

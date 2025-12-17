@@ -313,7 +313,7 @@ router.post('/:id/invite', authenticate, async (req, res) => {
     if (existingInvitation.rows.length > 0) {
       const existing = existingInvitation.rows[0];
       console.log(`[Invite] ⚠️  Found existing invitation (ID: ${existing.id}, Status: ${existing.status})`);
-      
+
       let errorMessage = 'Une invitation existe déjà pour ce formateur.';
       if (existing.status === 'pending') {
         errorMessage = 'Une invitation est déjà en attente pour ce formateur.';
@@ -323,9 +323,9 @@ router.post('/:id/invite', authenticate, async (req, res) => {
         errorMessage = 'Une invitation précédente a été refusée.';
       }
 
-      return res.status(409).json({ 
+      return res.status(409).json({
         error: errorMessage,
-        status: existing.status 
+        status: existing.status
       });
     }
 
@@ -465,7 +465,7 @@ router.get('/invitations/sent', authenticate, async (req, res) => {
     console.log('\n[SENT INVITATIONS] Fetching for user:', req.user.id);
 
     const { status, limit = 50, offset = 0, trainer_id } = req.query;
-    
+
     // Base params
     const params = [req.user.id];
     let query = `
@@ -496,7 +496,7 @@ router.get('/invitations/sent', authenticate, async (req, res) => {
     }
 
     query += ` ORDER BY i.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2} `;
-    
+
     // Add limit and offset
     params.push(limit, offset);
 
@@ -563,7 +563,7 @@ router.put('/invitations/:id/respond', authenticate, async (req, res) => {
     if (status === 'accepted') {
       console.log('[INVITATION] Invitation accepted, attempting to create conversation');
       console.log('[INVITATION] Current user (trainer) user_id:', req.user.id);
-      
+
       try {
         // Get trainer_id for the current user
         const trainerResult = await pool.query(
@@ -574,7 +574,7 @@ router.put('/invitations/:id/respond', authenticate, async (req, res) => {
         if (trainerResult.rows.length > 0) {
           const trainerId = trainerResult.rows[0].id;
           const senderUserId = invitation.sender_id;
-          
+
           // Get company_id from the sender user_id
           const companyResult = await pool.query(
             'SELECT id FROM companies WHERE user_id = $1',
@@ -614,7 +614,7 @@ router.put('/invitations/:id/respond', authenticate, async (req, res) => {
                 'INSERT INTO messages (conversation_id, sender_id, content) VALUES ($1, $2, $3)',
                 [conversationId, req.user.id, message.trim()]
               );
-              
+
               // Update conversation updated_at
               await pool.query(
                 'UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = $1',
@@ -762,8 +762,9 @@ const ensureTrainerProfileColumns = async () => {
                                                           ADD COLUMN IF NOT EXISTS facebook VARCHAR(255),
                                                             ADD COLUMN IF NOT EXISTS linkedin VARCHAR(255),
                                                               ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(50),
-                                                                ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                                                                  `);
+                                                                ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                                                                  ADD COLUMN IF NOT EXISTS credits INTEGER DEFAULT 0
+                                                                    `);
   } catch (error) {
     console.warn('Trainer profile columns check failed:', error.message);
   }
@@ -1547,6 +1548,51 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
         console.error('[trainer-profile] error checking company access:', err);
         return res.status(500).json({ error: 'Failed to check access permissions' });
       }
+    } else if (req.user.role === 'trainer') {
+      // Trainers viewing other trainers pay 5 credits
+      try {
+        const trainerRow = await pool.query(
+          `SELECT id, credits FROM trainers WHERE user_id = $1`,
+          [req.user.id]
+        );
+
+        if (trainerRow.rows.length > 0) {
+          const viewerTrainer = trainerRow.rows[0];
+          const viewerTrainerId = viewerTrainer.id;
+          const credits = viewerTrainer.credits || 0;
+
+          // Check if viewing own profile (free)
+          if (viewerTrainerId === trainerId) {
+            console.log(`[CREDIT-DEBUG] Trainer ${viewerTrainerId} viewing own profile. FREE.`);
+            hasAccess = true;
+          } else {
+            console.log(`[CREDIT-DEBUG] Trainer ${viewerTrainerId} viewing trainer ${trainerId}. Credits: ${credits}`);
+
+            // Deduct 5 credits for viewing another trainer
+            if (credits >= 5) {
+              console.log(`[CREDIT-DEBUG] Deducting 5 credits from Trainer ${viewerTrainerId}...`);
+              const updateResult = await pool.query(
+                'UPDATE trainers SET credits = credits - 5 WHERE id = $1 RETURNING credits',
+                [viewerTrainerId]
+              );
+              console.log(`[CREDIT-DEBUG] Trainer ${viewerTrainerId} NEW credits: ${updateResult.rows[0]?.credits}`);
+
+              hasAccess = true;
+              isUnlocked = true;
+            } else {
+              hasAccess = false;
+              accessDeniedReason = 'Solde insuffisant. Rechargez vos crédits pour voir ce profil (5 crédits par vue).';
+              console.log(`[CREDIT-DEBUG] Trainer ${viewerTrainerId} has insufficient credits (${credits}). Access denied.`);
+            }
+          }
+        } else {
+          hasAccess = false;
+          accessDeniedReason = 'Profil formateur non trouvé.';
+        }
+      } catch (err) {
+        console.error('[trainer-profile] error checking trainer access:', err);
+        return res.status(500).json({ error: 'Failed to check access permissions' });
+      }
     } else {
       hasAccess = true;
     }
@@ -1733,7 +1779,17 @@ router.get('/:id/cv-downloads', authenticate, async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Verify trainer existence and ownership
+    // Ensure cv_downloads table exists
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS cv_downloads (
+        id SERIAL PRIMARY KEY,
+        trainer_id INTEGER REFERENCES trainers(id),
+        downloader_id INTEGER REFERENCES users(id),
+        cv_type VARCHAR(50) DEFAULT 'cv_standard',
+        downloaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     const trainerCheck = await pool.query('SELECT user_id FROM trainers WHERE id = $1', [id]);
 
     if (trainerCheck.rows.length === 0) {
