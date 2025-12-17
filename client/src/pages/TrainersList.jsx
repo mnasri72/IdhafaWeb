@@ -61,6 +61,9 @@ const TrainersList = () => {
     if (user && user.role === 'company') {
       fetchCompanyLimits();
     }
+    if (user && user.role === 'trainer') {
+      fetchTrainerCredits();
+    }
     if (user) {
       loadFavorites();
     }
@@ -93,6 +96,17 @@ const TrainersList = () => {
       setCompanyLimits({ consultationsRestantesFormateurDetail: 0, communicationsRestantesFormateur: 0 });
       // Don't reset credits to 0 on error if we had a value, or maybe we should? 
       // safer to keep previous or 0.
+      setCredits(prev => prev || 0);
+    }
+  };
+
+  const fetchTrainerCredits = async () => {
+    try {
+      const res = await api.get('/trainers/profile');
+      const t = res.data.trainer || res.data;
+      setCredits(t.credits || 0);
+    } catch (e) {
+      console.error('Failed to fetch trainer credits:', e);
       setCredits(prev => prev || 0);
     }
   };
@@ -232,6 +246,9 @@ const TrainersList = () => {
       if (user?.role === 'company') {
         console.log('Refreshing company credits...');
         await fetchCompanyLimits();
+      } else if (user?.role === 'trainer') {
+        console.log('Refreshing trainer credits...');
+        await fetchTrainerCredits();
       }
 
       setShowModal(true);
@@ -356,8 +373,8 @@ const TrainersList = () => {
               </div>
             </div>
 
-            {/* Company Credits Stat - Premium Modern Design */}
-            {user?.role === 'company' && (
+            {/* Credits Stat - Premium Modern Design (for Company and Trainer) */}
+            {(user?.role === 'company' || user?.role === 'trainer') && (
               <div
                 className="mt-8 group relative flex items-center gap-4 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-yellow-400/20 backdrop-blur-xl px-6 py-4 rounded-2xl border border-amber-300/40 shadow-2xl cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-amber-500/30 hover:border-amber-400/60"
                 onClick={() => setShowBuyCreditsModal(true)}

@@ -36,23 +36,23 @@ const Interactions = () => {
         getInvitationsSent(),
         getProfileViews()
       ]);
-      
+
       console.log('[Interactions] ✅ Raw API Response - Received:', rRec);
       console.log('[Interactions] ✅ Raw API Response - Sent:', rSent);
       console.log('[Interactions] 📊 Received invitations count:', rRec.invitations?.length || 0);
       console.log('[Interactions] 📊 Sent invitations count:', rSent.invitations?.length || 0);
-      
+
       if (rRec.invitations && rRec.invitations.length > 0) {
         console.log('[Interactions] 📧 First invitation details:', rRec.invitations[0]);
         console.log('[Interactions] 🏢 Companies:', rRec.invitations.map(inv => inv.company_name || `${inv.first_name} ${inv.last_name}`));
       } else {
         console.warn('[Interactions] ⚠️ No invitations received - check if backend is returning mock data');
       }
-      
+
       setReceived(rRec.invitations || []);
       setSent(rSent.invitations || []);
       setViews(rViews || { totalViews: 0, monthlyViews: 0, views: [] });
-      
+
       // Emit event to notify dashboard to refresh metrics
       console.log('[Interactions] 📢 Emitting interactions:updated event');
       window.dispatchEvent(new CustomEvent('interactions:updated'));
@@ -77,11 +77,11 @@ const Interactions = () => {
     try {
       await respondInvitation(id, status);
       toast.show(`Invitation refusée`, 'success');
-      
+
       // Emit event to notify dashboard to refresh metrics (pending count will change)
       console.log('[Interactions] 📢 Emitting invitation:responded event');
       window.dispatchEvent(new CustomEvent('invitation:responded', { detail: { status } }));
-      
+
       // refresh lists
       await loadAll();
     } catch (err) {
@@ -92,15 +92,15 @@ const Interactions = () => {
 
   const confirmRespond = async () => {
     if (!selectedInvite) return;
-    
+
     try {
       await respondInvitation(selectedInvite.id, 'accepted', replyMessage);
       toast.show(`Invitation acceptée`, 'success');
       setShowAcceptModal(false);
-      
+
       // Emit event
       window.dispatchEvent(new CustomEvent('invitation:responded', { detail: { status: 'accepted' } }));
-      
+
       // Refresh
       await loadAll();
     } catch (err) {
@@ -114,9 +114,9 @@ const Interactions = () => {
       <div className="container mx-auto">
         <h1 className="text-2xl font-bold mb-4">Interactions</h1>
         <div className="flex gap-2 mb-6">
-          <button onClick={() => setActiveTab('received')} className={`px-4 py-2 rounded-md ${activeTab==='received' ? 'bg-purple-600 text-white' : 'bg-white border'}`}>Invitations reçues</button>
-          <button onClick={() => setActiveTab('sent')} className={`px-4 py-2 rounded-md ${activeTab==='sent' ? 'bg-purple-600 text-white' : 'bg-white border'}`}>Invitations envoyées</button>
-          <button onClick={() => setActiveTab('views')} className={`px-4 py-2 rounded-md ${activeTab==='views' ? 'bg-purple-600 text-white' : 'bg-white border'}`}>Entreprises qui ont consulté mon profil</button>
+          <button onClick={() => setActiveTab('received')} className={`px-4 py-2 rounded-md ${activeTab === 'received' ? 'bg-purple-600 text-white' : 'bg-white border'}`}>Invitations reçues</button>
+          <button onClick={() => setActiveTab('sent')} className={`px-4 py-2 rounded-md ${activeTab === 'sent' ? 'bg-purple-600 text-white' : 'bg-white border'}`}>Invitations envoyées</button>
+          <button onClick={() => setActiveTab('views')} className={`px-4 py-2 rounded-md ${activeTab === 'views' ? 'bg-purple-600 text-white' : 'bg-white border'}`}>Entreprises qui ont consulté mon profil</button>
         </div>
 
         {loading && <div className="text-gray-500">Chargement...</div>}
@@ -126,7 +126,7 @@ const Interactions = () => {
             {/* Debug Info (remove in production) */}
             {process.env.NODE_ENV === 'development' && (
               <div className="col-span-full bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs">
-                <strong>🔍 Debug Info:</strong> Invitations loaded: {received.length} | 
+                <strong>🔍 Debug Info:</strong> Invitations loaded: {received.length} |
                 Check browser console for detailed logs
               </div>
             )}
@@ -167,14 +167,14 @@ const Interactions = () => {
                     <div className="flex gap-2">
                       {inv.status === 'pending' && (
                         <>
-                          <button 
-                            onClick={() => handleRespond(inv.id, 'accepted')} 
+                          <button
+                            onClick={() => handleRespond(inv.id, 'accepted')}
                             className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
                           >
                             ✓ Accepter
                           </button>
-                          <button 
-                            onClick={() => handleRespond(inv.id, 'rejected')} 
+                          <button
+                            onClick={() => handleRespond(inv.id, 'rejected')}
                             className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
                           >
                             ✗ Refuser
@@ -189,32 +189,33 @@ const Interactions = () => {
                           <button
                             onClick={async () => {
                               try {
-                                // Explicit payload mapping as requested
-                                const payload = { 
-                                  trainer_id: inv.receiver_id,
-                                  company_id: inv.sender_id
+                                // Use company_id from invitation if available (new format)
+                                // Otherwise fallback to sender_id (user_id) which backend will resolve
+                                const payload = {
+                                  company_id: inv.company_id || inv.sender_id
                                 };
-                                
+
                                 console.log('[Interactions] Init Payload:', payload);
+                                console.log('[Interactions] Using company_id:', inv.company_id, 'or sender_id:', inv.sender_id);
 
                                 // Safety check
-                                if (!payload.trainer_id || !payload.company_id) {
-                                  console.error('[Interactions] Missing IDs:', payload);
-                                  toast.show("Erreur: Impossible d'identifier les interlocuteurs", "error");
+                                if (!payload.company_id) {
+                                  console.error('[Interactions] Missing company ID:', payload);
+                                  toast.show("Erreur: Impossible d'identifier l'entreprise", "error");
                                   return;
                                 }
 
                                 const response = await chatAPI.initConversation(payload);
                                 console.log('[Interactions] Init success:', response.data);
-                                
+
                                 const finalCompanyId = response.data.conversation?.company_id;
-                                
+
                                 if (finalCompanyId) {
                                   navigate('/chat', { state: { companyId: finalCompanyId } });
                                 } else {
                                   throw new Error("No company_id returned in conversation");
                                 }
-                                
+
                               } catch (e) {
                                 console.error("[Interactions] Chat initialization failed", e);
                                 const errorMsg = e.response?.data?.error || "Impossible d'ouvrir le chat";
@@ -288,7 +289,7 @@ const Interactions = () => {
                     <div>
                       <div className="font-semibold">
                         {v.viewerType === 'company' && v.companyId ? (
-                          <Link 
+                          <Link
                             to={`/company/${v.companyId}`}
                             className="text-indigo-600 hover:text-indigo-800 hover:underline transition-colors"
                           >
@@ -317,7 +318,7 @@ const Interactions = () => {
             <p className="text-gray-600 mb-4">
               Vous allez accepter l'invitation de <strong>{selectedInvite?.company_name || 'cette entreprise'}</strong>.
             </p>
-            
+
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Envoyer un message de réponse (recommandé)
@@ -329,7 +330,7 @@ const Interactions = () => {
                 onChange={(e) => setReplyMessage(e.target.value)}
               />
             </div>
-            
+
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setShowAcceptModal(false)}
