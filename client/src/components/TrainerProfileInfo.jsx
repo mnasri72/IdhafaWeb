@@ -86,7 +86,11 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
     try {
       const response = await api.get('/trainings/categories/all');
       if (response.data.categories) {
-        setCategories(response.data.categories);
+        // Deduplicate categories by name
+        const uniqueCategories = Array.from(
+          new Map(response.data.categories.map(item => [item.name, item])).values()
+        );
+        setCategories(uniqueCategories);
       }
     } catch (error) {
       console.error('Failed to fetch categories:', error);
