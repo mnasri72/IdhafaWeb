@@ -356,7 +356,7 @@ router.get('/', async (req, res) => {
 // Get training categories (public)
 router.get('/categories/all', async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM training_categories ORDER BY name');
+    const result = await pool.query('SELECT DISTINCT ON (name) * FROM training_categories ORDER BY name');
     res.json({ categories: result.rows });
   } catch (error) {
     console.error('Get categories error:', error);

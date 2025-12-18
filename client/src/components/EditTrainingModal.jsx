@@ -56,7 +56,10 @@ const EditTrainingModal = ({ training, onClose, onSave }) => {
     const fetchCategories = async () => {
         try {
             const response = await api.get('/trainings/categories/all');
-            setCategories(response.data.categories);
+            const uniqueCategories = Array.from(
+                new Map(response.data.categories.map(item => [item.name, item])).values()
+            );
+            setCategories(uniqueCategories);
         } catch (error) {
             console.error('Error fetching categories:', error);
         }
