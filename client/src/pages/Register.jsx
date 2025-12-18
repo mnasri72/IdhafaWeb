@@ -780,6 +780,7 @@ const Register = () => {
                       )}
                     </div>
                     {errors.phone && <p className="text-red-600 text-sm mt-1">{errors.phone}</p>}
+                    {errors.whatsappOTP && <p className="text-red-600 text-sm mt-1 font-medium">⚠️ {errors.whatsappOTP}</p>}
                   </div>
 
                   {/* WhatsApp OTP Input */}
@@ -1072,6 +1073,7 @@ const Register = () => {
                         )}
                       </div>
                       {errors.phone && <p className="text-red-600 text-sm mt-1">{errors.phone}</p>}
+                      {errors.whatsappOTP && <p className="text-red-600 text-sm mt-1 font-medium">⚠️ {errors.whatsappOTP}</p>}
                       <p className="text-xs text-gray-500 mt-1">Un code OTP sera envoyé via WhatsApp</p>
                     </div>
 
@@ -1301,6 +1303,7 @@ const Register = () => {
                     )}
                   </div>
                   {errors.phone2 && <p className="text-red-600 text-sm mt-1">{errors.phone2}</p>}
+                  {errors.whatsappOTP && <p className="text-red-600 text-sm mt-1 font-medium">⚠️ {errors.whatsappOTP}</p>}
                   <p className="text-xs text-gray-500 mt-1">Un code OTP sera envoyé via WhatsApp</p>
                 </div>
 

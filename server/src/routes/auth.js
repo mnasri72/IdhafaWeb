@@ -54,6 +54,17 @@ router.post('/register',
       }
       console.log('User does not exist, proceeding');
 
+      // Check if phone number is already registered (unique phone enforcement)
+      if (phone && phone.trim()) {
+        console.log('Checking if phone number is already registered:', phone);
+        const phoneExists = await pool.query('SELECT id FROM users WHERE phone = $1', [phone.trim()]);
+        if (phoneExists.rows.length > 0) {
+          console.log('Phone number already registered for user ID:', phoneExists.rows[0].id);
+          return res.status(400).json({ error: 'Ce numéro de téléphone est déjà utilisé pour un autre compte' });
+        }
+        console.log('Phone number not registered, proceeding');
+      }
+
       // Validate field lengths before database operations
       const fieldValidations = [
         { field: 'firstName', value: firstName, max: 100 },
@@ -601,6 +612,15 @@ router.post('/send-whatsapp-otp', async (req, res) => {
     const cleanPhone = phone.replace(/[\s-]/g, '');
     if (!phoneRegex.test(cleanPhone)) {
       return res.status(400).json({ error: 'Numéro de téléphone invalide' });
+    }
+
+    // Check if phone number is already registered to another user
+    const phoneExists = await pool.query('SELECT id FROM users WHERE phone = $1', [cleanPhone]);
+    if (phoneExists.rows.length > 0) {
+      console.log('Phone number already registered:', cleanPhone);
+      return res.status(400).json({
+        error: 'Ce numéro de téléphone est déjà utilisé pour un autre compte. Veuillez utiliser un autre numéro.'
+      });
     }
 
     const result = await sendWhatsAppOTP(phone);
