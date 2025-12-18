@@ -719,6 +719,7 @@ const Register = () => {
                       )}
                     </div>
                     {errors.email && <p className="text-red-600 text-sm mt-1">{errors.email}</p>}
+                    {errors.verificationCode && <p className="text-red-600 text-sm mt-1 font-medium">⚠️ {errors.verificationCode}</p>}
                   </div>
 
                   {/* Email OTP Input */}
@@ -1043,6 +1044,7 @@ const Register = () => {
                       />
                       <p className="text-xs text-gray-500 mt-1">Un code de vérification sera envoyé à cet email</p>
                       {errors.email && <p className="text-red-600 text-sm mt-1">{errors.email}</p>}
+                      {errors.verificationCode && <p className="text-red-600 text-sm mt-1 font-medium">⚠️ {errors.verificationCode}</p>}
                     </div>
 
                     {/* Phone */}
@@ -1273,6 +1275,7 @@ const Register = () => {
                   />
                   <p className="text-xs text-gray-500 mt-1">Un code de vérification sera envoyé à cet email</p>
                   {errors.email2 && <p className="text-red-600 text-sm mt-1">{errors.email2}</p>}
+                  {errors.verificationCode && <p className="text-red-600 text-sm mt-1 font-medium">⚠️ {errors.verificationCode}</p>}
                 </div>
 
                 {/* Phone */}

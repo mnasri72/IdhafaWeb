@@ -483,7 +483,8 @@ router.post('/send-verification-code', async (req, res) => {
     // Validation: Check if email already exists
     const userExists = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
     if (userExists.rows.length > 0) {
-      return res.status(400).json({ error: 'Cet email est déjà utilisé' });
+      console.log('Email already registered:', email);
+      return res.status(400).json({ error: 'Cette Email est déjà utilisé pour un autre compte. Veuillez utiliser un autre Email.' });
     }
 
     // Call sendVerificationCode - may throw error if SMTP fails
