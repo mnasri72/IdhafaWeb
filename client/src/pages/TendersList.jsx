@@ -40,6 +40,14 @@ const TendersList = () => {
     fetchCategories();
     if (user) loadFavorites();
     if (user?.role === 'company') fetchCompanyCredits();
+
+    // Set accessDenied for non-company users (guest, trainer, student)
+    // They can see the page but not the content
+    if (!user || (user.role !== 'company' && user.role !== 'admin')) {
+      setAccessDenied(true);
+    } else {
+      setAccessDenied(false);
+    }
   }, [user]);
 
   const toast = useToast();
@@ -112,6 +120,14 @@ const TendersList = () => {
   };
 
   const fetchTenders = async () => {
+    // Don't fetch tenders for non-company users (they see restriction message)
+    if (!user || (user.role !== 'company' && user.role !== 'admin')) {
+      setLoading(false);
+      setAccessDenied(true);
+      setTenders([]);
+      return;
+    }
+
     setLoading(true);
     setAccessDenied(false);
     try {
@@ -461,12 +477,36 @@ const TendersList = () => {
                   Seules les entreprises abonnées peuvent consulter et soumettre des appels d'offres.
                 </p>
                 <div className="flex gap-4 justify-center flex-wrap">
-                  <a href="/register?role=company" className="px-10 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105">
-                    S'inscrire comme Entreprise
-                  </a>
-                  <a href="/login" className="px-10 py-4 bg-white text-emerald-600 border-2 border-emerald-600 rounded-2xl font-black text-lg hover:bg-emerald-50 transition-all">
-                    Se connecter
-                  </a>
+                  {/* Show different buttons based on login status */}
+                  {user ? (
+                    <>
+                      <p className="w-full text-gray-600 mb-4">
+                        Vous êtes connecté en tant que <strong className="text-emerald-600">{user.role === 'trainer' ? 'Formateur' : user.role}</strong>.
+                        Pour accéder à cette section, vous devez créer un compte Entreprise.
+                      </p>
+                      <button
+                        onClick={() => {
+                          localStorage.removeItem('token');
+                          window.location.href = '/register?role=company';
+                        }}
+                        className="px-10 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105"
+                      >
+                        Se déconnecter et s'inscrire comme Entreprise
+                      </button>
+                      <a href="/" className="px-10 py-4 bg-white text-emerald-600 border-2 border-emerald-600 rounded-2xl font-black text-lg hover:bg-emerald-50 transition-all">
+                        Retour à l'accueil
+                      </a>
+                    </>
+                  ) : (
+                    <>
+                      <a href="/register?role=company" className="px-10 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105">
+                        S'inscrire comme Entreprise
+                      </a>
+                      <a href="/login" className="px-10 py-4 bg-white text-emerald-600 border-2 border-emerald-600 rounded-2xl font-black text-lg hover:bg-emerald-50 transition-all">
+                        Se connecter
+                      </a>
+                    </>
+                  )}
                 </div>
               </div>
             ) : loading ? (

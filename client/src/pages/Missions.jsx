@@ -31,6 +31,8 @@ const Missions = () => {
   const isCompany = user?.role === 'company';
   const isTrainer = user?.role === 'trainer';
   const isGuest = !user;
+  const isStudent = user?.role === 'student';
+  const hasAccess = isCompany || isTrainer || user?.role === 'admin';
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [editMissionId, setEditMissionId] = useState(null); // null = create, id = edit mode
   const [myMissions, setMyMissions] = useState([]); // Track user's own missions
@@ -41,17 +43,23 @@ const Missions = () => {
   });
 
   useEffect(() => {
-    fetchMissions(missionSource);
-    if (user && isCompany) {
-      fetchCompanyMissionCount();
-      fetchCompanyProfile();
-      fetchMyMissions();
+    // Only fetch missions for authorized users (company, trainer, admin)
+    if (hasAccess) {
+      fetchMissions(missionSource);
+      if (user && isCompany) {
+        fetchCompanyMissionCount();
+        fetchCompanyProfile();
+        fetchMyMissions();
+      }
+      if (user && isTrainer) {
+        fetchTrainerCredits();
+        fetchMyMissions();
+      }
+    } else {
+      // For guests/students, just stop loading
+      setLoading(false);
     }
-    if (user && isTrainer) {
-      fetchTrainerCredits();
-      fetchMyMissions();
-    }
-  }, [user, isCompany, isTrainer, missionSource]);
+  }, [user, isCompany, isTrainer, missionSource, hasAccess]);
 
   const fetchMissions = async (source = 'company') => {
     try {
@@ -291,6 +299,89 @@ const Missions = () => {
         <div className="text-center">
           <div className="w-20 h-20 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin mb-6 shadow-lg mx-auto"></div>
           <p className="text-gray-600 font-bold text-lg">Chargement des missions...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Access restriction for guests and students
+  if (!hasAccess) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-orange-50/30 to-amber-50/30">
+        {/* Hero Banner */}
+        <div className="relative bg-gradient-to-br from-orange-500 via-amber-600 to-orange-700 overflow-hidden">
+          <div className="container mx-auto px-4 py-16 md:py-24 relative z-10">
+            <div className="max-w-4xl mx-auto text-center">
+              <h1 className="text-4xl md:text-6xl font-black text-white mb-6 drop-shadow-lg">
+                🚀 Missions
+              </h1>
+              <p className="text-xl md:text-2xl text-white/90 font-medium">
+                Découvrez les opportunités de collaboration
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Restriction Message */}
+        <div className="container mx-auto px-4 py-12">
+          <div className="bg-white/80 backdrop-blur-xl border-2 border-orange-200 rounded-3xl p-12 text-center shadow-2xl max-w-3xl mx-auto">
+            <div className="w-24 h-24 bg-gradient-to-br from-orange-500 to-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-xl">
+              <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+            </div>
+            <h2 className="text-4xl font-black text-gray-900 mb-4">
+              Contenu Réservé
+            </h2>
+            <p className="text-gray-700 text-xl mb-8 leading-relaxed max-w-2xl mx-auto">
+              Les missions sont réservées aux <strong>Entreprises</strong> et <strong>Formateurs</strong>.<br />
+              Inscrivez-vous ou connectez-vous pour accéder à cette section.
+            </p>
+            <div className="flex gap-4 justify-center flex-wrap">
+              {/* Show different buttons based on login status */}
+              {user ? (
+                <>
+                  <p className="w-full text-gray-600 mb-4">
+                    Vous êtes connecté en tant que <strong className="text-orange-600">{user.role === 'student' ? 'Étudiant' : user.role}</strong>.
+                    Pour accéder à cette section, vous devez créer un compte Entreprise ou Formateur.
+                  </p>
+                  <button
+                    onClick={() => {
+                      localStorage.removeItem('token');
+                      window.location.href = '/register?role=company';
+                    }}
+                    className="px-10 py-4 bg-gradient-to-r from-orange-500 to-amber-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105"
+                  >
+                    Se déconnecter et s'inscrire comme Entreprise
+                  </button>
+                  <button
+                    onClick={() => {
+                      localStorage.removeItem('token');
+                      window.location.href = '/register?role=trainer';
+                    }}
+                    className="px-10 py-4 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105"
+                  >
+                    Se déconnecter et s'inscrire comme Formateur
+                  </button>
+                  <a href="/" className="px-10 py-4 bg-white text-orange-600 border-2 border-orange-600 rounded-2xl font-black text-lg hover:bg-orange-50 transition-all">
+                    Retour à l'accueil
+                  </a>
+                </>
+              ) : (
+                <>
+                  <a href="/register?role=company" className="px-10 py-4 bg-gradient-to-r from-orange-500 to-amber-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105">
+                    S'inscrire comme Entreprise
+                  </a>
+                  <a href="/register?role=trainer" className="px-10 py-4 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105">
+                    S'inscrire comme Formateur
+                  </a>
+                  <a href="/login" className="px-10 py-4 bg-white text-orange-600 border-2 border-orange-600 rounded-2xl font-black text-lg hover:bg-orange-50 transition-all">
+                    Se connecter
+                  </a>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     );

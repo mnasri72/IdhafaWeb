@@ -767,11 +767,10 @@ const AdminDashboard = () => {
                               <td className="px-4 py-3 text-sm">
                                 <div className="flex gap-2 items-center flex-wrap">
                                   <button
-                                    className={`text-xs px-2 py-1 rounded border-2 transition-colors font-semibold ${
-                                      user.is_blocked 
-                                        ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' 
+                                    className={`text-xs px-2 py-1 rounded border-2 transition-colors font-semibold ${user.is_blocked
+                                        ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
                                         : 'border-red-200 text-red-700 hover:bg-red-50'
-                                    }`}
+                                      }`}
                                     disabled={rowLoadingId === user.id}
                                     onClick={() => user.is_blocked ? onUnblockUser(user) : onBlockUser(user)}
                                   >
@@ -1077,12 +1076,35 @@ const AdminDashboard = () => {
                                   <span>👁️ {trainer.views || 0} vues</span>
                                 </div>
                               </div>
-                              <div className="flex gap-2 ml-4">
+                              <div className="flex gap-2 ml-4 flex-wrap">
                                 <button
                                   className="btn-secondary text-sm"
                                   onClick={() => openTrainerProfile(trainer)}
                                 >
                                   Voir Profil
+                                </button>
+                                <button
+                                  className={`px-3 py-1 rounded text-sm flex items-center gap-1 transition-colors ${trainer.is_featured
+                                      ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
+                                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                    }`}
+                                  onClick={async () => {
+                                    try {
+                                      setRowLoadingId(trainer.id);
+                                      const res = await trainersAPI.toggleFeatured(trainer.id);
+                                      toast.show(res.data.message || 'Statut mis à jour', 'success');
+                                      fetchTrainersPage(trainerPage, trainerSearch);
+                                    } catch (e) {
+                                      console.error(e);
+                                      toast.show('Erreur lors de la mise à jour', 'error');
+                                    } finally {
+                                      setRowLoadingId(null);
+                                    }
+                                  }}
+                                  disabled={rowLoadingId === trainer.id}
+                                  title={trainer.is_featured ? "Retirer de la vedette" : "Mettre en vedette"}
+                                >
+                                  {trainer.is_featured ? '⭐ En vedette' : '☆ Mettre en vedette'}
                                 </button>
                                 <button
                                   className="px-3 py-1 rounded bg-green-100 text-green-800 text-sm"

@@ -35,6 +35,12 @@ const TrainersList = () => {
   const [cities, setCities] = useState([]);
   const [categories, setCategories] = useState([]);
 
+  // Access control - only company, trainer, and admin can see content
+  const isCompany = user?.role === 'company';
+  const isTrainer = user?.role === 'trainer';
+  const isAdmin = user?.role === 'admin';
+  const hasAccess = isCompany || isTrainer || isAdmin;
+
   const [filters, setFilters] = useState({
     specialty: '',
     region: '',
@@ -43,7 +49,9 @@ const TrainersList = () => {
     years_experience: '',
     cv_type: '',
     professional_status: '',
-    availability: ''
+    availability: '',
+    featured: false,
+    new_trainers: false
   });
 
   const [pagination, setPagination] = useState({
@@ -55,19 +63,25 @@ const TrainersList = () => {
   const toast = useToast();
 
   useEffect(() => {
-    fetchCategories();
-    fetchCities();
-    fetchTrainers();
-    if (user && user.role === 'company') {
-      fetchCompanyLimits();
+    // Only fetch data for authorized users
+    if (hasAccess) {
+      fetchCategories();
+      fetchCities();
+      fetchTrainers();
+      if (user && user.role === 'company') {
+        fetchCompanyLimits();
+      }
+      if (user && user.role === 'trainer') {
+        fetchTrainerCredits();
+      }
+      if (user) {
+        loadFavorites();
+      }
+    } else {
+      // For guests/students, stop loading
+      setLoading(false);
     }
-    if (user && user.role === 'trainer') {
-      fetchTrainerCredits();
-    }
-    if (user) {
-      loadFavorites();
-    }
-  }, [filters, pagination.page, user]);
+  }, [filters, pagination.page, user, hasAccess]);
 
   useEffect(() => {
     const handler = () => {
@@ -295,6 +309,89 @@ const TrainersList = () => {
     return stars;
   };
 
+  // Access restriction for guests and students
+  if (!hasAccess) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/30">
+        {/* Hero Banner */}
+        <div className="relative bg-gradient-to-br from-blue-600 via-indigo-700 to-purple-800 overflow-hidden">
+          <div className="container mx-auto px-4 py-16 md:py-24 relative z-10">
+            <div className="max-w-4xl mx-auto text-center">
+              <h1 className="text-4xl md:text-6xl font-black text-white mb-6 drop-shadow-lg">
+                🎓 Formateurs
+              </h1>
+              <p className="text-xl md:text-2xl text-white/90 font-medium">
+                Découvrez les meilleurs formateurs certifiés
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Restriction Message */}
+        <div className="container mx-auto px-4 py-12">
+          <div className="bg-white/80 backdrop-blur-xl border-2 border-blue-200 rounded-3xl p-12 text-center shadow-2xl max-w-3xl mx-auto">
+            <div className="w-24 h-24 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-xl">
+              <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+            </div>
+            <h2 className="text-4xl font-black text-gray-900 mb-4">
+              Contenu Réservé
+            </h2>
+            <p className="text-gray-700 text-xl mb-8 leading-relaxed max-w-2xl mx-auto">
+              La liste des formateurs est réservée aux <strong>Entreprises</strong> et <strong>Formateurs</strong>.<br />
+              Inscrivez-vous ou connectez-vous pour accéder à cette section.
+            </p>
+            <div className="flex gap-4 justify-center flex-wrap">
+              {/* Show different buttons based on login status */}
+              {user ? (
+                <>
+                  <p className="w-full text-gray-600 mb-4">
+                    Vous êtes connecté en tant que <strong className="text-blue-600">{user.role === 'student' ? 'Étudiant' : user.role}</strong>.
+                    Pour accéder à cette section, vous devez créer un compte Entreprise ou Formateur.
+                  </p>
+                  <button
+                    onClick={() => {
+                      localStorage.removeItem('token');
+                      window.location.href = '/register?role=company';
+                    }}
+                    className="px-10 py-4 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105"
+                  >
+                    Se déconnecter et s'inscrire comme Entreprise
+                  </button>
+                  <button
+                    onClick={() => {
+                      localStorage.removeItem('token');
+                      window.location.href = '/register?role=trainer';
+                    }}
+                    className="px-10 py-4 bg-gradient-to-r from-purple-500 to-pink-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105"
+                  >
+                    Se déconnecter et s'inscrire comme Formateur
+                  </button>
+                  <a href="/" className="px-10 py-4 bg-white text-blue-600 border-2 border-blue-600 rounded-2xl font-black text-lg hover:bg-blue-50 transition-all">
+                    Retour à l'accueil
+                  </a>
+                </>
+              ) : (
+                <>
+                  <a href="/register?role=company" className="px-10 py-4 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105">
+                    S'inscrire comme Entreprise
+                  </a>
+                  <a href="/register?role=trainer" className="px-10 py-4 bg-gradient-to-r from-purple-500 to-pink-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105">
+                    S'inscrire comme Formateur
+                  </a>
+                  <a href="/login" className="px-10 py-4 bg-white text-blue-600 border-2 border-blue-600 rounded-2xl font-black text-lg hover:bg-blue-50 transition-all">
+                    Se connecter
+                  </a>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/30">
       {/* Animated Background */}
@@ -435,6 +532,47 @@ const TrainersList = () => {
 
       {/* Main Content */}
       <div className="container mx-auto px-4 py-12 relative z-10">
+        {/* Quick Filter Buttons */}
+        <div className="flex flex-wrap gap-3 mb-8">
+          <button
+            onClick={() => setFilters(prev => ({
+              ...prev,
+              featured: !prev.featured,
+              new_trainers: false  // Only one filter at a time
+            }))}
+            className={`px-6 py-3 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2 ${filters.featured
+                ? 'bg-gradient-to-r from-yellow-400 to-orange-500 text-white shadow-lg shadow-orange-500/30'
+                : 'bg-white/80 text-gray-700 border-2 border-yellow-400/50 hover:border-yellow-500'
+              }`}
+          >
+            <span>⭐</span>
+            <span>En vedette</span>
+          </button>
+          <button
+            onClick={() => setFilters(prev => ({
+              ...prev,
+              new_trainers: !prev.new_trainers,
+              featured: false  // Only one filter at a time
+            }))}
+            className={`px-6 py-3 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2 ${filters.new_trainers
+                ? 'bg-gradient-to-r from-green-400 to-emerald-500 text-white shadow-lg shadow-emerald-500/30'
+                : 'bg-white/80 text-gray-700 border-2 border-green-400/50 hover:border-green-500'
+              }`}
+          >
+            <span>🆕</span>
+            <span>Nouveaux Formateurs</span>
+          </button>
+          {(filters.featured || filters.new_trainers) && (
+            <button
+              onClick={() => setFilters(prev => ({ ...prev, featured: false, new_trainers: false }))}
+              className="px-6 py-3 rounded-2xl font-bold text-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all flex items-center gap-2"
+            >
+              <span>✕</span>
+              <span>Effacer filtre</span>
+            </button>
+          )}
+        </div>
+
         <div className="flex flex-col lg:flex-row gap-8">
 
           {/* Filters Sidebar */}

@@ -66,7 +66,8 @@ export const trainersAPI = {
   getSentInvitations: (params) => api.get('/trainers/invitations/sent', { params }),
   respondToInvitation: (id, status) => api.put(`/trainers/invitations/${id}/respond`, { status }),
   addReview: (id, rating, comment) => api.post(`/trainers/${id}/review`, { rating, comment }),
-  recordDownload: (trainerId, cvType) => api.post(`/trainers/${trainerId}/cv-download`, { cv_type: cvType })
+  recordDownload: (trainerId, cvType) => api.post(`/trainers/${trainerId}/cv-download`, { cv_type: cvType }),
+  toggleFeatured: (id) => api.put(`/trainers/${id}/toggle-featured`)
 };
 
 // Admin API
