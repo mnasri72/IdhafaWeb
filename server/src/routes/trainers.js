@@ -87,7 +87,7 @@ router.get('/', optionalAuthenticate, async (req, res) => {
 
     // Filter by professional_status
     if (professional_status && professional_status !== '') {
-      whereConditions.push(`t.social_status ILIKE $${paramIndex}`);
+      whereConditions.push(`t.professional_status ILIKE $${paramIndex}`);
       params.push(`%${professional_status}%`);
       paramIndex++;
     }

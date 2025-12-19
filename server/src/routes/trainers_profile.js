@@ -374,6 +374,7 @@ router.put('/profile', authenticate, async (req, res) => {
             address = $14,
             phone2 = $15,
             professional_status = $16,
+            social_status = $16,
             city = $17,
             updated_at = NOW()
         WHERE user_id = $18
@@ -403,8 +404,8 @@ router.put('/profile', authenticate, async (req, res) => {
     } else {
       // Create new trainer profile
       result = await pool.query(
-        `INSERT INTO trainers (user_id, hourly_rate, availability_status, availability_date, specialties, specialties_details, years_experience, domain_focus, domaine, certifications, bio, instagram, facebook, linkedin, whatsapp, address, phone2, professional_status, city, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6::JSONB, $7, $8, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW(), NOW())
+        `INSERT INTO trainers (user_id, hourly_rate, availability_status, availability_date, specialties, specialties_details, years_experience, domain_focus, domaine, certifications, bio, instagram, facebook, linkedin, whatsapp, address, phone2, professional_status, social_status, city, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6::JSONB, $7, $8, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17, $18, NOW(), NOW())
         RETURNING *`,
         [
           req.user.id,

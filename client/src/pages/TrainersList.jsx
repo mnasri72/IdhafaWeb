@@ -740,7 +740,7 @@ const TrainersList = () => {
                     <option value="En recherche active">En recherche active</option>
                     <option value="Freelance">Freelance</option>
                     <option value="Consultant">Consultant</option>
-                    <option value="Etudiant">Etudiant</option>
+                    <option value="Étudiant">Étudiant</option>
                     <option value="Retraité">Retraité</option>
                     <option value="Autre">Autre</option>
                   </select>

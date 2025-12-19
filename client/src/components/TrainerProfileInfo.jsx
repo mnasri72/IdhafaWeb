@@ -73,7 +73,7 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
     'En recherche active',
     'Freelance',
     'Consultant',
-    'Etudiant',
+    'Étudiant',
     'Retraité',
     'Autre'
   ];
