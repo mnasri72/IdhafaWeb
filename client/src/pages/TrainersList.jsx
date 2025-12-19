@@ -233,7 +233,8 @@ const TrainersList = () => {
   const resetFilters = () => {
     setFilters({
       specialty: '', region: '', search: '',
-      category: '', years_experience: '', cv_type: '', professional_status: '', availability: ''
+      category: '', years_experience: '', cv_type: '', professional_status: '', availability: '',
+      featured: false, new_trainers: false
     });
     setPagination(prev => ({ ...prev, page: 1 }));
   };
@@ -535,11 +536,14 @@ const TrainersList = () => {
         {/* Quick Filter Buttons */}
         <div className="flex flex-wrap gap-3 mb-8">
           <button
-            onClick={() => setFilters(prev => ({
-              ...prev,
-              featured: !prev.featured,
-              new_trainers: false  // Only one filter at a time
-            }))}
+            onClick={() => {
+              setFilters(prev => ({
+                ...prev,
+                featured: !prev.featured,
+                new_trainers: false  // Only one filter at a time
+              }));
+              setPagination(prev => ({ ...prev, page: 1 }));
+            }}
             className={`px-6 py-3 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2 ${filters.featured
                 ? 'bg-gradient-to-r from-yellow-400 to-orange-500 text-white shadow-lg shadow-orange-500/30'
                 : 'bg-white/80 text-gray-700 border-2 border-yellow-400/50 hover:border-yellow-500'
@@ -549,11 +553,14 @@ const TrainersList = () => {
             <span>En vedette</span>
           </button>
           <button
-            onClick={() => setFilters(prev => ({
-              ...prev,
-              new_trainers: !prev.new_trainers,
-              featured: false  // Only one filter at a time
-            }))}
+            onClick={() => {
+              setFilters(prev => ({
+                ...prev,
+                new_trainers: !prev.new_trainers,
+                featured: false  // Only one filter at a time
+              }));
+              setPagination(prev => ({ ...prev, page: 1 }));
+            }}
             className={`px-6 py-3 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2 ${filters.new_trainers
                 ? 'bg-gradient-to-r from-green-400 to-emerald-500 text-white shadow-lg shadow-emerald-500/30'
                 : 'bg-white/80 text-gray-700 border-2 border-green-400/50 hover:border-green-500'
@@ -564,7 +571,10 @@ const TrainersList = () => {
           </button>
           {(filters.featured || filters.new_trainers) && (
             <button
-              onClick={() => setFilters(prev => ({ ...prev, featured: false, new_trainers: false }))}
+              onClick={() => {
+                setFilters(prev => ({ ...prev, featured: false, new_trainers: false }));
+                setPagination(prev => ({ ...prev, page: 1 }));
+              }}
               className="px-6 py-3 rounded-2xl font-bold text-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all flex items-center gap-2"
             >
               <span>✕</span>
@@ -704,9 +714,10 @@ const TrainersList = () => {
                     value={filters.cv_type}
                     onChange={(e) => handleFilterChange('cv_type', e.target.value)}
                   >
-                    <option value="all">Les deux (Malek & Standard)</option>
+                    <option value="">Tout</option>
                     <option value="malek">Malek</option>
                     <option value="standard">Standard</option>
+                    <option value="both">Les deux (Malek & Standard)</option>
                   </select>
                 </div>
 

@@ -209,6 +209,7 @@ const TrainingCatalog = () => {
       orderFormat: '',
       filter: ''
     });
+    setPagination(prev => ({ ...prev, page: 1 }));
   };
 
   const getLevelBadge = (level) => {

@@ -308,9 +308,9 @@ router.get('/', async (req, res) => {
       paramCount++;
     }
 
-    if (search) {
+    if (search && search.trim()) {
       query += ` AND (t.title ILIKE $${paramCount} OR t.description ILIKE $${paramCount})`;
-      params.push(`%${search}%`);
+      params.push(`%${search.trim()}%`);
       paramCount++;
     }
 

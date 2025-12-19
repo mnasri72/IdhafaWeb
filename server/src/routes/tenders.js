@@ -38,9 +38,9 @@ router.get('/public/list', optionalAuthenticate, async (req, res) => {
       paramCount++;
     }
 
-    if (search) {
+    if (search && search.trim()) {
       query += ` AND (t.title ILIKE $${paramCount} OR t.description ILIKE $${paramCount})`;
-      params.push(`%${search}%`);
+      params.push(`%${search.trim()}%`);
       paramCount++;
     }
 
@@ -102,9 +102,9 @@ router.get('/', authenticate, async (req, res) => {
       paramCount++;
     }
 
-    if (search) {
+    if (search && search.trim()) {
       query += ` AND (t.title ILIKE $${paramCount} OR t.description ILIKE $${paramCount})`;
-      params.push(`%${search}%`);
+      params.push(`%${search.trim()}%`);
       paramCount++;
     }
 

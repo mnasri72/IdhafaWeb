@@ -58,8 +58,8 @@ router.get('/', optionalAuthenticate, async (req, res) => {
 
     // Filter by category (using domain)
     if (category && category.trim()) {
-      whereConditions.push(`t.domaine ILIKE $${paramIndex}`);
-      params.push(`%${category}%`);
+      whereConditions.push(`(t.domaine ILIKE $${paramIndex} OR t.domain_focus ILIKE $${paramIndex})`);
+      params.push(`%${category.trim()}%`);
       paramIndex++;
     }
 
@@ -72,10 +72,17 @@ router.get('/', optionalAuthenticate, async (req, res) => {
     }
 
     // Filter by cv_type
-    if (cv_type && cv_type !== 'all' && cv_type !== '') {
-      whereConditions.push(`t.cv_type ILIKE $${paramIndex}`);
-      params.push(`%${cv_type}%`);
-      paramIndex++;
+    if (cv_type && cv_type !== '') {
+      const hasMalek = `(t.cv_malek_url IS NOT NULL OR t.has_cv_malek = TRUE OR EXISTS (SELECT 1 FROM trainer_documents td WHERE td.trainer_id = t.id AND td.type = 'cv_malek'))`;
+      const hasStandard = `(t.cv_url IS NOT NULL OR EXISTS (SELECT 1 FROM trainer_documents td WHERE td.trainer_id = t.id AND td.type = 'cv_standard'))`;
+
+      if (cv_type === 'malek') {
+        whereConditions.push(hasMalek);
+      } else if (cv_type === 'standard') {
+        whereConditions.push(hasStandard);
+      } else if (cv_type === 'both' || cv_type === 'all') {
+        whereConditions.push(`${hasMalek} AND ${hasStandard}`);
+      }
     }
 
     // Filter by professional_status
@@ -126,7 +133,6 @@ router.get('/', optionalAuthenticate, async (req, res) => {
     const totalCount = parseInt(countResult.rows[0].total);
     const totalPages = Math.ceil(totalCount / limitNum);
 
-    // Fetch trainers with pagination (HEAD structure + Develop columns)
     // Fetch trainers with pagination (HEAD structure + Develop columns)
     const query = `
       SELECT 

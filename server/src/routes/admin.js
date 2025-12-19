@@ -202,9 +202,9 @@ router.get('/users', authenticate, requireAdmin, async (req, res) => {
     let paramIdx = 1;
 
     let where = 'WHERE 1=1';
-    if (search) {
+    if (search && search.trim()) {
       where += ` AND (email ILIKE $${paramIdx} OR first_name ILIKE $${paramIdx} OR last_name ILIKE $${paramIdx})`;
-      params.push(`%${search}%`);
+      params.push(`%${search.trim()}%`);
       paramIdx++;
     }
 
@@ -509,9 +509,9 @@ router.get('/payments', authenticate, requireAdmin, async (req, res) => {
     }
 
     // Search filter (by company name, email, or order reference)
-    if (search) {
+    if (search && search.trim()) {
       where += ` AND (company_name ILIKE $${paramIdx} OR user_email ILIKE $${paramIdx} OR order_reference ILIKE $${paramIdx} OR payer_name ILIKE $${paramIdx})`;
-      params.push(`%${search}%`);
+      params.push(`%${search.trim()}%`);
       paramIdx++;
     }
 
@@ -562,9 +562,9 @@ router.get('/payments', authenticate, requireAdmin, async (req, res) => {
       statsParamIdx++;
     }
 
-    if (search) {
+    if (search && search.trim()) {
       statsWhere += ` AND (company_name ILIKE $${statsParamIdx} OR user_email ILIKE $${statsParamIdx} OR order_reference ILIKE $${statsParamIdx} OR payer_name ILIKE $${statsParamIdx})`;
-      statsParams.push(`%${search}%`);
+      statsParams.push(`%${search.trim()}%`);
       statsParamIdx++;
     }
 
@@ -652,12 +652,12 @@ router.get('/quotation-requests', authenticate, requireAdmin, async (req, res) =
     const params = [];
     let paramCount = 1;
 
-    if (search) {
+    if (search && search.trim()) {
       query += ` AND (user_email ILIKE $${paramCount} 
                      OR user_first_name ILIKE $${paramCount} 
                      OR user_last_name ILIKE $${paramCount}
                      OR training_title ILIKE $${paramCount})`;
-      params.push(`%${search}%`);
+      params.push(`%${search.trim()}%`);
       paramCount++;
     }
 

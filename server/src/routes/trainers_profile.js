@@ -364,6 +364,7 @@ router.put('/profile', authenticate, async (req, res) => {
             specialties_details = $5::JSONB,
             years_experience = $6,
             domain_focus = $7,
+            domaine = $7,
             certifications = $8,
             bio = $9,
             instagram = $10,
@@ -402,8 +403,8 @@ router.put('/profile', authenticate, async (req, res) => {
     } else {
       // Create new trainer profile
       result = await pool.query(
-        `INSERT INTO trainers (user_id, hourly_rate, availability_status, availability_date, specialties, specialties_details, years_experience, domain_focus, certifications, bio, instagram, facebook, linkedin, whatsapp, address, phone2, professional_status, city, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6::JSONB, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW(), NOW())
+        `INSERT INTO trainers (user_id, hourly_rate, availability_status, availability_date, specialties, specialties_details, years_experience, domain_focus, domaine, certifications, bio, instagram, facebook, linkedin, whatsapp, address, phone2, professional_status, city, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6::JSONB, $7, $8, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW(), NOW())
         RETURNING *`,
         [
           req.user.id,
@@ -478,6 +479,7 @@ router.put('/profile/info', authenticate, async (req, res) => {
        SET bio = COALESCE($1, bio),
       years_experience = COALESCE($2, years_experience),
       domain_focus = COALESCE($3, domain_focus),
+      domaine = COALESCE($3, domaine),
       certifications = COALESCE($4, certifications),
       updated_at = NOW()
        WHERE user_id = $5

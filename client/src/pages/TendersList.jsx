@@ -446,20 +446,20 @@ const TendersList = () => {
           <div className="flex-1">
             {/* Search Bar */}
             <div className="bg-white/80 backdrop-blur-xl p-5 rounded-3xl shadow-xl border border-emerald-100/50 mb-8">
-              <div className="relative z-10">
-                <AutocompleteInput
-                  value={filters.search}
-                  onChange={(value) => handleFilterChange('search', value)}
-                  suggestions={searchSuggestions}
-                  placeholder="Rechercher par mot-clé..."
-                  className="w-full px-6 py-4 bg-gray-50/80 border-2 border-gray-200 rounded-2xl focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 outline-none transition-all pl-14 font-medium text-gray-700"
-                  icon={
-                    <svg className="w-6 h-6 text-emerald-500 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                    </svg>
-                  }
-                />
-              </div>
+            <form onSubmit={(e) => e.preventDefault()} className="relative z-10">
+              <AutocompleteInput
+                value={filters.search}
+                onChange={(value) => handleFilterChange('search', value)}
+                suggestions={searchSuggestions}
+                placeholder="Rechercher par mot-clé..."
+                className="w-full px-6 py-4 bg-gray-50/80 border-2 border-gray-200 rounded-2xl focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 outline-none transition-all pl-14 font-medium text-gray-700"
+                icon={
+                  <svg className="w-6 h-6 text-emerald-500 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                }
+              />
+            </form>
             </div>
 
             {/* Access Denied Banner */}

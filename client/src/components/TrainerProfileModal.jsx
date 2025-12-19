@@ -407,7 +407,7 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                           </div>
                           <div>
                             <p className="text-xs text-slate-500 font-medium uppercase">Spécialisation</p>
-                            <p className="font-semibold text-slate-900">{privacySettings.showDomainFocus !== false ? trainerData.domain_focus : '•••••'}</p>
+                            <p className="font-semibold text-slate-900">{privacySettings.showDomainFocus !== false ? (trainerData.domain_focus || trainerData.domaine) : '•••••'}</p>
                           </div>
                         </div>
                       )}
