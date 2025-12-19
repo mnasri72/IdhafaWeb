@@ -442,7 +442,7 @@ const TrainingCatalog = () => {
           <div className="flex-1">
             {/* Search Bar & View Toggle */}
             <div className="relative z-50 bg-white/80 backdrop-blur-xl p-5 rounded-3xl shadow-xl border border-purple-100/50 mb-8 flex flex-col sm:flex-row gap-4 items-center">
-              <div className="flex-1 w-full relative">
+              <form onSubmit={(e) => e.preventDefault()} className="flex-1 w-full relative">
                 <AutocompleteInput
                   value={filters.search}
                   onChange={(value) => handleFilterChange('search', value)}
@@ -455,7 +455,7 @@ const TrainingCatalog = () => {
                     </svg>
                   }
                 />
-              </div>
+              </form>
               <div className="flex bg-gray-100 p-2 rounded-2xl gap-1 shadow-inner">
                 <button
                   onClick={() => setViewMode('grid')}

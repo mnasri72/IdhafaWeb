@@ -87,10 +87,12 @@ router.get('/', optionalAuthenticate, async (req, res) => {
       whereConditions.push(`(
         u.first_name ILIKE $${paramIndex} OR 
         u.last_name ILIKE $${paramIndex} OR 
+        (u.first_name || ' ' || u.last_name) ILIKE $${paramIndex} OR
+        (u.last_name || ' ' || u.first_name) ILIKE $${paramIndex} OR
         t.domaine ILIKE $${paramIndex} OR
         array_to_string(t.specialties, ' ') ILIKE $${paramIndex}
       )`);
-      const searchTerm = `%${search}%`;
+      const searchTerm = `%${search.trim()}%`;
       params.push(searchTerm);
       paramIndex++;
     }

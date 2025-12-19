@@ -1,0 +1,41 @@
+--- Fetching ALL Trainers (Baseline) ---
+Total Trainers: 7
+
+Testing Search (First Name) | Param: search = "Samir"
+   Found: 1
+   ✅ API responded with data.
+   ✅ All returned items match the filter criterion.
+
+Testing Region (City) | Param: region = "Kasserine"
+   Found: 1
+   ✅ API responded with data.
+   ✅ All returned items match the filter criterion.
+
+Testing Category (Domaine) | Param: category = "Informatique"
+   Found: 1
+   ✅ API responded with data.
+   ✅ All returned items match the filter criterion.
+
+Testing Specialty | Param: specialty = "nodejs"
+   Found: 1
+   ✅ API responded with data.
+   ✅ All returned items match the filter criterion.
+
+⚠️  Skipping CV Type - Could not find a valid sample value in DB.
+
+⚠️  Skipping Professional Status - Could not find a valid sample value in DB.
+
+Testing Experience (3-5) | Param: years_experience = "3-5"
+   Found: 1
+   ✅ API responded with data.
+   ✅ All returned items match the filter criterion.
+
+Testing Availability (available) | Param: availability = "available"
+   Found: 7
+   ✅ API responded with data.
+   ❌ FOUND ITEMS NOT MATCHING FILTER!
+   Example mismatch: ID 2, Name: Fatma, Value: {"id":2,"user_id":3,"specialties":["Python","Data Science","Machine Learning","TensorFlow"],"domaine":null,"mots_cles":null,"cv_url":null,"cv_malek_url":null,"badge_malek_url":null,"photo_url":null,"has_cv_malek":false,"hourly_rate":"215.32","availability_status":"busy","available_from":null,"intervention_count":42,"rating":4.9,"total_reviews":0,"created_at":"2025-11-22T19:54:57.316Z","civilite":null,"date_of_birth":null,"address":null,"city":null,"mobile_phone":null,"website":null,"vehicled":null,"professional_address":null,"social_status":null,"competencies":[],"keywords":[],"show_competencies":true,"show_keywords":true,"social_media":{},"mobility":{},"daily_rate":null,"custom_offers":null,"show_pricing_publicly":false,"cv_downloads":0,"years_experience":null,"domain_focus":null,"certifications":null,"bio":null,"instagram":"test_insta","facebook":null,"linkedin":null,"whatsapp":"123456","phone2":null,"phone":"+216 22 456 789","availability_date":null,"updated_at":"2025-11-27T14:30:35.132Z","cin":null,"specialties_details":[{"name":"Python","visible":true},{"name":"Data Science","visible":true},{"name":"Machine Learning","visible":true},{"name":"TensorFlow","visible":true}],"professional_status":null,"cv_type":null,"availability_dates":[],"documents":[],"credits":0,"first_name":"Fatma","last_name":"Ben Ali","email":"fatma.ben@example.com","member_since":"2025-11-22T19:54:57.316Z","show_email":null,"show_phone":null,"show_photo":null,"show_rating":null,"show_availability":null,"row_num":"2","isBlurred":false,"canUnlock":false}
+
+--- Combined Filter Test ---
+Testing Category "Informatique" + Region "Kasserine"
+Found: 0

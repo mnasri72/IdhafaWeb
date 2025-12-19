@@ -59,8 +59,10 @@ const AutocompleteInput = ({
       setActiveSuggestionIndex(prev => prev > 0 ? prev - 1 : 0);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (filteredSuggestions[activeSuggestionIndex]) {
+      if (showSuggestions && filteredSuggestions[activeSuggestionIndex]) {
         handleClick(filteredSuggestions[activeSuggestionIndex]);
+      } else {
+        setShowSuggestions(false);
       }
     } else if (e.key === 'Escape') {
       setShowSuggestions(false);

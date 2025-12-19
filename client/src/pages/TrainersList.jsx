@@ -459,7 +459,7 @@ const TrainersList = () => {
 
               <div className="space-y-6">
                 {/* Search Filter */}
-                <div>
+                <form onSubmit={(e) => e.preventDefault()}>
                   <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
                     <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
                       <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
@@ -473,7 +473,7 @@ const TrainersList = () => {
                     placeholder="Nom du formateur..."
                     className="w-full px-4 py-3 bg-gray-50/80 border-2 border-gray-200 rounded-xl text-gray-700 font-medium focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all outline-none hover:border-blue-300"
                   />
-                </div>
+                </form>
 
                 {/* Category Filter */}
                 <div>
@@ -624,7 +624,7 @@ const TrainersList = () => {
           <div className="flex-1">
             {/* Search Bar & View Toggle */}
             <div className="bg-white/80 backdrop-blur-xl p-5 rounded-3xl shadow-xl border border-blue-100/50 mb-8 flex flex-col sm:flex-row gap-4 items-center relative z-30">
-              <div className="flex-1 w-full relative">
+              <form onSubmit={(e) => e.preventDefault()} className="flex-1 w-full relative">
                 <AutocompleteInput
                   value={filters.search}
                   onChange={(value) => handleFilterChange('search', value)}
@@ -637,7 +637,7 @@ const TrainersList = () => {
                     </svg>
                   }
                 />
-              </div>
+              </form>
               <div className="flex bg-gray-100 p-2 rounded-2xl gap-1 shadow-inner">
                 <button
                   onClick={() => setViewMode('grid')}
