@@ -542,15 +542,16 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-3">
-                    <span className={`px-4 py-2 rounded-full font-semibold ${formData.availability === 'available'
+                    <span className={`px-4 py-2 rounded-full font-semibold ${formData.availability === 'Disponible' || formData.availability === 'available'
                       ? 'bg-green-100 text-green-700'
-                      : formData.availability === 'busy'
+                      : formData.availability === 'Partiellement défini' || formData.availability === 'busy'
                         ? 'bg-orange-100 text-orange-700'
                         : 'bg-gray-100 text-gray-700'
                       }`}>
-                      {formData.availability === 'available' ? '✅ Disponible' :
-                        formData.availability === 'busy' ? '⏳ Occupé' :
-                          '❌ Indisponible'}
+                      {formData.availability === 'Disponible' || formData.availability === 'available' ? '✅ Disponible' :
+                        formData.availability === 'Partiellement défini' || formData.availability === 'busy' ? '⏳ Partiellement défini' :
+                          formData.availability === 'Indisponible' || formData.availability === 'unavailable' ? '❌ Indisponible' :
+                            '⚪ Indéfini'}
                     </span>
                   </div>
                 </div>

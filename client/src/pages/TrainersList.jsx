@@ -760,9 +760,10 @@ const TrainersList = () => {
                     onChange={(e) => handleFilterChange('availability', e.target.value)}
                   >
                     <option value="">Tout</option>
-                    <option value="disponible">Disponible</option>
-                    <option value="indisponible">Indisponible</option>
-                    <option value="occupé">Occupé</option>
+                    <option value="Disponible">Disponible</option>
+                    <option value="Indisponible">Indisponible</option>
+                    <option value="Indéfini">Indéfini</option>
+                    <option value="Partiellement défini">Partiellement défini</option>
                   </select>
                 </div>
               </div>
@@ -957,38 +958,38 @@ const TrainersList = () => {
                               {/* Availability Status */}
                               {trainer.availability_status && (
                                 <div className="flex items-center gap-3 text-sm">
-                                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${trainer.availability_status === 'available'
+                                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${trainer.availability_status === 'Disponible' || trainer.availability_status === 'available'
                                     ? 'bg-emerald-100'
-                                    : trainer.availability_status === 'unavailable'
+                                    : trainer.availability_status === 'Indisponible' || trainer.availability_status === 'unavailable'
                                       ? 'bg-rose-100'
-                                      : trainer.availability_status === 'busy'
+                                      : trainer.availability_status === 'Partiellement défini' || trainer.availability_status === 'busy'
                                         ? 'bg-amber-100'
                                         : 'bg-slate-100'
                                     }`}>
-                                    <span className={`text-lg ${trainer.availability_status === 'available'
+                                    <span className={`text-lg ${trainer.availability_status === 'Disponible' || trainer.availability_status === 'available'
                                       ? 'text-emerald-600'
-                                      : trainer.availability_status === 'unavailable'
+                                      : trainer.availability_status === 'Indisponible' || trainer.availability_status === 'unavailable'
                                         ? 'text-rose-600'
-                                        : trainer.availability_status === 'busy'
+                                        : trainer.availability_status === 'Partiellement défini' || trainer.availability_status === 'busy'
                                           ? 'text-amber-600'
                                           : 'text-slate-600'
                                       }`}>
-                                      {trainer.availability_status === 'available' ? '●' :
-                                        trainer.availability_status === 'unavailable' ? '○' :
-                                          trainer.availability_status === 'busy' ? '◍' : '○'}
+                                      {trainer.availability_status === 'Disponible' || trainer.availability_status === 'available' ? '●' :
+                                        trainer.availability_status === 'Indisponible' || trainer.availability_status === 'unavailable' ? '○' :
+                                          trainer.availability_status === 'Partiellement défini' || trainer.availability_status === 'busy' ? '◍' : '○'}
                                     </span>
                                   </div>
-                                  <span className={`font-semibold ${trainer.availability_status === 'available'
+                                  <span className={`font-semibold ${trainer.availability_status === 'Disponible' || trainer.availability_status === 'available'
                                     ? 'text-emerald-700'
-                                    : trainer.availability_status === 'unavailable'
+                                    : trainer.availability_status === 'Indisponible' || trainer.availability_status === 'unavailable'
                                       ? 'text-rose-700'
-                                      : trainer.availability_status === 'busy'
+                                      : trainer.availability_status === 'Partiellement défini' || trainer.availability_status === 'busy'
                                         ? 'text-amber-700'
                                         : 'text-slate-600'
                                     }`}>
-                                    {trainer.availability_status === 'available' ? 'Disponible' :
-                                      trainer.availability_status === 'unavailable' ? 'Non disponible' :
-                                        trainer.availability_status === 'busy' ? 'Partiellement disponible' : 'Disponibilité non définie'}
+                                    {trainer.availability_status === 'Disponible' || trainer.availability_status === 'available' ? 'Disponible' :
+                                      trainer.availability_status === 'Indisponible' || trainer.availability_status === 'unavailable' ? 'Indisponible' :
+                                        trainer.availability_status === 'Partiellement défini' || trainer.availability_status === 'busy' ? 'Partiellement défini' : 'Disponibilité non définie'}
                                   </span>
                                 </div>
                               )}

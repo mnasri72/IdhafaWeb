@@ -301,18 +301,18 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                       </div>
                     )}
                     {(privacySettings.showAvailability !== false && trainerData.availability_status) && (
-                      <span className={`px-3 py-1 rounded-full border ${trainerData.availability_status === 'available'
+                      <span className={`px-3 py-1 rounded-full border ${trainerData.availability_status === 'Disponible' || trainerData.availability_status === 'available'
                           ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-100'
-                          : trainerData.availability_status === 'undefined'
+                          : trainerData.availability_status === 'Indéfini' || trainerData.availability_status === 'undefined'
                             ? 'bg-slate-500/20 border-slate-400/30 text-slate-100'
-                            : trainerData.availability_status === 'busy'
+                            : trainerData.availability_status === 'Partiellement défini' || trainerData.availability_status === 'busy'
                               ? 'bg-amber-500/20 border-amber-400/30 text-amber-100'
                               : 'bg-rose-500/20 border-rose-400/30 text-rose-100'
                         }`}>
                         {
-                          trainerData.availability_status === 'available' ? '● Disponible' :
-                            trainerData.availability_status === 'undefined' ? '○ Non défini' :
-                              trainerData.availability_status === 'busy' ? '◍ Partiellement disponible' :
+                          trainerData.availability_status === 'Disponible' || trainerData.availability_status === 'available' ? '● Disponible' :
+                            trainerData.availability_status === 'Indéfini' || trainerData.availability_status === 'undefined' ? '○ Non défini' :
+                              trainerData.availability_status === 'Partiellement défini' || trainerData.availability_status === 'busy' ? '◍ Partiellement disponible' :
                                 '○ Non disponible'
                         }
                       </span>

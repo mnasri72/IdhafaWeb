@@ -410,7 +410,7 @@ router.put('/profile', authenticate, async (req, res) => {
         [
           req.user.id,
           hourlyRate ? parseFloat(hourlyRate) : null,
-          availability || 'available',
+          availability || 'Indéfini',
           availability_date || null,
           visibleSpecialties || null,
           specialtiesDetailsJson || null,
@@ -1135,20 +1135,20 @@ router.post('/availabilities', authenticate, async (req, res) => {
         [req.user.id]
       );
 
-      let computedStatus = 'undefined';
+      let computedStatus = 'Indéfini';
       if (futureAvailabilities.rows.length > 0) {
         const availableDates = futureAvailabilities.rows.filter(r => r.available === true);
         const unavailableDates = futureAvailabilities.rows.filter(r => r.available === false);
 
         if (availableDates.length > 0 && unavailableDates.length === 0) {
           // Only available dates
-          computedStatus = 'available';
+          computedStatus = 'Disponible';
         } else if (availableDates.length > 0 && unavailableDates.length > 0) {
           // Mix of available and unavailable dates
-          computedStatus = 'busy';
+          computedStatus = 'Partiellement défini';
         } else {
           // Only unavailable dates or no dates marked available
-          computedStatus = 'unavailable';
+          computedStatus = 'Indisponible';
         }
       }
 

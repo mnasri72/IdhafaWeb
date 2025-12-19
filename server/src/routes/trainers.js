@@ -94,8 +94,8 @@ router.get('/', optionalAuthenticate, async (req, res) => {
 
     // Filter by availability
     if (availability && availability !== '') {
-      whereConditions.push(`t.availability_status ILIKE $${paramIndex}`);
-      params.push(`%${availability}%`);
+      whereConditions.push(`t.availability_status = $${paramIndex}`);
+      params.push(availability);
       paramIndex++;
     }
 
