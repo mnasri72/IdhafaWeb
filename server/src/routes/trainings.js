@@ -315,8 +315,10 @@ router.get('/', async (req, res) => {
     }
 
     // Apply filters
+    console.log('[Trainings] Filter param:', filter, 'Type:', typeof filter);
     if (filter === 'featured') {
       query += ` AND t.is_featured = true`;
+      console.log('[Trainings] Adding featured filter');
     }
 
     // Apply sorting

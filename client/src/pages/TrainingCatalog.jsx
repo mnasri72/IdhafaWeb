@@ -29,7 +29,8 @@ const TrainingCatalog = () => {
     search: '',
     learningFormat: '',
     priceRange: [200, 10000],
-    orderFormat: ''
+    orderFormat: '',
+    filter: '' // 'featured', 'best_seller', 'new'
   });
 
   const [pagination, setPagination] = useState({
@@ -205,7 +206,8 @@ const TrainingCatalog = () => {
       search: '',
       learningFormat: '',
       priceRange: [200, 10000],
-      orderFormat: ''
+      orderFormat: '',
+      filter: ''
     });
   };
 
@@ -324,6 +326,49 @@ const TrainingCatalog = () => {
 
       {/* Main Content */}
       <div className="container mx-auto px-4 py-12 relative z-10">
+        {/* Quick Filter Buttons */}
+        <div className="flex flex-wrap gap-3 mb-8">
+          <button
+            onClick={() => handleFilterChange('filter', filters.filter === 'featured' ? '' : 'featured')}
+            className={`px-6 py-3 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2 ${filters.filter === 'featured'
+                ? 'bg-gradient-to-r from-yellow-400 to-orange-500 text-white shadow-lg shadow-orange-500/30'
+                : 'bg-white/80 text-gray-700 border-2 border-yellow-400/50 hover:border-yellow-500'
+              }`}
+          >
+            <span>⭐</span>
+            <span>En vedette</span>
+          </button>
+          <button
+            onClick={() => handleFilterChange('filter', filters.filter === 'best_seller' ? '' : 'best_seller')}
+            className={`px-6 py-3 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2 ${filters.filter === 'best_seller'
+                ? 'bg-gradient-to-r from-rose-400 to-pink-500 text-white shadow-lg shadow-pink-500/30'
+                : 'bg-white/80 text-gray-700 border-2 border-rose-400/50 hover:border-rose-500'
+              }`}
+          >
+            <span>🔥</span>
+            <span>Best sellers</span>
+          </button>
+          <button
+            onClick={() => handleFilterChange('filter', filters.filter === 'new' ? '' : 'new')}
+            className={`px-6 py-3 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2 ${filters.filter === 'new'
+                ? 'bg-gradient-to-r from-green-400 to-emerald-500 text-white shadow-lg shadow-emerald-500/30'
+                : 'bg-white/80 text-gray-700 border-2 border-green-400/50 hover:border-green-500'
+              }`}
+          >
+            <span>🆕</span>
+            <span>Nouvelles Formations</span>
+          </button>
+          {filters.filter && (
+            <button
+              onClick={() => handleFilterChange('filter', '')}
+              className="px-6 py-3 rounded-2xl font-bold text-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all flex items-center gap-2"
+            >
+              <span>✕</span>
+              <span>Effacer filtre</span>
+            </button>
+          )}
+        </div>
+
         <div className="flex flex-col lg:flex-row gap-8">
 
           {/* Enhanced Sidebar Filters */}

@@ -26,10 +26,13 @@ import pool from '../config/database.js';
 const transporter = nodemailer.createTransport({
   host: process.env.EMAIL_HOST || 'smtp.gmail.com',
   port: parseInt(process.env.EMAIL_PORT) || 587,
-  secure: false, // true for 465, false for other ports
+  secure: process.env.EMAIL_SECURE === 'true', // true for port 465 (SSL), false for other ports
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASSWORD
+  },
+  tls: {
+    rejectUnauthorized: false // Allow self-signed certificates (OVH sometimes needs this)
   }
 });
 
@@ -134,7 +137,7 @@ export async function sendVerificationCode(email) {
 
     // Send email - this is where SMTP errors will occur
     const info = await transporter.sendMail(mailOptions);
-    
+
     console.log(`✅ Verification code email sent successfully to ${email} (Message ID: ${info.messageId})`);
 
     return {
@@ -146,7 +149,7 @@ export async function sendVerificationCode(email) {
     console.error('❌ Error sending verification code:');
     console.error('   Error message:', error.message);
     console.error('   Error code:', error.code);
-    
+
     // Check for common SMTP errors
     if (error.code === 'EAUTH') {
       console.error('   CAUSE: Authentication failed - check EMAIL_USER and EMAIL_PASSWORD in .env');
@@ -155,7 +158,7 @@ export async function sendVerificationCode(email) {
     } else if (error.code === 'ETIMEDOUT') {
       console.error('   CAUSE: Connection timeout - SMTP server may be down or unreachable');
     }
-    
+
     throw new Error(`Erreur lors de l'envoi du code de vérification: ${error.message}`);
   }
 }

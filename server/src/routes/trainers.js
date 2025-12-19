@@ -7,7 +7,7 @@ const router = express.Router();
 // Get all trainers with filters (public, credits charged when viewing individual profiles)
 router.get('/', optionalAuthenticate, async (req, res) => {
   try {
-    const { specialty, region, search, page = 1, limit = 12, category, years_experience, cv_type, professional_status, availability } = req.query;
+    const { specialty, region, search, page = 1, limit = 12, category, years_experience, cv_type, professional_status, availability, featured, new_trainers } = req.query;
 
     // Initialize variables
     const isGuest = !req.user;
@@ -28,7 +28,7 @@ router.get('/', optionalAuthenticate, async (req, res) => {
       }
     }
 
-    console.log(`[trainers] List request. User: ${isGuest ? 'guest' : req.user.role}, CompanyId: ${companyId}`);
+    console.log(`[trainers] List request. User: ${isGuest ? 'guest' : req.user.role}, CompanyId: ${companyId}, Featured: ${featured}, New: ${new_trainers}`);
 
     const pageNum = parseInt(page) || 1;
     const limitNum = parseInt(limit) || 12;
@@ -38,6 +38,16 @@ router.get('/', optionalAuthenticate, async (req, res) => {
     let whereConditions = ['u.is_approved = TRUE'];
     let params = [];
     let paramIndex = 1;
+
+    // Filter by featured trainers
+    if (featured === 'true') {
+      whereConditions.push(`t.is_featured = TRUE`);
+    }
+
+    // Filter by new trainers (joined in last 30 days)
+    if (new_trainers === 'true') {
+      whereConditions.push(`u.created_at >= NOW() - INTERVAL '30 days'`);
+    }
 
     // Filter by specialty if provided
     if (specialty && specialty.trim()) {
@@ -765,8 +775,10 @@ const ensureTrainerProfileColumns = async () => {
                                                             ADD COLUMN IF NOT EXISTS linkedin VARCHAR(255),
                                                               ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(50),
                                                                 ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                                                                  ADD COLUMN IF NOT EXISTS credits INTEGER DEFAULT 0
-                                                                    `);
+                                                                  ADD COLUMN IF NOT EXISTS credits INTEGER DEFAULT 0,
+                                                                    ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT FALSE,
+                                                                      ADD COLUMN IF NOT EXISTS featured_at TIMESTAMP
+                                                                        `);
   } catch (error) {
     console.warn('Trainer profile columns check failed:', error.message);
   }
@@ -1930,6 +1942,51 @@ router.get('/referral-stats', authenticate, async (req, res) => {
     console.error('Error fetching trainer referral stats:', error);
     res.status(500).json({ error: 'Failed to fetch referral stats' });
 
+  }
+});
+
+// Admin: Toggle trainer featured status (Mettre en vedette)
+router.put('/:id/toggle-featured', authenticate, async (req, res) => {
+  try {
+    // Only admin can toggle featured status
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Only admins can toggle featured status' });
+    }
+
+    const trainerId = req.params.id;
+
+    // Get current featured status
+    const currentStatus = await pool.query(
+      'SELECT is_featured FROM trainers WHERE id = $1',
+      [trainerId]
+    );
+
+    if (currentStatus.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer not found' });
+    }
+
+    const newFeaturedStatus = !currentStatus.rows[0].is_featured;
+
+    // Update featured status
+    const result = await pool.query(
+      `UPDATE trainers 
+       SET is_featured = $1, 
+           featured_at = $2 
+       WHERE id = $3 
+       RETURNING id, is_featured, featured_at`,
+      [newFeaturedStatus, newFeaturedStatus ? new Date() : null, trainerId]
+    );
+
+    console.log(`[Admin] Trainer ${trainerId} featured status changed to: ${newFeaturedStatus}`);
+
+    res.json({
+      success: true,
+      trainer: result.rows[0],
+      message: newFeaturedStatus ? 'Formateur mis en vedette' : 'Formateur retiré de la vedette'
+    });
+  } catch (error) {
+    console.error('Error toggling trainer featured status:', error);
+    res.status(500).json({ error: 'Failed to toggle featured status' });
   }
 });
 
