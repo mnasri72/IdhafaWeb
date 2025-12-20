@@ -1467,7 +1467,7 @@ router.get('/dashboard/metrics', authenticate, async (req, res) => {
     // Get pending invitations count
     const invitationsResult = await pool.query(
       `SELECT COUNT(*) as count FROM invitations 
-       WHERE receiver_id = $1 AND status = 'pending'`,
+       WHERE receiver_id = $1 AND status IN ('sent', 'viewed')`,
       [req.user.id]
     );
     const pendingInvitations = parseInt(invitationsResult.rows[0].count) || 0;

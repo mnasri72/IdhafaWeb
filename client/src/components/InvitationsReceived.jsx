@@ -52,14 +52,18 @@ export default function InvitationsReceived() {
                 <div className="text-xs text-gray-400 mt-2">Envoyé: {new Date(inv.created_at).toLocaleString()}</div>
               </div>
               <div className="flex flex-col gap-2 ml-4">
-                {inv.status === 'pending' ? (
+                {(inv.status === 'sent' || inv.status === 'viewed') ? (
                   <>
                     <button onClick={() => handleResponse(inv.id, 'accepted')} className="bg-green-600 text-white px-3 py-1 rounded">Accepter</button>
                     <button onClick={() => handleResponse(inv.id, 'rejected')} className="bg-red-500 text-white px-3 py-1 rounded">Refuser</button>
                     <button onClick={() => handleReply(inv)} className="bg-blue-600 text-white px-3 py-1 rounded">Répondre</button>
                   </>
                 ) : (
-                  <div className="text-sm italic text-gray-600">{inv.status}</div>
+                  <div className={`text-sm font-semibold px-2 py-1 rounded ${
+                    inv.status === 'accepted' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                  }`}>
+                    {inv.status === 'accepted' ? 'Acceptée' : 'Refusée'}
+                  </div>
                 )}
               </div>
             </div>

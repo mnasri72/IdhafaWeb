@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { getInvitationsReceived, getInvitationsSent, respondInvitation, getProfileViews } from '../services/trainerService';
 import { chatAPI } from '../services/api';
 import { useToast } from '../components/ToastContext';
+import { useSocket } from '../context/SocketContext';
 
 const Card = ({ children }) => (
   <div className="bg-white rounded-lg shadow p-4 border border-gray-100">{children}</div>
@@ -11,6 +12,7 @@ const Card = ({ children }) => (
 const Interactions = () => {
   const toast = useToast();
   const navigate = useNavigate();
+  const { socket } = useSocket(); // Import socket to listen for updates
   const [activeTab, setActiveTab] = useState('received');
   const [received, setReceived] = useState([]);
   const [sent, setSent] = useState([]);
@@ -23,9 +25,48 @@ const Interactions = () => {
   const [selectedInvite, setSelectedInvite] = useState(null);
   const [replyMessage, setReplyMessage] = useState('');
 
+  const getStatusLabel = (status) => {
+    switch (status) {
+      case 'accepted': return 'Acceptée';
+      case 'rejected': return 'Refusée';
+      case 'viewed': return 'Vue';
+      case 'sent': return 'Envoyée';
+      default: return status;
+    }
+  };
+
   useEffect(() => {
     loadAll();
-  }, []);
+
+    if (socket) {
+      const handleSeen = ({ invitationId, status }) => {
+        console.log('[Interactions] 👀 Invitation seen:', invitationId);
+        setSent(prev => prev.map(inv => 
+          inv.id === invitationId ? { ...inv, status: 'viewed', is_seen: true } : inv
+        ));
+      };
+      
+      const handleStatusUpdate = ({ invitationId, status }) => {
+        console.log('[Interactions] 🔄 Invitation status updated:', invitationId, status);
+        setSent(prev => prev.map(inv => 
+          inv.id === invitationId ? { ...inv, status } : inv
+        ));
+        setReceived(prev => prev.map(inv => 
+          inv.id === invitationId ? { ...inv, status } : inv
+        ));
+      };
+
+      socket.on('invitation_seen', handleSeen);
+      socket.on('invitation_status_update', handleStatusUpdate);
+      socket.on('invitation_responded', handleStatusUpdate);
+
+      return () => {
+        socket.off('invitation_seen', handleSeen);
+        socket.off('invitation_status_update', handleStatusUpdate);
+        socket.off('invitation_responded', handleStatusUpdate);
+      };
+    }
+  }, [socket]);
 
   const loadAll = async () => {
     setLoading(true);
@@ -53,9 +94,10 @@ const Interactions = () => {
       setSent(rSent.invitations || []);
       setViews(rViews || { totalViews: 0, monthlyViews: 0, views: [] });
 
-      // Emit event to notify dashboard to refresh metrics
-      console.log('[Interactions] 📢 Emitting interactions:updated event');
-      window.dispatchEvent(new CustomEvent('interactions:updated'));
+      setViews(rViews || { totalViews: 0, monthlyViews: 0, views: [] });
+      
+      // Also listen for real-time status updates via window event (SocketContext -> window)
+      // Note: We might need to listen directly or have SocketContext dispatch to window
     } catch (err) {
       console.error('[Interactions] ❌ Failed to load interactions', err);
       console.error('[Interactions] Error details:', err.response?.data || err.message);
@@ -165,7 +207,7 @@ const Interactions = () => {
                       })}
                     </div>
                     <div className="flex gap-2">
-                      {inv.status === 'pending' && (
+                      {(inv.status === 'sent' || inv.status === 'viewed') && (
                         <>
                           <button
                             onClick={() => handleRespond(inv.id, 'accepted')}
@@ -255,8 +297,24 @@ const Interactions = () => {
                     <div className="font-semibold">{inv.message || 'Invitation'}</div>
                     <div className="text-xs text-gray-400 mt-2">{new Date(inv.created_at).toLocaleString()}</div>
                   </div>
-                  <div className="flex flex-col gap-2">
-                    <span className="text-sm text-gray-600">Statut: {inv.status}</span>
+                  <div className="flex flex-col gap-2 items-end">
+                    <span className="text-sm text-gray-600">
+                         {getStatusLabel(inv.status)}
+                    </span>
+                    {(inv.status === 'sent' || inv.status === 'viewed') && (
+                        <div title={inv.status === 'viewed' || inv.is_seen ? "Vu" : "Envoyé"}>
+                          {inv.status === 'viewed' || inv.is_seen ? (
+                            // Double Check (Sky Blue) for SEEN
+                            <div className="flex">
+                              <svg className="w-5 h-5 text-sky-500" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+                              <svg className="w-5 h-5 text-sky-500 -ml-2" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+                            </div>
+                          ) : (
+                            // Single Check (Gray) for SENT
+                            <svg className="w-5 h-5 text-gray-400" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+                          )}
+                        </div>
+                    )}
                   </div>
                 </div>
               </Card>

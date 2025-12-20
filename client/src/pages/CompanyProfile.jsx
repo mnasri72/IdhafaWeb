@@ -405,7 +405,7 @@ const CompanyProfile = () => {
               <nav className="space-y-2">
                 {[
                   { id: 'company', label: 'Informations', icon: '🏢' },
-                  { id: 'interactions', label: 'Messages', icon: '💬' },
+                  { id: 'interactions', label: 'Interactions', icon: '🤝' },
                   { id: 'trainers', label: 'Formateurs', icon: '👨‍🏫' },
                   { id: 'trainings', label: 'Formations', icon: '📚' },
                   { id: 'consultation', label: 'Consultation', icon: '💼' },
@@ -427,10 +427,10 @@ const CompanyProfile = () => {
 
           {/* Content (right) */}
           <section className="flex-1 bg-white rounded-lg shadow-md p-8">
-            {/* Messages Tab */}
+            {/* Interactions Tab */}
             {activeTab === 'interactions' && (
               <div className="h-[600px] -m-8 rounded-lg overflow-hidden border border-gray-200">
-                <Chat isEmbedded={true} />
+                <Chat isEmbedded={true} viewMode="interactions" />
               </div>
             )}
 

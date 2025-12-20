@@ -348,11 +348,11 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview, trainerData }) => {
                         <div className="flex justify-between items-start mb-2">
                           <div>
                             <span className={`inline-block px-2 py-1 rounded text-xs font-semibold mb-2 ${
-                              invitation.status === 'pending' ? 'bg-orange-100 text-orange-800' :
+                              (invitation.status === 'sent' || invitation.status === 'viewed') ? 'bg-orange-100 text-orange-800' :
                               invitation.status === 'accepted' ? 'bg-green-100 text-green-800' :
                               'bg-red-100 text-red-800'
                             }`}>
-                              {invitation.status === 'pending' ? 'En Attente' :
+                              {(invitation.status === 'sent' || invitation.status === 'viewed') ? 'En Attente' :
                                invitation.status === 'accepted' ? 'Acceptée' : 'Rejetée'}
                             </span>
                             <h4 className="font-bold text-gray-900">{invitation.company_name || 'Entreprise Inconnue'}</h4>

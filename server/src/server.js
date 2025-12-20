@@ -1,6 +1,8 @@
 import express from 'express'; // Restart trigger 2
 import cors from 'cors';
 import dotenv from 'dotenv';
+import http from 'http';
+import { initSocket } from './utils/socket.js';
 import authRoutes from './routes/auth.js';
 import trainingsRoutes from './routes/trainings.js';
 import tendersRoutes from './routes/tenders.js';
@@ -69,7 +71,7 @@ app.use(cors({
     return callback(new Error('CORS policy: Origin not allowed'));
   },
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
@@ -130,7 +132,10 @@ app.use((req, res) => {
   res.status(404).json({ error: 'Route not found' });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
+const server = http.createServer(app);
+initSocket(server);
+
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 SERVER RESTARTED AND LISTENING ON 0.0.0.0:${PORT}`);
   console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`🔗 API URL: http://localhost:${PORT}`);

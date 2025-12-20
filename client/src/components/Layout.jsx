@@ -1,11 +1,13 @@
 import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useSocket } from '../context/SocketContext';
 import { isAdmin, getProfilePath } from '../utils/roleHelpers';
 import { useState, useEffect } from 'react';
 import api, { BASE_URL } from '../services/api';
 
 const Layout = () => {
   const { user, logout } = useAuth();
+  const { unreadMessages } = useSocket() || { unreadMessages: {} };
   const navigate = useNavigate();
   const [cartCount, setCartCount] = useState(0);
   const [logo, setLogo] = useState(null);
@@ -130,16 +132,23 @@ const Layout = () => {
                     </Link>
                   )}
 
-                  {/* Messages Link for Company and Trainer */}
+                  {/* Messages/Interactions Link for Company and Trainer */}
                   {(user?.role === 'company' || user?.role === 'trainer') && (
                     <Link
                       to="/chat"
-                      className="text-gray-700 hover:text-primary-600 transition-colors flex items-center"
+                      className="text-gray-700 hover:text-primary-600 transition-colors flex items-center relative"
                     >
                       <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                       </svg>
-                      <span className="ml-1 hidden lg:inline">Messages</span>
+                      <span className="ml-1 hidden lg:inline">
+                        {user.role === 'company' ? 'Interactions' : 'Messages'}
+                      </span>
+                      {Object.values(unreadMessages).reduce((a, b) => a + b, 0) > 0 && (
+                        <span className="absolute -top-1 -right-1 bg-indigo-600 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                          {Object.values(unreadMessages).reduce((a, b) => a + b, 0)}
+                        </span>
+                      )}
                     </Link>
                   )}
 

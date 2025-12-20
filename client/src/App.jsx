@@ -1,5 +1,6 @@
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { SocketProvider } from './context/SocketContext';
 import { TrainingsProvider } from './context/TrainingsContext';
 import PrivateRoute from './components/PrivateRoute';
 import Layout from './components/Layout';
@@ -179,15 +180,18 @@ const router = createBrowserRouter(routes, {
   },
 });
 
+// function App
 function App() {
   return (
     <AuthProvider>
-      <TrainingsProvider>
-        <RouterProvider
-          router={router}
-          future={{ v7_startTransition: true }}
-        />
-      </TrainingsProvider>
+      <SocketProvider>
+        <TrainingsProvider>
+          <RouterProvider
+            router={router}
+            future={{ v7_startTransition: true }}
+          />
+        </TrainingsProvider>
+      </SocketProvider>
     </AuthProvider>
   );
 }

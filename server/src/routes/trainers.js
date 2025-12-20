@@ -1,6 +1,7 @@
 import express from 'express';
 import pool from '../config/database.js';
 import { authenticate, optionalAuthenticate } from '../middleware/auth.js';
+import { emitToUser } from '../utils/socket.js';
 
 const router = express.Router();
 
@@ -333,7 +334,7 @@ router.post('/:id/invite', authenticate, async (req, res) => {
       console.log(`[Invite] ⚠️  Found existing invitation (ID: ${existing.id}, Status: ${existing.status})`);
 
       let errorMessage = 'Une invitation existe déjà pour ce formateur.';
-      if (existing.status === 'pending') {
+      if (existing.status === 'sent' || existing.status === 'viewed') {
         errorMessage = 'Une invitation est déjà en attente pour ce formateur.';
       } else if (existing.status === 'accepted') {
         errorMessage = 'Vous êtes déjà connecté avec ce formateur.';
@@ -386,15 +387,23 @@ router.post('/:id/invite', authenticate, async (req, res) => {
     console.log(`[Invite] 💾 Creating invitation in database...`);
     const result = await pool.query(`
       INSERT INTO invitations(sender_id, receiver_id, message, status)
-    VALUES($1, $2, $3, 'pending')
-    RETURNING *
-      `, [req.user.id, receiver_id, message]);
+      VALUES($1, $2, $3, 'sent')
+      RETURNING *
+    `, [req.user.id, receiver_id, message]);
 
-    console.log(`[Invite] ✅ SUCCESS! Invitation created with ID: ${result.rows[0].id}`);
-    console.log(`[Invite] Invitation details:`, result.rows[0]);
-    console.log('═══════════════════════════════════════════════════════\n');
+    const invitation = result.rows[0];
+    console.log(`[Invite] ✅ SUCCESS! Invitation created with ID: ${invitation.id}`);
 
-    res.status(201).json({ invitation: result.rows[0] });
+    // Notify trainer via socket
+    emitToUser(receiver_id, 'new_invitation', {
+      invitation,
+      sender: {
+        id: req.user.id,
+        role: req.user.role
+      }
+    });
+
+    res.status(201).json({ invitation });
   } catch (error) {
     console.error('[Invite] ❌ CRITICAL ERROR:', error);
     console.error('[Invite] Error stack:', error.stack);
@@ -458,6 +467,27 @@ router.get('/invitations/received', authenticate, async (req, res) => {
       console.log('📭 NO INVITATIONS FOUND for this trainer');
       console.log('✅ Returning empty array (no mock data)');
       console.log('█'.repeat(70) + '\n');
+    }
+
+    // Mark 'sent' invitations as 'viewed'
+    const sentInvIds = result.rows.filter(i => i.status === 'sent').map(i => i.id);
+    if (sentInvIds.length > 0) {
+      await pool.query(`
+        UPDATE invitations 
+        SET status = 'viewed', is_seen = true, seen_at = CURRENT_TIMESTAMP 
+        WHERE id = ANY($1)
+      `, [sentInvIds]);
+
+      // Notify senders via socket
+      sentInvIds.forEach(async (id) => {
+        const inv = result.rows.find(i => i.id === id);
+        if (inv) {
+          emitToUser(inv.sender_id, 'invitation_seen', { 
+            invitationId: id,
+            status: 'viewed'
+          });
+        }
+      });
     }
 
     return res.json({ invitations: result.rows });
@@ -536,7 +566,7 @@ router.get('/invitations/sent', authenticate, async (req, res) => {
 router.get('/invitations/summary', authenticate, async (req, res) => {
   try {
     const receivedRes = await pool.query(
-      `SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+      `SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('sent', 'viewed') THEN 1 ELSE 0 END) AS pending,
       SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END) AS accepted,
         SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
        FROM invitations WHERE receiver_id = $1`,
@@ -544,7 +574,7 @@ router.get('/invitations/summary', authenticate, async (req, res) => {
     );
 
     const sentRes = await pool.query(
-      `SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+      `SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('sent', 'viewed') THEN 1 ELSE 0 END) AS pending,
       SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END) AS accepted,
         SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
        FROM invitations WHERE sender_id = $1`,
@@ -576,6 +606,12 @@ router.put('/invitations/:id/respond', authenticate, async (req, res) => {
     }
 
     const invitation = result.rows[0];
+
+    // Notify sender via socket
+    emitToUser(invitation.sender_id, 'invitation_status_update', { 
+      invitationId: invitation.id, 
+      status: invitation.status 
+    });
 
     // If invitation is accepted, automatically create a conversation
     if (status === 'accepted') {
@@ -618,6 +654,21 @@ router.put('/invitations/:id/respond', authenticate, async (req, res) => {
                 RETURNING id
               `, [actualCompanyId, trainerId]);
               conversationId = convResult.rows[0].id;
+
+              // IMPORTANT: The invitation message MUST become the first chat message
+              await pool.query(
+                `INSERT INTO messages (conversation_id, sender_id, content, type)
+                 VALUES ($1, $2, $3, 'invitation')`,
+                [conversationId, invitation.sender_id, invitation.message]
+              );
+              console.log('[INVITATION] Invitation message inserted as first chat message');
+              
+              // Notify company that invitation was accepted
+              emitToUser(senderUserId, 'invitation_responded', {
+                invitationId: id,
+                status: 'accepted',
+                conversationId
+              });
               console.log(`✅ [INVITATION] Conversation created:`, conversationId);
             } else {
               conversationId = existingConv.rows[0].id;
@@ -798,7 +849,7 @@ const ensureDomainSuggestionsTable = async () => {
       trainer_id INTEGER NOT NULL REFERENCES trainers(id) ON DELETE CASCADE,
       domain VARCHAR(255) NOT NULL,
       description TEXT,
-      status VARCHAR(50) DEFAULT 'pending',
+      status VARCHAR(50) DEFAULT 'sent',
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
