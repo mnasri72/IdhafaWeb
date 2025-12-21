@@ -35,11 +35,12 @@ const TrainersList = () => {
   const [cities, setCities] = useState([]);
   const [categories, setCategories] = useState([]);
 
-  // Access control - only company, trainer, and admin can see content
+  // Access control - only company, trainer, and admin/moderator can see content
   const isCompany = user?.role === 'company';
   const isTrainer = user?.role === 'trainer';
   const isAdmin = user?.role === 'admin';
-  const hasAccess = isCompany || isTrainer || isAdmin;
+  const isModerator = user?.role === 'moderator';
+  const hasAccess = isCompany || isTrainer || isAdmin || isModerator;
 
   const [filters, setFilters] = useState({
     specialty: '',
@@ -545,8 +546,8 @@ const TrainersList = () => {
               setPagination(prev => ({ ...prev, page: 1 }));
             }}
             className={`px-6 py-3 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2 ${filters.featured
-                ? 'bg-gradient-to-r from-yellow-400 to-orange-500 text-white shadow-lg shadow-orange-500/30'
-                : 'bg-white/80 text-gray-700 border-2 border-yellow-400/50 hover:border-yellow-500'
+              ? 'bg-gradient-to-r from-yellow-400 to-orange-500 text-white shadow-lg shadow-orange-500/30'
+              : 'bg-white/80 text-gray-700 border-2 border-yellow-400/50 hover:border-yellow-500'
               }`}
           >
             <span>⭐</span>
@@ -562,8 +563,8 @@ const TrainersList = () => {
               setPagination(prev => ({ ...prev, page: 1 }));
             }}
             className={`px-6 py-3 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2 ${filters.new_trainers
-                ? 'bg-gradient-to-r from-green-400 to-emerald-500 text-white shadow-lg shadow-emerald-500/30'
-                : 'bg-white/80 text-gray-700 border-2 border-green-400/50 hover:border-green-500'
+              ? 'bg-gradient-to-r from-green-400 to-emerald-500 text-white shadow-lg shadow-emerald-500/30'
+              : 'bg-white/80 text-gray-700 border-2 border-green-400/50 hover:border-green-500'
               }`}
           >
             <span>🆕</span>

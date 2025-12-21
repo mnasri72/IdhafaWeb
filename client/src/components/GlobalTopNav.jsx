@@ -5,7 +5,7 @@ import { trainingsAPI } from '../services/api';
 import { trainersAPI } from '../services/api';
 import { tendersAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { isAdmin } from '../utils/roleHelpers';
+import { isAdmin, isAdminOrModerator } from '../utils/roleHelpers';
 
 const GlobalTopNav = () => {
   const { t, i18n } = useTranslation();
@@ -75,8 +75,8 @@ const GlobalTopNav = () => {
       // Filter trainers
       if (trainersRes.data?.trainers) {
         const filteredTrainers = trainersRes.data.trainers
-          .filter(t => 
-            t.first_name?.toLowerCase().includes(query_lower) || 
+          .filter(t =>
+            t.first_name?.toLowerCase().includes(query_lower) ||
             t.last_name?.toLowerCase().includes(query_lower) ||
             t.specialties?.some(s => s.toLowerCase().includes(query_lower))
           )
@@ -145,9 +145,9 @@ const GlobalTopNav = () => {
     <div className="bg-[#152F38] border-b border-[#0a1a20]" style={{ boxShadow: '0px 2px 8px rgba(0,0,0,0.06)' }}>
       <div className="container mx-auto px-4 py-2">
         <div className="flex items-center justify-between gap-4">
-          
+
           <div className="flex items-center gap-4 flex-1" ref={searchRef}>
-             {/* Search Bar */}
+            {/* Search Bar */}
             <div className="relative flex-1 md:flex-none md:w-80">
               <div className="relative">
                 <input
@@ -213,10 +213,10 @@ const GlobalTopNav = () => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
               </button>
-              
+
               {showLangMenu && (
                 <div className={`absolute top-full mt-2 w-32 bg-white rounded-lg shadow-xl overflow-hidden z-50 border border-gray-100 ${i18n.language === 'ar' ? 'left-0' : 'right-0'}`}>
-                   {languages.map((lang) => (
+                  {languages.map((lang) => (
                     <button
                       key={lang.code}
                       onClick={() => changeLanguage(lang.code)}
@@ -230,8 +230,8 @@ const GlobalTopNav = () => {
               )}
             </div>
 
-            {/* Laisser un avis Button - Hide for Admin */}
-            {!isAdmin(user) && (
+            {/* Laisser un avis Button - Hide for Admin/Moderator */}
+            {!isAdminOrModerator(user) && (
               <Link
                 to={user ? '/leave-review' : '/register'}
                 className="hidden md:flex items-center gap-2 px-4 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-full transition-colors text-sm font-medium whitespace-nowrap"

@@ -92,7 +92,7 @@ const routes = [
       {
         path: 'admin',
         element: (
-          <PrivateRoute roles={['admin']}>
+          <PrivateRoute roles={['admin', 'moderator']}>
             <AdminDashboard />
           </PrivateRoute>
         ),
@@ -100,7 +100,7 @@ const routes = [
       {
         path: 'admin/messages',
         element: (
-          <PrivateRoute roles={['admin']}>
+          <PrivateRoute roles={['admin', 'moderator']}>
             <AdminMessages />
           </PrivateRoute>
         ),

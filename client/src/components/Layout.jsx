@@ -1,7 +1,7 @@
 import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
-import { isAdmin, getProfilePath } from '../utils/roleHelpers';
+import { isAdmin, isAdminOrModerator, getProfilePath } from '../utils/roleHelpers';
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import api, { BASE_URL } from '../services/api';
@@ -58,8 +58,8 @@ const Layout = () => {
               <span className="text-xl font-bold text-gray-800">AL-IDHAFA</span>
             </Link>
 
-            {/* Admin Navigation */}
-            {isAdmin(user) ? (
+            {/* Admin/Moderator Navigation */}
+            {isAdminOrModerator(user) ? (
               <div className="hidden md:flex space-x-6">
                 <Link to="/admin" className="text-gray-700 hover:text-primary-600 transition-colors font-medium">
                   {t('nav.admin_dashboard')}
@@ -155,7 +155,7 @@ const Layout = () => {
                     to={getProfilePath(user)}
                     className="text-gray-700 hover:text-primary-600 transition-colors"
                   >
-                    {isAdmin(user) ? t('nav.admin_profile') : t('nav.my_profile')}
+                    {isAdminOrModerator(user) ? t('nav.admin_profile') : t('nav.my_profile')}
                   </Link>
 
                   {/* Logout Button */}

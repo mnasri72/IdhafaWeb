@@ -73,9 +73,12 @@ export const trainersAPI = {
 // Admin API
 export const adminAPI = {
   listUsers: (params) => api.get('/admin/users', { params }),
+  updateUser: (id, data) => api.put(`/admin/users/${id}`, data),
   approveUser: (id) => api.put(`/admin/users/${id}/approve`),
+  rejectUser: (id) => api.put(`/admin/users/${id}/reject`),
   blockUser: (id) => api.put(`/admin/users/${id}/block`),
   unblockUser: (id) => api.put(`/admin/users/${id}/unblock`),
+  deleteUser: (id) => api.delete(`/admin/users/${id}`),
   listOrders: (params) => api.get('/admin/orders', { params }),
   activateOrder: (id) => api.put(`/admin/orders/${id}/activate`),
   updateTrainerPermissions: (id, permissions) => api.put(`/admin/trainers/${id}/permissions`, permissions),
@@ -87,7 +90,9 @@ export const adminAPI = {
   getQuotationStats: () => api.get('/admin/quotation-requests/stats'),
   updateQuotationStatus: (id, status) => api.put(`/admin/quotation-requests/${id}/status`, { status }),
   getAllMessages: (params) => api.get('/admin/messages', { params }),
-  listPayments: (params) => api.get('/admin/payments', { params })
+  listPayments: (params) => api.get('/admin/payments', { params }),
+  listCompanyMatricules: () => api.get('/admin/companies/matricules'),
+  listStudents: (params) => api.get('/admin/students', { params })
 };
 
 // Collaboration API

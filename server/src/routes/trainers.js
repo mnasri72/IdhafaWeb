@@ -157,8 +157,8 @@ router.get('/', optionalAuthenticate, async (req, res) => {
 
     // All trainers visible - credits are charged when viewing individual profiles
     const trainers = result.rows.map((trainer) => {
-      // If not admin, remove administrative fields
-      if (!req.user || req.user.role !== 'admin') {
+      // If not admin/moderator, remove administrative fields
+      if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'moderator')) {
         delete trainer.can_create_trainings;
       }
 
@@ -169,12 +169,12 @@ router.get('/', optionalAuthenticate, async (req, res) => {
       };
 
       // Privacy settings still apply
-      const isAdmin = req.user && req.user.role === 'admin';
+      const isAdminOrModerator = req.user && (req.user.role === 'admin' || req.user.role === 'moderator');
       const privacyShowEmail = trainer.show_email !== false;
       const privacyShowPhone = trainer.show_phone !== false;
       const privacyShowPhoto = trainer.show_photo !== false;
 
-      if (!isAdmin) {
+      if (!isAdminOrModerator) {
         if (!privacyShowEmail) {
           trainerData.email = 'N/A';
         }
@@ -482,7 +482,7 @@ router.get('/invitations/received', authenticate, async (req, res) => {
       sentInvIds.forEach(async (id) => {
         const inv = result.rows.find(i => i.id === id);
         if (inv) {
-          emitToUser(inv.sender_id, 'invitation_seen', { 
+          emitToUser(inv.sender_id, 'invitation_seen', {
             invitationId: id,
             status: 'viewed'
           });
@@ -608,9 +608,9 @@ router.put('/invitations/:id/respond', authenticate, async (req, res) => {
     const invitation = result.rows[0];
 
     // Notify sender via socket
-    emitToUser(invitation.sender_id, 'invitation_status_update', { 
-      invitationId: invitation.id, 
-      status: invitation.status 
+    emitToUser(invitation.sender_id, 'invitation_status_update', {
+      invitationId: invitation.id,
+      status: invitation.status
     });
 
     // If invitation is accepted, automatically create a conversation
@@ -662,7 +662,7 @@ router.put('/invitations/:id/respond', authenticate, async (req, res) => {
                 [conversationId, invitation.sender_id, invitation.message]
               );
               console.log('[INVITATION] Invitation message inserted as first chat message');
-              
+
               // Notify company that invitation was accepted
               emitToUser(senderUserId, 'invitation_responded', {
                 invitationId: id,

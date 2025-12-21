@@ -87,6 +87,14 @@ import { sendMail } from '../utils/emailService.js';
 const router = express.Router();
 
 // Only admins can access routes below
+// Middleware to make sure only admins or moderators can access
+const requireAdminOrModerator = (req, res, next) => {
+  if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'moderator')) {
+    return res.status(403).json({ error: 'Access denied' });
+  }
+  next();
+};
+
 const requireAdmin = (req, res, next) => {
   if (!req.user || req.user.role !== 'admin') {
     return res.status(403).json({ error: 'Admin access required' });
@@ -146,7 +154,7 @@ const ensureUsersBlockedColumn = async () => {
 
 /* -------------------- PLATFORM SETTINGS -------------------- */
 // GET /api/admin/settings
-router.get('/settings', authenticate, requireAdmin, async (req, res) => {
+router.get('/settings', authenticate, requireAdminOrModerator, async (req, res) => {
   try {
     await ensureSettingsTable();
     const result = await pool.query('SELECT * FROM platform_settings');
@@ -190,7 +198,7 @@ router.put('/settings', authenticate, requireAdmin, async (req, res) => {
 
 /* -------------------- LIST USERS -------------------- */
 // GET /api/admin/users
-router.get('/users', authenticate, requireAdmin, async (req, res) => {
+router.get('/users', authenticate, requireAdminOrModerator, async (req, res) => {
   try {
     await ensureUsersBlockedColumn(); // Ensure column exists
     const { search = '', page = 1, limit = 20, role = '', status = '' } = req.query;
@@ -253,14 +261,94 @@ router.get('/users', authenticate, requireAdmin, async (req, res) => {
   }
 });
 
+/* -------------------- LIST STUDENTS -------------------- */
+// GET /api/admin/students
+router.get('/students', authenticate, requireAdminOrModerator, async (req, res) => {
+  try {
+    const { search = '', page = 1, limit = 20 } = req.query;
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
+    const offset = (pageNum - 1) * limitNum;
+
+    const params = [];
+    let paramIdx = 1;
+
+    let where = "WHERE u.role = 'student'";
+    if (search && search.trim()) {
+      where += ` AND (u.email ILIKE $${paramIdx} OR u.first_name ILIKE $${paramIdx} OR u.last_name ILIKE $${paramIdx})`;
+      params.push(`%${search.trim()}%`);
+      paramIdx++;
+    }
+
+    const query = `
+      SELECT
+        u.id, u.email, u.first_name, u.last_name, u.phone, u.created_at,
+        COALESCE(
+          (SELECT STRING_AGG(t.title, ', ')
+           FROM student_enrollments se
+           JOIN trainings t ON se.training_id = t.id
+           WHERE se.user_id = u.id),
+          'N/A'
+        ) as registered_formations,
+        COUNT(*) OVER() AS total_count
+      FROM users u
+      ${where}
+      ORDER BY u.created_at DESC
+      LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
+    `;
+    params.push(limitNum, offset);
+
+    const result = await pool.query(query, params);
+    const totalCount = result.rows.length ? parseInt(result.rows[0].total_count, 10) : 0;
+
+    res.json({
+      students: result.rows,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        totalCount,
+        totalPages: Math.ceil(totalCount / limitNum)
+      }
+    });
+  } catch (error) {
+    console.error('Admin students fetch error:', error);
+    res.status(500).json({ error: 'Failed to fetch students' });
+  }
+});
+
 /* -------------------- UPDATE USER (approve/reject/role/subscription) -------------------- */
 // PUT /api/admin/users/:id
 // Body supports any of: { is_approved, role, subscription_status, is_blocked, fiscal_id (when role = 'company') }
-router.put('/users/:id', authenticate, requireAdmin, async (req, res) => {
+router.get('/companies/matricules', authenticate, requireAdminOrModerator, async (req, res) => {
+  try {
+    const query = `
+      SELECT 
+        c.id, c.company_name, c.fiscal_id, 
+        COALESCE(c.email_1, u.email) as email_1, 
+        COALESCE(c.phone_1, u.phone) as phone_1, 
+        c.created_at
+      FROM companies c
+      JOIN users u ON c.user_id = u.id
+      ORDER BY c.company_name ASC
+    `;
+    const result = await pool.query(query);
+    res.json({ companies: result.rows });
+  } catch (err) {
+    console.error('Admin get matricules error:', err);
+    res.status(500).json({ error: 'Failed to fetch company matricules' });
+  }
+});
+
+router.put('/users/:id', authenticate, requireAdminOrModerator, async (req, res) => {
   const client = await pool.connect();
   try {
     const { id } = req.params;
     const { role, fiscal_id, ...otherUpdates } = req.body;
+
+    // Only actual admins can change user roles
+    if (role && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Only admins can change user roles' });
+    }
 
     // Validate inputs
     const allowed = ['is_approved', 'subscription_status', 'is_blocked'];
@@ -279,6 +367,13 @@ router.put('/users/:id', authenticate, requireAdmin, async (req, res) => {
     }
 
     await client.query('BEGIN');
+
+    // Moderators cannot modify administrator accounts
+    const targetUser = await client.query('SELECT role FROM users WHERE id = $1', [id]);
+    if (targetUser.rows[0]?.role === 'admin' && req.user.role === 'moderator') {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Moderators cannot modify administrator accounts' });
+    }
 
     // Update user role
     if (role) {
@@ -376,9 +471,16 @@ router.put('/users/:id', authenticate, requireAdmin, async (req, res) => {
 
 /* -------------------- QUICK APPROVE / REJECT -------------------- */
 // PUT /api/admin/users/:id/approve
-router.put('/users/:id/approve', authenticate, requireAdmin, async (req, res) => {
+router.put('/users/:id/approve', authenticate, requireAdminOrModerator, async (req, res) => {
   try {
     const { id } = req.params;
+
+    // Moderators cannot modify administrator accounts
+    const targetCheck = await pool.query('SELECT role FROM users WHERE id = $1', [id]);
+    if (targetCheck.rows[0]?.role === 'admin' && req.user.role === 'moderator') {
+      return res.status(403).json({ error: 'Moderators cannot modify administrator accounts' });
+    }
+
     const result = await pool.query(
       `UPDATE users SET is_approved = TRUE WHERE id = $1
        RETURNING id, email, role, first_name, last_name, is_approved, subscription_status, created_at`,
@@ -393,9 +495,16 @@ router.put('/users/:id/approve', authenticate, requireAdmin, async (req, res) =>
 });
 
 // PUT /api/admin/users/:id/reject
-router.put('/users/:id/reject', authenticate, requireAdmin, async (req, res) => {
+router.put('/users/:id/reject', authenticate, requireAdminOrModerator, async (req, res) => {
   try {
     const { id } = req.params;
+
+    // Moderators cannot modify administrator accounts
+    const targetCheck = await pool.query('SELECT role FROM users WHERE id = $1', [id]);
+    if (targetCheck.rows[0]?.role === 'admin' && req.user.role === 'moderator') {
+      return res.status(403).json({ error: 'Moderators cannot modify administrator accounts' });
+    }
+
     const result = await pool.query(
       `UPDATE users SET is_approved = FALSE WHERE id = $1
        RETURNING id, email, role, first_name, last_name, is_approved, subscription_status, created_at`,
@@ -411,9 +520,16 @@ router.put('/users/:id/reject', authenticate, requireAdmin, async (req, res) => 
 
 /* -------------------- BLOCK / UNBLOCK USER -------------------- */
 // PUT /api/admin/users/:id/block
-router.put('/users/:id/block', authenticate, requireAdmin, async (req, res) => {
+router.put('/users/:id/block', authenticate, requireAdminOrModerator, async (req, res) => {
   try {
     const { id } = req.params;
+
+    // Moderators cannot modify administrator accounts
+    const targetCheck = await pool.query('SELECT role FROM users WHERE id = $1', [id]);
+    if (targetCheck.rows[0]?.role === 'admin' && req.user.role === 'moderator') {
+      return res.status(403).json({ error: 'Moderators cannot modify administrator accounts' });
+    }
+
     const result = await pool.query(
       `UPDATE users SET is_blocked = TRUE WHERE id = $1
        RETURNING id, email, role, first_name, last_name, is_approved, subscription_status, is_blocked, created_at`,
@@ -428,9 +544,16 @@ router.put('/users/:id/block', authenticate, requireAdmin, async (req, res) => {
 });
 
 // PUT /api/admin/users/:id/unblock
-router.put('/users/:id/unblock', authenticate, requireAdmin, async (req, res) => {
+router.put('/users/:id/unblock', authenticate, requireAdminOrModerator, async (req, res) => {
   try {
     const { id } = req.params;
+
+    // Moderators cannot modify administrator accounts
+    const targetCheck = await pool.query('SELECT role FROM users WHERE id = $1', [id]);
+    if (targetCheck.rows[0]?.role === 'admin' && req.user.role === 'moderator') {
+      return res.status(403).json({ error: 'Moderators cannot modify administrator accounts' });
+    }
+
     const result = await pool.query(
       `UPDATE users SET is_blocked = FALSE WHERE id = $1
        RETURNING id, email, role, first_name, last_name, is_approved, subscription_status, is_blocked, created_at`,
@@ -959,7 +1082,7 @@ router.put('/orders/:id/activate', authenticate, requireAdmin, async (req, res) 
 
 /* -------------------- MESSAGES MONITORING -------------------- */
 // GET /api/admin/messages
-router.get('/messages', authenticate, requireAdmin, async (req, res) => {
+router.get('/messages', authenticate, requireAdminOrModerator, async (req, res) => {
   try {
     const { page = 1, limit = 20, search = '' } = req.query;
     const offset = (page - 1) * limit;
