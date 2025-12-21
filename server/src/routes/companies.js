@@ -132,8 +132,41 @@ router.post('/subscription/finalize-offline', authenticate, async (req, res) => 
       );
     }
 
+    // RECORD TRANSACTION in payments_transactions for Admin Dashboard
+    try {
+      await pool.query(`
+        INSERT INTO payments_transactions (
+          transaction_type,
+          order_reference,
+          payer_name,
+          payer_email,
+          company_name,
+          user_email,
+          pack_name,
+          amount,
+          currency,
+          status,
+          payment_method
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      `, [
+        'subscription', // Categorized as subscription for stats consistency
+        orderReference,
+        entityName,
+        entityEmail || req.user.email,
+        req.user.role === 'company' ? entityName : null,
+        req.user.email,
+        packName,
+        amount,
+        'DT',
+        'pending',
+        paymentMethod === 'virement' ? 'virement_bancaire' : 'carte'
+      ]);
+    } catch (err) {
+      console.warn('Failed to record transaction in payments_transactions:', err.message);
+    }
+
     // Send email with RIB and order reference
-    const rib = process.env.RIB_BANCAIRE || 'RIB: 123 456 789 00000000000 - Banque: AL-IDHAFA';
+    const rib = process.env.RIB_BANCAIRE || 'RIB: 08 066 0220210005811 60 - Banque: BIAT';
     let emailSubject = 'Confirmation de Commande';
     let paymentInstructions = '';
 
@@ -228,7 +261,7 @@ router.get('/subscription/info', authenticate, async (req, res) => {
 
     const packName = 'Pack Standard Annuel';
     const amount = 100.00;
-    const rib = process.env.RIB_BANCAIRE || 'RIB: 123 456 789 00000000000 - Banque: AL-IDHAFA';
+    const rib = process.env.RIB_BANCAIRE || 'RIB: 08 066 0220210005811 60 - Banque: BIAT';
 
     res.json({
       pack: { name: packName, amount },

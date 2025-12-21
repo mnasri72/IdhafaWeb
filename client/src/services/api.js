@@ -86,7 +86,8 @@ export const adminAPI = {
   listQuotationRequests: (params) => api.get('/admin/quotation-requests', { params }),
   getQuotationStats: () => api.get('/admin/quotation-requests/stats'),
   updateQuotationStatus: (id, status) => api.put(`/admin/quotation-requests/${id}/status`, { status }),
-  getAllMessages: (params) => api.get('/admin/messages', { params })
+  getAllMessages: (params) => api.get('/admin/messages', { params }),
+  listPayments: (params) => api.get('/admin/payments', { params })
 };
 
 // Collaboration API

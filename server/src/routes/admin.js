@@ -596,7 +596,7 @@ router.get('/payments', authenticate, requireAdmin, async (req, res) => {
         totalRevenue: parseFloat(stats.total_revenue) || 0,
         completedTransactions: parseInt(stats.completed_transactions) || 0,
         pendingTransactions: parseInt(stats.pending_transactions) || 0,
-        subscriptionRevenue: parseFloat(stats.subscription_revenue) || 0,
+        creditsRevenue: parseFloat(stats.subscription_revenue) || 0,
         trainingRevenue: parseFloat(stats.training_revenue) || 0
       }
     });
@@ -936,6 +936,16 @@ router.put('/orders/:id/activate', authenticate, requireAdmin, async (req, res) 
       await client.query(`UPDATE companies SET consultations_restantes_formateur_detail = GREATEST(COALESCE(consultations_restantes_formateur_detail,0), 9999), communications_restantes_formateur = GREATEST(COALESCE(communications_restantes_formateur,0), 9999) WHERE id = $1`, [order.company_id]);
     }
 
+    // UPDATE TRANSACTION STATUS in payments_transactions
+    try {
+      await client.query(
+        `UPDATE payments_transactions SET status = 'completed', updated_at = CURRENT_TIMESTAMP WHERE order_reference = $1`,
+        [order.order_reference]
+      );
+    } catch (err) {
+      console.warn('Failed to update transaction status:', err.message);
+    }
+
     await client.query('COMMIT');
     res.json({ success: true });
   } catch (err) {
@@ -1002,7 +1012,7 @@ router.get('/messages', authenticate, requireAdmin, async (req, res) => {
       ORDER BY m.created_at DESC
       LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
     `;
-    
+
     params.push(limit, offset);
 
     const result = await pool.query(query, params);
