@@ -1,0 +1,29 @@
+{
+  "nav": {
+    "search": "Search",
+    "leave_review": "Leave a Review",
+    "login": "Login",
+    "register": "Register",
+    "logout": "Logout",
+    "home": "Home",
+    "trainings": "Trainings",
+    "tenders": "Tenders",
+    "trainers": "Trainers",
+    "missions": "Missions",
+    "admin_dashboard": "Admin Dashboard",
+    "my_profile": "My Profile",
+    "admin_profile": "Admin",
+    "interactions": "Interactions",
+    "messages": "Messages"
+  },
+  "search": {
+    "searching": "Searching...",
+    "no_results": "No results found",
+    "trainers": "Trainers",
+    "trainings": "Trainings",
+    "tenders": "Tenders"
+  },
+  "common": {
+    "language": "Language"
+  }
+}

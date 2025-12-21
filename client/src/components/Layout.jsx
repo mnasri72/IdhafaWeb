@@ -2,23 +2,20 @@ import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { isAdmin, getProfilePath } from '../utils/roleHelpers';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import api, { BASE_URL } from '../services/api';
 
 const Layout = () => {
   const { user, logout } = useAuth();
   const { unreadMessages } = useSocket() || { unreadMessages: {} };
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
   const [cartCount, setCartCount] = useState(0);
   const [logo, setLogo] = useState(null);
-
   useEffect(() => {
-    updateCartCount();
-    fetchLogo();
-    // Listen for storage changes (cart updates)
-    window.addEventListener('storage', updateCartCount);
-    return () => window.removeEventListener('storage', updateCartCount);
-  }, []);
+    document.dir = i18n.language === 'ar' ? 'rtl' : 'ltr';
+  }, [i18n.language]);
 
   const fetchLogo = async () => {
     try {
@@ -65,25 +62,25 @@ const Layout = () => {
             {isAdmin(user) ? (
               <div className="hidden md:flex space-x-6">
                 <Link to="/admin" className="text-gray-700 hover:text-primary-600 transition-colors font-medium">
-                  Tableau de Bord Admin
+                  {t('nav.admin_dashboard')}
                 </Link>
                 <Link to="/" className="text-gray-700 hover:text-primary-600 transition-colors flex items-center">
                   <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                   </svg>
-                  Accueil
+                  {t('nav.home')}
                 </Link>
                 <Link to="/formations" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  Formations
+                  {t('nav.trainings')}
                 </Link>
                 <Link to="/appels-offres" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  Appels d'Offres
+                  {t('nav.tenders')}
                 </Link>
                 <Link to="/formateurs" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  Formateurs
+                  {t('nav.trainers')}
                 </Link>
                 <Link to="/missions" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  Missions
+                  {t('nav.missions')}
                 </Link>
               </div>
             ) : (
@@ -93,25 +90,26 @@ const Layout = () => {
                   <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                   </svg>
-                  Accueil
+                  {t('nav.home')}
                 </Link>
                 <Link to="/formations" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  Formations
+                  {t('nav.trainings')}
                 </Link>
                 <Link to="/appels-offres" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  Appels d'Offres
+                  {t('nav.tenders')}
                 </Link>
                 <Link to="/formateurs" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  Formateurs
+                  {t('nav.trainers')}
                 </Link>
                 {/* Show Missions link for everyone */}
                 <Link to="/missions" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  Missions
+                  {t('nav.missions')}
                 </Link>
               </div>
             )}
 
             <div className="flex items-center space-x-4">
+
               {user ? (
                 <>
                   {/* Show cart only for non-admin users */}
@@ -142,7 +140,7 @@ const Layout = () => {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                       </svg>
                       <span className="ml-1 hidden lg:inline">
-                        {user.role === 'company' ? 'Interactions' : 'Messages'}
+                        {user.role === 'company' ? t('nav.interactions') : t('nav.messages')}
                       </span>
                       {Object.values(unreadMessages).reduce((a, b) => a + b, 0) > 0 && (
                         <span className="absolute -top-1 -right-1 bg-indigo-600 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
@@ -157,21 +155,21 @@ const Layout = () => {
                     to={getProfilePath(user)}
                     className="text-gray-700 hover:text-primary-600 transition-colors"
                   >
-                    {isAdmin(user) ? 'Admin' : 'Mon Profil'}
+                    {isAdmin(user) ? t('nav.admin_profile') : t('nav.my_profile')}
                   </Link>
 
                   {/* Logout Button */}
                   <button onClick={handleLogout} className="btn-secondary">
-                    Déconnexion
+                    {t('nav.logout')}
                   </button>
                 </>
               ) : (
                 <>
                   <Link to="/login" className="text-gray-700 hover:text-primary-600 transition-colors">
-                    Connexion
+                    {t('nav.login')}
                   </Link>
                   <Link to="/register" className="btn-primary">
-                    Inscription
+                    {t('nav.register')}
                   </Link>
                 </>
               )}
@@ -202,9 +200,9 @@ const Layout = () => {
             <div>
               <h3 className="text-lg font-bold mb-4">Liens Rapides</h3>
               <ul className="space-y-2">
-                <li><Link to="/formations" className="text-gray-400 hover:text-white">Formations</Link></li>
-                <li><Link to="/appels-offres" className="text-gray-400 hover:text-white">Appels d'Offres</Link></li>
-                <li><Link to="/formateurs" className="text-gray-400 hover:text-white">Formateurs</Link></li>
+                <li><Link to="/formations" className="text-gray-400 hover:text-white">{t('nav.trainings')}</Link></li>
+                <li><Link to="/appels-offres" className="text-gray-400 hover:text-white">{t('nav.tenders')}</Link></li>
+                <li><Link to="/formateurs" className="text-gray-400 hover:text-white">{t('nav.trainers')}</Link></li>
               </ul>
             </div>
           </div>

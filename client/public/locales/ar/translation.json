@@ -1,0 +1,29 @@
+{
+  "nav": {
+    "search": "بحث",
+    "leave_review": "أترك تقييماً",
+    "login": "تسجيل الدخول",
+    "register": "إنشاء حساب",
+    "logout": "تسجيل الخروج",
+    "home": "الرئيسية",
+    "trainings": "دورات تدريبية",
+    "tenders": "مناقصات",
+    "trainers": "مكونين",
+    "missions": "مهمات",
+    "admin_dashboard": "لوحة تحكم المسؤول",
+    "my_profile": "ملفي الشخصي",
+    "admin_profile": "مسؤول",
+    "interactions": "تفاعلات",
+    "messages": "رسائل"
+  },
+  "search": {
+    "searching": "جاري البحث...",
+    "no_results": "لا توجد نتائج",
+    "trainers": "مكونين",
+    "trainings": "دورات تدريبية",
+    "tenders": "مناقصات"
+  },
+  "common": {
+    "language": "اللغة"
+  }
+}

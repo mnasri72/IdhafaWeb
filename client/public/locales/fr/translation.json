@@ -1,0 +1,29 @@
+{
+  "nav": {
+    "search": "Rechercher",
+    "leave_review": "Laisser un avis",
+    "login": "Connexion",
+    "register": "Inscription",
+    "logout": "Déconnexion",
+    "home": "Accueil",
+    "trainings": "Formations",
+    "tenders": "Appels d'Offres",
+    "trainers": "Formateurs",
+    "missions": "Missions",
+    "admin_dashboard": "Tableau de Bord Admin",
+    "my_profile": "Mon Profil",
+    "admin_profile": "Admin",
+    "interactions": "Interactions",
+    "messages": "Messages"
+  },
+  "search": {
+    "searching": "Recherche en cours...",
+    "no_results": "Aucun résultat trouvé",
+    "trainers": "Formateurs",
+    "trainings": "Formations",
+    "tenders": "Appels d'Offres"
+  },
+  "common": {
+    "language": "Langue"
+  }
+}
