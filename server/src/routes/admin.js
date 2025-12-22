@@ -1020,6 +1020,31 @@ router.put('/orders/:id/activate', authenticate, requireAdmin, async (req, res) 
           `
         };
         await sendMail(mailOptions);
+      } else if (order.user_id) {
+        // STUDENT (or other user) CREDIT ACTIVATION
+        await client.query(
+          'UPDATE users SET credits = COALESCE(credits, 0) + $1 WHERE id = $2',
+          [order.credit_amount, order.user_id]
+        );
+
+        // Get user info for email
+        const userRes = await client.query('SELECT email, first_name, last_name FROM users WHERE id = $1', [order.user_id]);
+        const u = userRes.rows[0];
+
+        if (u) {
+          await sendMail({
+            to: u.email,
+            subject: 'Crédits Activés - ' + order.pack_name,
+            html: `
+              <div style="font-family: Arial,sans-serif;max-width:600px;margin:0 auto;">
+                <h2 style="color:#16A34A">Crédits Activés!</h2>
+                <p>Bonjour ${u.first_name || ''} ${u.last_name || ''},</p>
+                <p>Votre paiement a été confirmé et <b>${order.credit_amount} crédits</b> ont été ajoutés à votre compte.</p>
+                <p>Vous pouvez maintenant débloquer les opportunités (Stages/Emplois) sur la plateforme.</p>
+              </div>
+            `
+          });
+        }
       }
     } else {
       // SUBSCRIPTION ACTIVATION (Legacy/Standard) - only for companies

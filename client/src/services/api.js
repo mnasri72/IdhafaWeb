@@ -161,4 +161,14 @@ export const chatAPI = {
   })
 };
 
+// Opportunities API
+export const opportunitiesAPI = {
+  getAll: (params) => api.get('/opportunities', { params }),
+  getById: (id) => api.get(`/opportunities/${id}`),
+  create: (data) => api.post('/opportunities', data),
+  unlock: (id) => api.post(`/opportunities/${id}/unlock`),
+  update: (id, data) => api.put(`/opportunities/${id}`, data),
+  delete: (id) => api.delete(`/opportunities/${id}`)
+};
+
 export default api;

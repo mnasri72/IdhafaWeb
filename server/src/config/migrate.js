@@ -582,6 +582,77 @@ const runMigrations = async () => {
     } catch (err) {
       console.log('Note: email_verifications type column check:', err.message.substring(0, 100));
     }
+
+    // Migration 18: Opportunities, Opportunity Unlocks, and User Credits
+    try {
+      // Add credits to users table for students/trainers
+      await pool.query(`
+        ALTER TABLE users
+        ADD COLUMN IF NOT EXISTS credits INTEGER DEFAULT 0
+      `);
+      console.log('✓ Added credits column to users table');
+
+      // Create opportunities table
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS opportunities (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          title VARCHAR(500) NOT NULL,
+          description TEXT NOT NULL,
+          type VARCHAR(50) NOT NULL, -- 'stage' or 'emploi'
+          location VARCHAR(255),
+          is_remote BOOLEAN DEFAULT FALSE,
+          company_name VARCHAR(255), -- For admin posts or cache
+          company_logo VARCHAR(500),
+          requirements TEXT,
+          deadline DATE,
+          status VARCHAR(50) DEFAULT 'active',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created opportunities table');
+
+      // Create opportunity_unlocks table
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS opportunity_unlocks (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          opportunity_id INTEGER REFERENCES opportunities(id) ON DELETE CASCADE,
+          unlocked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(user_id, opportunity_id)
+        )
+      `);
+      console.log('✓ Created opportunity_unlocks table');
+    } catch (err) {
+      console.log('Note: Migration 18 check:', err.message.substring(0, 100));
+    }
+
+    // Migration 19: Add user_id to company_orders for student credit purchase support
+    try {
+      await pool.query(`
+        ALTER TABLE company_orders
+        ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE CASCADE
+      `);
+      console.log('✓ Added user_id column to company_orders table');
+    } catch (err) {
+      console.log('Note: Migration 19 check:', err.message.substring(0, 100));
+    }
+
+    // Migration 20: Add filtering columns to opportunities table
+    try {
+      await pool.query(`
+        ALTER TABLE opportunities
+        ADD COLUMN IF NOT EXISTS sector VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS contract_type VARCHAR(50),
+        ADD COLUMN IF NOT EXISTS experience_level VARCHAR(50),
+        ADD COLUMN IF NOT EXISTS duration VARCHAR(50),
+        ADD COLUMN IF NOT EXISTS remote_type VARCHAR(50) -- 'on-site', 'hybrid', 'remote'
+      `);
+      console.log('✓ Added filtering columns to opportunities table');
+    } catch (err) {
+      console.log('Note: Migration 20 check:', err.message.substring(0, 100));
+    }
   } catch (error) {
     console.error('❌ Migration error:', error.message);
   }

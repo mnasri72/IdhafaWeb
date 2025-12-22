@@ -82,6 +82,9 @@ const Layout = () => {
                 <Link to="/missions" className="text-gray-700 hover:text-primary-600 transition-colors">
                   {t('nav.missions')}
                 </Link>
+                <Link to="/opportunites" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  {t('nav.opportunities')}
+                </Link>
               </div>
             ) : (
               /* Regular User Navigation */
@@ -104,6 +107,9 @@ const Layout = () => {
                 {/* Show Missions link for everyone */}
                 <Link to="/missions" className="text-gray-700 hover:text-primary-600 transition-colors">
                   {t('nav.missions')}
+                </Link>
+                <Link to="/opportunites" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  {t('nav.opportunities')}
                 </Link>
               </div>
             )}

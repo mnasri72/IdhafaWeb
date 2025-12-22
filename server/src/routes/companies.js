@@ -49,8 +49,8 @@ router.post('/subscription/finalize-offline', authenticate, async (req, res) => 
       await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by INTEGER'); // Stores company_id
     } catch (e) { console.log('Columns likely exist'); }
 
-    if (req.user.role !== 'company' && req.user.role !== 'trainer') {
-      return res.status(403).json({ error: 'Only companies and trainers can purchase credits' });
+    if (req.user.role !== 'company' && req.user.role !== 'trainer' && req.user.role !== 'student') {
+      return res.status(403).json({ error: 'Only companies, trainers and students can purchase credits' });
     }
 
     const { packType, creditAmount, paymentMethod = 'virement' } = req.body;
@@ -84,7 +84,11 @@ router.post('/subscription/finalize-offline', authenticate, async (req, res) => 
       entityId = trainer.id;
       entityName = `${trainer.first_name} ${trainer.last_name}`;
       entityEmail = trainer.email;
-    } // 'subscription' or 'credits'
+    } else if (req.user.role === 'student') {
+      entityId = req.user.id;
+      entityName = `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim();
+      entityEmail = req.user.email;
+    }
 
     // Create order
     const orderReference = generateOrderReference();
@@ -113,7 +117,8 @@ router.post('/subscription/finalize-offline', authenticate, async (req, res) => 
     try {
       await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS trainer_id INTEGER REFERENCES trainers(id)');
       await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS user_role VARCHAR(20)');
-    } catch (e) { console.log('trainer_id column likely exists'); }
+      await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id)');
+    } catch (e) { console.log('Columns likely exist'); }
 
     // Insert order with correct ID column based on role
     let orderRes;
@@ -123,12 +128,18 @@ router.post('/subscription/finalize-offline', authenticate, async (req, res) => 
          VALUES ($1, $2, $3, $4, $5, $6, 'company') RETURNING *`,
         [entityId, orderReference, packName, amount, finalCreditAmount, paymentMethod]
       );
-    } else {
-      // Trainer - use trainer_id column instead of company_id
+    } else if (req.user.role === 'trainer') {
       orderRes = await pool.query(
         `INSERT INTO company_orders (trainer_id, order_reference, pack_name, amount, credit_amount, payment_method, user_role)
          VALUES ($1, $2, $3, $4, $5, $6, 'trainer') RETURNING *`,
         [entityId, orderReference, packName, amount, finalCreditAmount, paymentMethod]
+      );
+    } else {
+      // Student - use user_id column
+      orderRes = await pool.query(
+        `INSERT INTO company_orders (user_id, order_reference, pack_name, amount, credit_amount, payment_method, user_role)
+         VALUES ($1, $2, $3, $4, $5, $6, 'student') RETURNING *`,
+        [req.user.id, orderReference, packName, amount, finalCreditAmount, paymentMethod]
       );
     }
 

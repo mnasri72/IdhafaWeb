@@ -18,6 +18,7 @@ import missionsRoutes from './routes/missions.js';
 import usersRoutes from './routes/users.js';
 import contentRoutes from './routes/content.js';
 import chatRoutes from './routes/chat.js';
+import opportunitiesRoutes from './routes/opportunities.js';
 import runMigrations from './config/migrate.js';
 
 dotenv.config();
@@ -115,6 +116,7 @@ app.use('/api/missions', missionsRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/content', contentRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/opportunities', opportunitiesRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

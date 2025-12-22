@@ -12,6 +12,7 @@ import TrainingCatalog from './pages/TrainingCatalog';
 import TendersList from './pages/TendersList';
 import TrainersList from './pages/TrainersList';
 import Dashboard from './pages/Dashboard';
+import Opportunities from './pages/Opportunities';
 import StudentProfile from './pages/StudentProfile';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
@@ -42,6 +43,7 @@ const routes = [
       { path: 'formations', element: <TrainingCatalog /> },
       { path: 'appels-offres', element: <TendersList /> },
       { path: 'formateurs', element: <TrainersList /> },
+      { path: 'opportunites', element: <Opportunities /> },
       {
         path: 'cart',
         element: (
