@@ -9,6 +9,7 @@ import SearchableSelect from '../components/SearchableSelect';
 import PaymentsTab from '../components/PaymentsTab';
 import LogoManager from '../components/LogoManager';
 import AdminMessages from './AdminMessages';
+import PasswordInput from '../components/PasswordInput';
 
 const AdminDashboard = () => {
   const { user: currentUser } = useAuth();
@@ -2293,7 +2294,7 @@ const AddUserModal = ({ onClose, onSuccess }) => {
           <input className="input-field" placeholder="Prénom" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} />
           <input className="input-field" placeholder="Nom" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
           <input className="input-field" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <input className="input-field" placeholder="Mot de passe" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <PasswordInput className="input-field" placeholder="Mot de passe" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           <select className="input-field" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
             <option value="student">Étudiant</option>
             <option value="company">Entreprise</option>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authAPI } from '../services/api';
+import PasswordInput from '../components/PasswordInput';
 
 const ForgotPassword = () => {
     const [step, setStep] = useState(1); // 1: Email, 2: Code, 3: New Password
@@ -149,24 +150,22 @@ const ForgotPassword = () => {
                         <form onSubmit={handleResetPassword} className="space-y-6">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Nouveau mot de passe</label>
-                                <input
-                                    type="password"
+                                <PasswordInput
                                     required
-                                    minLength="6"
                                     className="input-field"
                                     value={newPassword}
                                     onChange={(e) => setNewPassword(e.target.value)}
+                                    placeholder="Nouveau mot de passe"
                                 />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Confirmer le mot de passe</label>
-                                <input
-                                    type="password"
+                                <PasswordInput
                                     required
-                                    minLength="6"
                                     className="input-field"
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
+                                    placeholder="Confirmer le mot de passe"
                                 />
                             </div>
                             <button

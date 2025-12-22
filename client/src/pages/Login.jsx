@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { getProfilePath } from '../utils/roleHelpers';
 import { useAuth } from '../context/AuthContext';
+import PasswordInput from '../components/PasswordInput';
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -85,8 +86,7 @@ const Login = () => {
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Mot de passe
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 className="input-field"
                 value={formData.password}
