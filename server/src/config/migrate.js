@@ -571,6 +571,17 @@ const runMigrations = async () => {
     } catch (err) {
       console.log('Note: student_enrollments table check:', err.message.substring(0, 100));
     }
+
+    // Migration 17: Add type column to email_verifications table
+    try {
+      await pool.query(`
+        ALTER TABLE email_verifications
+        ADD COLUMN IF NOT EXISTS type VARCHAR(50) DEFAULT 'registration'
+      `);
+      console.log('✓ Added type column to email_verifications table');
+    } catch (err) {
+      console.log('Note: email_verifications type column check:', err.message.substring(0, 100));
+    }
   } catch (error) {
     console.error('❌ Migration error:', error.message);
   }

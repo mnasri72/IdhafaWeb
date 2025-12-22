@@ -10,6 +10,15 @@ const api = axios.create({
   }
 });
 
+// Auth API
+export const authAPI = {
+  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+  verifyResetCode: (email, code) => api.post('/auth/verify-reset-code', { email, code }),
+  resetPassword: (email, token, newPassword) => api.post('/auth/reset-password', { email, token, newPassword }),
+  sendVerificationCode: (email) => api.post('/auth/send-verification-code', { email }),
+  verifyCode: (email, code) => api.post('/auth/verify-code', { email, code })
+};
+
 // Add token to requests
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');

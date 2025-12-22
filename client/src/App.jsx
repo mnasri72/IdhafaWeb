@@ -6,6 +6,7 @@ import PrivateRoute from './components/PrivateRoute';
 import Layout from './components/Layout';
 import Home from './pages/Home';
 import Login from './pages/Login';
+import ForgotPassword from './pages/ForgotPassword';
 import Register from './pages/Register';
 import TrainingCatalog from './pages/TrainingCatalog';
 import TendersList from './pages/TendersList';
@@ -36,6 +37,7 @@ const routes = [
     children: [
       { index: true, element: <Home /> },
       { path: 'login', element: <Login /> },
+      { path: 'forgot-password', element: <ForgotPassword /> },
       { path: 'register', element: <Register /> },
       { path: 'formations', element: <TrainingCatalog /> },
       { path: 'appels-offres', element: <TendersList /> },
