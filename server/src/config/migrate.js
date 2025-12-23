@@ -349,10 +349,7 @@ const runMigrations = async () => {
       console.log('✓ Created trainer_availabilities timestamp trigger');
     } catch (err) {
       console.log('Note: trainer_availabilities trigger check:', err.message.substring(0, 100));
-
     }
-
-    console.log('✓ Database migrations completed!');
 
     // Run collaboration system migrations
     // Migration: Add credits to companies
@@ -434,14 +431,10 @@ const runMigrations = async () => {
       console.log('Note: certificates table check:', err.message.substring(0, 100));
     }
 
-  } catch (error) {
-    console.error('❌ Migration error:', error.message);
-  }
-
-  // Migration 10: Add pricing columns to trainers table
-  try {
-    // Check if columns exist and add them if they don't
-    await pool.query(`
+    // Migration 10: Add pricing columns to trainers table
+    try {
+      // Check if columns exist and add them if they don't
+      await pool.query(`
       ALTER TABLE trainers
       ADD COLUMN IF NOT EXISTS daily_rate DECIMAL(10, 2),
       ADD COLUMN IF NOT EXISTS hourly_rate DECIMAL(10, 2),
@@ -449,18 +442,18 @@ const runMigrations = async () => {
       ADD COLUMN IF NOT EXISTS show_pricing_publicly BOOLEAN DEFAULT false,
       ADD COLUMN IF NOT EXISTS cv_downloads INTEGER DEFAULT 0
     `);
-    console.log('✓ Added pricing and metrics columns to trainers table');
-  } catch (err) {
-    if (err.message.includes('already exists')) {
-      console.log('✓ Pricing and metrics columns already exist');
-    } else {
-      console.log('Note: Pricing columns check:', err.message.substring(0, 100));
+      console.log('✓ Added pricing and metrics columns to trainers table');
+    } catch (err) {
+      if (err.message.includes('already exists')) {
+        console.log('✓ Pricing and metrics columns already exist');
+      } else {
+        console.log('Note: Pricing columns check:', err.message.substring(0, 100));
+      }
     }
-  }
 
-  // Migration 11: Create trainer_privacy_settings table for privacy toggles
-  try {
-    await pool.query(`
+    // Migration 11: Create trainer_privacy_settings table for privacy toggles
+    try {
+      await pool.query(`
       CREATE TABLE IF NOT EXISTS trainer_privacy_settings (
         id SERIAL PRIMARY KEY,
         trainer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -479,29 +472,29 @@ const runMigrations = async () => {
         UNIQUE(trainer_id)
       )
     `);
-    console.log('✓ Created trainer_privacy_settings table');
-  } catch (err) {
-    if (err.message.includes('already exists')) {
-      console.log('✓ trainer_privacy_settings table already exists');
-    } else {
-      console.log('Note: trainer_privacy_settings table check:', err.message.substring(0, 100));
+      console.log('✓ Created trainer_privacy_settings table');
+    } catch (err) {
+      if (err.message.includes('already exists')) {
+        console.log('✓ trainer_privacy_settings table already exists');
+      } else {
+        console.log('Note: trainer_privacy_settings table check:', err.message.substring(0, 100));
+      }
     }
-  }
 
-  // Create index for trainer_privacy_settings
-  try {
-    await pool.query(`
+    // Create index for trainer_privacy_settings
+    try {
+      await pool.query(`
       CREATE INDEX IF NOT EXISTS idx_trainer_privacy_settings_trainer_id 
       ON trainer_privacy_settings(trainer_id)
     `);
-    console.log('✓ Created trainer_privacy_settings indexes');
-  } catch (err) {
-    console.log('Note: trainer_privacy_settings indexes check:', err.message.substring(0, 100));
-  }
+      console.log('✓ Created trainer_privacy_settings indexes');
+    } catch (err) {
+      console.log('Note: trainer_privacy_settings indexes check:', err.message.substring(0, 100));
+    }
 
-  // Add extended profile fields to trainers table if they don't exist
-  try {
-    await pool.query(`
+    // Add extended profile fields to trainers table if they don't exist
+    try {
+      await pool.query(`
       ALTER TABLE trainers
       ADD COLUMN IF NOT EXISTS years_experience INTEGER DEFAULT NULL,
       ADD COLUMN IF NOT EXISTS domain_focus VARCHAR(255) DEFAULT NULL,
@@ -509,54 +502,55 @@ const runMigrations = async () => {
       ADD COLUMN IF NOT EXISTS bio TEXT DEFAULT NULL,
       ADD COLUMN IF NOT EXISTS availability_date DATE DEFAULT NULL
     `);
-    console.log('✓ Added extended profile fields to trainers table');
-  } catch (err) {
-    if (err.message.includes('already exists')) {
-      console.log('✓ Extended profile fields already exist');
-    } else {
-      console.log('Note: Extended profile fields check:', err.message.substring(0, 100));
+      console.log('✓ Added extended profile fields to trainers table');
+    } catch (err) {
+      if (err.message.includes('already exists')) {
+        console.log('✓ Extended profile fields already exist');
+      } else {
+        console.log('Note: Extended profile fields check:', err.message.substring(0, 100));
+      }
     }
-  }
 
-  // Migration 12: Add social media fields to trainers table
-  try {
-    await pool.query(`
+    // Migration 12: Add social media fields to trainers table
+    try {
+      await pool.query(`
       ALTER TABLE trainers
       ADD COLUMN IF NOT EXISTS instagram VARCHAR(255) DEFAULT NULL,
       ADD COLUMN IF NOT EXISTS facebook VARCHAR(255) DEFAULT NULL,
       ADD COLUMN IF NOT EXISTS linkedin VARCHAR(255) DEFAULT NULL,
       ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(20) DEFAULT NULL
     `);
-    console.log('✓ Added social media fields to trainers table');
-  } catch (err) {
-    if (err.message.includes('already exists')) {
-      console.log('✓ Social media fields already exist');
-    } else {
-      console.log('Note: Social media fields check:', err.message.substring(0, 100));
+      console.log('✓ Added social media fields to trainers table');
+    } catch (err) {
+      if (err.message.includes('already exists')) {
+        console.log('✓ Social media fields already exist');
+      } else {
+        console.log('Note: Social media fields check:', err.message.substring(0, 100));
+      }
     }
-  }
 
-  // Migration 13: Add social media privacy fields to trainer_privacy_settings table
-  try {
-    await pool.query(`
+    // Migration 13: Add social media privacy fields to trainer_privacy_settings table
+    try {
+      await pool.query(`
       ALTER TABLE trainer_privacy_settings
       ADD COLUMN IF NOT EXISTS show_instagram BOOLEAN DEFAULT TRUE,
       ADD COLUMN IF NOT EXISTS show_facebook BOOLEAN DEFAULT TRUE,
       ADD COLUMN IF NOT EXISTS show_linkedin BOOLEAN DEFAULT TRUE,
       ADD COLUMN IF NOT EXISTS show_whatsapp BOOLEAN DEFAULT TRUE
     `);
-    console.log('✓ Added social media privacy fields to trainer_privacy_settings table');
-  } catch (err) {
-    if (err.message.includes('already exists')) {
-      console.log('✓ Social media privacy fields already exist');
-    } else {
-      console.log('Note: Social media privacy fields check:', err.message.substring(0, 100));
+      console.log('✓ Added social media privacy fields to trainer_privacy_settings table');
+    } catch (err) {
+      if (err.message.includes('already exists')) {
+        console.log('✓ Social media privacy fields already exist');
+      } else {
+        console.log('Note: Social media privacy fields check:', err.message.substring(0, 100));
+      }
     }
-  }
-  // Migration 14: Fix trainer_documents constraints (make legacy columns nullable)
-  try {
-    // Check if columns exist and drop NOT NULL constraint
-    await pool.query(`
+
+    // Migration 14: Fix trainer_documents constraints (make legacy columns nullable)
+    try {
+      // Check if columns exist and drop NOT NULL constraint
+      await pool.query(`
       DO $$
       BEGIN
         -- Make document_type nullable if it exists
@@ -580,36 +574,147 @@ const runMigrations = async () => {
         END IF;
       END $$;
     `);
-    console.log('✓ Fixed trainer_documents constraints (legacy columns nullable)');
-  } catch (err) {
-    console.log('Note: trainer_documents constraints check:', err.message.substring(0, 100));
-  }
-  // Migration 15: Add price_per_day column to trainings table
-  try {
-    await pool.query(`
+      console.log('✓ Fixed trainer_documents constraints (legacy columns nullable)');
+    } catch (err) {
+      console.log('Note: trainer_documents constraints check:', err.message.substring(0, 100));
+    }
+
+    // Migration 15: Add price_per_day column to trainings table
+    try {
+      await pool.query(`
       ALTER TABLE trainings
       ADD COLUMN IF NOT EXISTS price_per_day DECIMAL(10, 2) DEFAULT 0
     `);
-    console.log('✓ Added price_per_day column to trainings table');
-  } catch (err) {
-    if (err.message.includes('already exists')) {
-      console.log('✓ price_per_day column already exists');
-    } else {
-      console.log('Note: price_per_day column check:', err.message.substring(0, 100));
+      console.log('✓ Added price_per_day column to trainings table');
+    } catch (err) {
+      if (err.message.includes('already exists')) {
+        console.log('✓ price_per_day column already exists');
+      } else {
+        console.log('Note: price_per_day column check:', err.message.substring(0, 100));
+      }
     }
-  }
 
-  // Migration 16: Add formation dates and unique ID to certificates table
-  try {
-    await pool.query(`
-      ALTER TABLE certificates
-      ADD COLUMN IF NOT EXISTS formation_start_date VARCHAR(50),
-      ADD COLUMN IF NOT EXISTS formation_end_date VARCHAR(50),
-      ADD COLUMN IF NOT EXISTS unique_id VARCHAR(50) UNIQUE
-    `);
-    console.log('✓ Added formation dates and unique_id to certificates table');
-  } catch (err) {
-    console.log('Note: certificates table update check:', err.message.substring(0, 100));
+    // Migration 16: Create student_enrollments table
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS student_enrollments (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          training_id INTEGER REFERENCES trainings(id) ON DELETE CASCADE,
+          enrolled_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          status VARCHAR(50) DEFAULT 'active'
+        )
+      `);
+      console.log('✓ Created student_enrollments table');
+
+      // Create indexes for student_enrollments
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_student_enrollments_user_id ON student_enrollments(user_id);
+        CREATE INDEX IF NOT EXISTS idx_student_enrollments_training_id ON student_enrollments(training_id);
+      `);
+      console.log('✓ Created student_enrollments indexes');
+    } catch (err) {
+      console.log('Note: student_enrollments table check:', err.message.substring(0, 100));
+    }
+
+    // Migration 17: Add type column to email_verifications table
+    try {
+      await pool.query(`
+        ALTER TABLE email_verifications
+        ADD COLUMN IF NOT EXISTS type VARCHAR(50) DEFAULT 'registration'
+      `);
+      console.log('✓ Added type column to email_verifications table');
+    } catch (err) {
+      console.log('Note: email_verifications type column check:', err.message.substring(0, 100));
+    }
+
+    // Migration 18: Opportunities, Opportunity Unlocks, and User Credits
+    try {
+      // Add credits to users table for students/trainers
+      await pool.query(`
+        ALTER TABLE users
+        ADD COLUMN IF NOT EXISTS credits INTEGER DEFAULT 0
+      `);
+      console.log('✓ Added credits column to users table');
+
+      // Create opportunities table
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS opportunities (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          title VARCHAR(500) NOT NULL,
+          description TEXT NOT NULL,
+          type VARCHAR(50) NOT NULL, -- 'stage' or 'emploi'
+          location VARCHAR(255),
+          is_remote BOOLEAN DEFAULT FALSE,
+          company_name VARCHAR(255), -- For admin posts or cache
+          company_logo VARCHAR(500),
+          requirements TEXT,
+          deadline DATE,
+          status VARCHAR(50) DEFAULT 'active',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created opportunities table');
+
+      // Create opportunity_unlocks table
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS opportunity_unlocks (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          opportunity_id INTEGER REFERENCES opportunities(id) ON DELETE CASCADE,
+          unlocked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(user_id, opportunity_id)
+        )
+      `);
+      console.log('✓ Created opportunity_unlocks table');
+    } catch (err) {
+      console.log('Note: Migration 18 check:', err.message.substring(0, 100));
+    }
+
+    // Migration 19: Add user_id to company_orders for student credit purchase support
+    try {
+      await pool.query(`
+        ALTER TABLE company_orders
+        ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE CASCADE
+      `);
+      console.log('✓ Added user_id column to company_orders table');
+    } catch (err) {
+      console.log('Note: Migration 19 check:', err.message.substring(0, 100));
+    }
+
+    // Migration 20: Add filtering columns to opportunities table
+    try {
+      await pool.query(`
+        ALTER TABLE opportunities
+        ADD COLUMN IF NOT EXISTS sector VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS contract_type VARCHAR(50),
+        ADD COLUMN IF NOT EXISTS experience_level VARCHAR(50),
+        ADD COLUMN IF NOT EXISTS duration VARCHAR(50),
+        ADD COLUMN IF NOT EXISTS remote_type VARCHAR(50) -- 'on-site', 'hybrid', 'remote'
+      `);
+      console.log('✓ Added filtering columns to opportunities table');
+    } catch (err) {
+      console.log('Note: Migration 20 check:', err.message.substring(0, 100));
+    }
+
+    // Migration 21: Add formation dates and unique ID to certificates table
+    try {
+      await pool.query(`
+        ALTER TABLE certificates
+        ADD COLUMN IF NOT EXISTS formation_start_date VARCHAR(50),
+        ADD COLUMN IF NOT EXISTS formation_end_date VARCHAR(50),
+        ADD COLUMN IF NOT EXISTS unique_id VARCHAR(50) UNIQUE
+      `);
+      console.log('✓ Added formation dates and unique_id to certificates table');
+    } catch (err) {
+      console.log('Note: certificates table update check:', err.message.substring(0, 100));
+    }
+
+    console.log('✓ Database migrations completed!');
+  } catch (error) {
+    console.error('❌ Migration error:', error.message);
   }
 };
 

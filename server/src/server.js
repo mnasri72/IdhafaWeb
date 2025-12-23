@@ -20,6 +20,7 @@ import contentRoutes from './routes/content.js';
 import chatRoutes from './routes/chat.js';
 import studentsRoutes from './routes/students.js';
 import certificatesRoutes from './routes/certificates.js';
+import opportunitiesRoutes from './routes/opportunities.js';
 import runMigrations from './config/migrate.js';
 
 dotenv.config();
@@ -119,6 +120,7 @@ app.use('/api/content', contentRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/students', studentsRoutes);
 app.use('/api/certificates', certificatesRoutes);
+app.use('/api/opportunities', opportunitiesRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

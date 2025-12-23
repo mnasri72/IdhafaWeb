@@ -3,15 +3,19 @@ import api, { trainingsAPI, tendersAPI, trainersAPI, adminAPI, contentAPI } from
 import { useTrainings } from '../context/TrainingsContext';
 import TrainerProfileModal from '../components/TrainerProfileModal';
 import EditUserRoleModal from '../components/EditUserRoleModal';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
 import SearchableSelect from '../components/SearchableSelect';
 import PaymentsTab from '../components/PaymentsTab';
 import LogoManager from '../components/LogoManager';
 import AdminMessages from './AdminMessages';
+import PasswordInput from '../components/PasswordInput';
 
 const AdminDashboard = () => {
+  const { user: currentUser } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeTab, setActiveTab] = useState('users');
+  const [rneCompanies, setRneCompanies] = useState([]);
   const { setTrainings: setSyncedTrainings, refreshTrainings: triggerGlobalRefresh } = useTrainings();
   const [users, setUsers] = useState([]);
   const [usersPage, setUsersPage] = useState(1);
@@ -41,6 +45,10 @@ const AdminDashboard = () => {
   const [selectedTrainerReviews, setSelectedTrainerReviews] = useState([]);
   const [showTrainerModal, setShowTrainerModal] = useState(false);
   const [tenders, setTenders] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [studentsPage, setStudentsPage] = useState(1);
+  const [studentsTotalPages, setStudentsTotalPages] = useState(1);
+  const [studentsSearch, setStudentsSearch] = useState('');
   const [categories, setCategories] = useState([]);
   const [tenderCategories, setTenderCategories] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -64,6 +72,8 @@ const AdminDashboard = () => {
     else if (activeTab === 'quotation-requests') fetchQuotationRequests();
     else if (activeTab === 'content') fetchContent();
     else if (activeTab === 'settings') fetchSettings();
+    else if (activeTab === 'rne') fetchRneCompanies();
+    else if (activeTab === 'students') fetchStudents();
 
     // Always fetch all trainers for the dropdown
     fetchAllTrainers();
@@ -138,11 +148,42 @@ const AdminDashboard = () => {
     }
   };
 
-  // debounce search
   useEffect(() => {
     const t = setTimeout(() => fetchUsersPage(1, usersSearch, usersRoleFilter, usersStatusFilter), 350);
     return () => clearTimeout(t);
   }, [usersSearch, usersRoleFilter, usersStatusFilter]);
+
+  /* ---------------- Students ---------------- */
+  const fetchStudents = async () => {
+    await fetchStudentsPage(1, studentsSearch);
+  };
+
+  const fetchStudentsPage = async (page = 1, search = '') => {
+    setLoading(true);
+    try {
+      const params = { page, limit: 20 };
+      if (search) params.search = search;
+
+      const { data } = await adminAPI.listStudents(params);
+      setStudents(data.students || []);
+      const pagination = data.pagination || { page: 1, totalPages: 1 };
+      setStudentsPage(pagination.page || 1);
+      setStudentsTotalPages(pagination.totalPages || 1);
+    } catch (error) {
+      console.error('Failed to fetch students:', error);
+      toast.show('Échec du chargement des étudiants', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // debounce search for students
+  useEffect(() => {
+    if (activeTab === 'students') {
+      const t = setTimeout(() => fetchStudentsPage(1, studentsSearch), 350);
+      return () => clearTimeout(t);
+    }
+  }, [studentsSearch, activeTab]);
 
   const toast = useToast();
 
@@ -568,19 +609,37 @@ const AdminDashboard = () => {
     }
   };
 
-  const tabs = [
+  /* -------------------- RNE -------------------- */
+  const fetchRneCompanies = async () => {
+    setLoading(true);
+    try {
+      const { data } = await adminAPI.listCompanyMatricules();
+      setRneCompanies(data.companies || []);
+    } catch (error) {
+      console.error('Failed to fetch RNE companies:', error);
+      toast.show('Échec du chargement des matricules RNE', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const allTabs = [
     { id: 'users', label: 'Utilisateurs', icon: '👥', desc: 'Gérer les utilisateurs' },
     { id: 'messages', label: 'Messages', icon: '💬', desc: 'Suivi des discussions' },
-    { id: 'trainings', label: 'Formations', icon: '📚', desc: 'Gérer les formations' },
-    { id: 'tenders', label: "Appels d'Offres", icon: '📋', desc: 'Gérer les appels' },
     { id: 'trainers', label: 'Formateurs', icon: '👨‍🏫', desc: 'Gérer les formateurs' },
-    { id: 'payments', label: 'Paiements', icon: '💳', desc: 'Suivi des paiements' },
-    { id: 'orders', label: 'Commandes', icon: '🧾', desc: 'Commandes virement' },
-    { id: 'quotation-requests', label: 'Demandes de Devis', icon: '📄', desc: 'Suivi des demandes de devis' },
-    { id: 'stats', label: 'Statistiques', icon: '📊', desc: 'Vue d\'ensemble' },
-    { id: 'content', label: 'Contenu', icon: '🖼️', desc: 'Page d\'accueil' },
-    { id: 'settings', label: 'Paramètres', icon: '⚙️', desc: 'Configuration' }
+    { id: 'rne', label: 'Entreprise RNE Matricule', icon: '🏢', desc: 'Consulter les matricules' },
+    { id: 'students', label: 'Etudiant/Stagiaires', icon: '🎓', desc: 'Gérer les étudiants' },
+    { id: 'trainings', label: 'Formations', icon: '📚', desc: 'Gérer les formations', adminOnly: true },
+    { id: 'tenders', label: "Appels d'Offres", icon: '📋', desc: 'Gérer les appels', adminOnly: true },
+    { id: 'payments', label: 'Paiements', icon: '💳', desc: 'Suivi des paiements', adminOnly: true },
+    { id: 'orders', label: 'Commandes', icon: '🧾', desc: 'Commandes virement', adminOnly: true },
+    { id: 'quotation-requests', label: 'Demandes de Devis', icon: '📄', desc: 'Suivi des demandes de devis', adminOnly: true },
+    { id: 'stats', label: 'Statistiques', icon: '📊', desc: 'Vue d\'ensemble', adminOnly: true },
+    { id: 'content', label: 'Contenu', icon: '🖼️', desc: 'Page d\'accueil', adminOnly: true },
+    { id: 'settings', label: 'Paramètres', icon: '⚙️', desc: 'Configuration', adminOnly: true }
   ];
+
+  const tabs = allTabs.filter(tab => !tab.adminOnly || currentUser?.role === 'admin');
 
   const statusPill = (approval_status, is_approved) => {
     const status = approval_status || (is_approved ? 'approved' : 'pending');
@@ -764,73 +823,89 @@ const AdminDashboard = () => {
                               </td>
                               <td className="px-4 py-3 text-sm">
                                 <div className="flex gap-2 items-center flex-wrap">
-                                  <button
-                                    className={`text-xs px-2 py-1 rounded border-2 transition-colors font-semibold ${user.is_blocked
+                                  {!(currentUser?.role === 'moderator' && user.role === 'admin') && (
+                                    <button
+                                      className={`text-xs px-2 py-1 rounded border-2 transition-colors font-semibold ${user.is_blocked
                                         ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
                                         : 'border-red-200 text-red-700 hover:bg-red-50'
-                                      }`}
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => user.is_blocked ? onUnblockUser(user) : onBlockUser(user)}
-                                  >
-                                    {user.is_blocked ? '🔓 Débloquer' : '🚫 Bloquer'}
-                                  </button>
-                                  <button
-                                    className="text-blue-600 hover:text-blue-700 disabled:opacity-50 text-xs px-2 py-1 rounded hover:bg-blue-50"
-                                    disabled={rowLoadingId === user.id}
-                                    onClick={() => onEditUserRole(user)}
-                                  >
-                                    ✏️ Rôle
-                                  </button>
+                                        }`}
+                                      disabled={rowLoadingId === user.id}
+                                      onClick={() => user.is_blocked ? onUnblockUser(user) : onBlockUser(user)}
+                                    >
+                                      {user.is_blocked ? '🔓 Débloquer' : '🚫 Bloquer'}
+                                    </button>
+                                  )}
+                                  {currentUser?.role === 'admin' && (
+                                    <button
+                                      className="text-blue-600 hover:text-blue-700 disabled:opacity-50 text-xs px-2 py-1 rounded hover:bg-blue-50"
+                                      disabled={rowLoadingId === user.id}
+                                      onClick={() => onEditUserRole(user)}
+                                    >
+                                      ✏️ Rôle
+                                    </button>
+                                  )}
                                   {(user.approval_status === 'approved' || user.is_approved) ? (
                                     <>
-                                      <button
-                                        className="text-amber-600 hover:text-amber-700 disabled:opacity-50"
-                                        disabled={rowLoadingId === user.id}
-                                        onClick={() => onUnapproveToPending(user.id)}
-                                      >
-                                        Désapprouver
-                                      </button>
-                                      <button
-                                        className="text-red-600 hover:text-red-700 disabled:opacity-50"
-                                        disabled={rowLoadingId === user.id}
-                                        onClick={() => onRejectSoft(user.id)}
-                                      >
-                                        Rejeter
-                                      </button>
+                                      {!(currentUser?.role === 'moderator' && user.role === 'admin') && (
+                                        <>
+                                          <button
+                                            className="text-amber-600 hover:text-amber-700 disabled:opacity-50"
+                                            disabled={rowLoadingId === user.id}
+                                            onClick={() => onUnapproveToPending(user.id)}
+                                          >
+                                            Désapprouver
+                                          </button>
+                                          <button
+                                            className="text-red-600 hover:text-red-700 disabled:opacity-50"
+                                            disabled={rowLoadingId === user.id}
+                                            onClick={() => onRejectSoft(user.id)}
+                                          >
+                                            Rejeter
+                                          </button>
+                                        </>
+                                      )}
                                     </>
                                   ) : user.approval_status === 'rejected' ? (
                                     <>
-                                      <button
-                                        className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
-                                        disabled={rowLoadingId === user.id}
-                                        onClick={() => onApprove(user.id)}
-                                      >
-                                        Ré-approuver
-                                      </button>
-                                      <button
-                                        className="text-red-600 hover:text-red-700 disabled:opacity-50"
-                                        disabled={rowLoadingId === user.id}
-                                        onClick={() => onDeleteUser(user.id)}
-                                      >
-                                        Supprimer
-                                      </button>
+                                      {!(currentUser?.role === 'moderator' && user.role === 'admin') && (
+                                        <button
+                                          className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
+                                          disabled={rowLoadingId === user.id}
+                                          onClick={() => onApprove(user.id)}
+                                        >
+                                          Ré-approuver
+                                        </button>
+                                      )}
+                                      {currentUser?.role === 'admin' && (
+                                        <button
+                                          className="text-red-600 hover:text-red-700 disabled:opacity-50"
+                                          disabled={rowLoadingId === user.id}
+                                          onClick={() => onDeleteUser(user.id)}
+                                        >
+                                          Supprimer
+                                        </button>
+                                      )}
                                     </>
                                   ) : (
                                     <>
-                                      <button
-                                        className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
-                                        disabled={rowLoadingId === user.id}
-                                        onClick={() => onApprove(user.id)}
-                                      >
-                                        Approuver
-                                      </button>
-                                      <button
-                                        className="text-red-600 hover:text-red-700 disabled:opacity-50"
-                                        disabled={rowLoadingId === user.id}
-                                        onClick={() => onRejectSoft(user.id)}
-                                      >
-                                        Rejeter
-                                      </button>
+                                      {!(currentUser?.role === 'moderator' && user.role === 'admin') && (
+                                        <>
+                                          <button
+                                            className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
+                                            disabled={rowLoadingId === user.id}
+                                            onClick={() => onApprove(user.id)}
+                                          >
+                                            Approuver
+                                          </button>
+                                          <button
+                                            className="text-red-600 hover:text-red-700 disabled:opacity-50"
+                                            disabled={rowLoadingId === user.id}
+                                            onClick={() => onRejectSoft(user.id)}
+                                          >
+                                            Rejeter
+                                          </button>
+                                        </>
+                                      )}
                                     </>
                                   )}
                                 </div>
@@ -1081,29 +1156,31 @@ const AdminDashboard = () => {
                                 >
                                   Voir Profil
                                 </button>
-                                <button
-                                  className={`px-3 py-1 rounded text-sm flex items-center gap-1 transition-colors ${trainer.is_featured
+                                {currentUser?.role === 'admin' && (
+                                  <button
+                                    className={`px-3 py-1 rounded text-sm flex items-center gap-1 transition-colors ${trainer.is_featured
                                       ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
                                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                                    }`}
-                                  onClick={async () => {
-                                    try {
-                                      setRowLoadingId(trainer.id);
-                                      const res = await trainersAPI.toggleFeatured(trainer.id);
-                                      toast.show(res.data.message || 'Statut mis à jour', 'success');
-                                      fetchTrainersPage(trainerPage, trainerSearch);
-                                    } catch (e) {
-                                      console.error(e);
-                                      toast.show('Erreur lors de la mise à jour', 'error');
-                                    } finally {
-                                      setRowLoadingId(null);
-                                    }
-                                  }}
-                                  disabled={rowLoadingId === trainer.id}
-                                  title={trainer.is_featured ? "Retirer de la vedette" : "Mettre en vedette"}
-                                >
-                                  {trainer.is_featured ? '⭐ En vedette' : '☆ Mettre en vedette'}
-                                </button>
+                                      }`}
+                                    onClick={async () => {
+                                      try {
+                                        setRowLoadingId(trainer.id);
+                                        const res = await trainersAPI.toggleFeatured(trainer.id);
+                                        toast.show(res.data.message || 'Statut mis à jour', 'success');
+                                        fetchTrainersPage(trainerPage, trainerSearch);
+                                      } catch (e) {
+                                        console.error(e);
+                                        toast.show('Erreur lors de la mise à jour', 'error');
+                                      } finally {
+                                        setRowLoadingId(null);
+                                      }
+                                    }}
+                                    disabled={rowLoadingId === trainer.id}
+                                    title={trainer.is_featured ? "Retirer de la vedette" : "Mettre en vedette"}
+                                  >
+                                    {trainer.is_featured ? '⭐ En vedette' : '☆ Mettre en vedette'}
+                                  </button>
+                                )}
                                 <button
                                   className="px-3 py-1 rounded bg-green-100 text-green-800 text-sm"
                                   onClick={() => onApproveTrainer(trainer)}
@@ -1138,13 +1215,15 @@ const AdminDashboard = () => {
                                 >
                                   {rowLoadingId === trainer.user_id ? '...' : 'Rejeter'}
                                 </button>
-                                <button
-                                  className="px-3 py-1 rounded bg-red-100 text-red-700 text-sm"
-                                  onClick={() => onDeleteTrainer(trainer)}
-                                  disabled={rowLoadingId === trainer.user_id}
-                                >
-                                  {rowLoadingId === trainer.user_id ? '...' : 'Supprimer'}
-                                </button>
+                                {currentUser?.role === 'admin' && (
+                                  <button
+                                    className="px-3 py-1 rounded bg-red-100 text-red-700 text-sm"
+                                    onClick={() => onDeleteTrainer(trainer)}
+                                    disabled={rowLoadingId === trainer.user_id}
+                                  >
+                                    {rowLoadingId === trainer.user_id ? '...' : 'Supprimer'}
+                                  </button>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -1186,6 +1265,143 @@ const AdminDashboard = () => {
               {/* Messages Tab */}
               {activeTab === 'messages' && (
                 <AdminMessages />
+              )}
+
+              {/* RNE Tab */}
+              {activeTab === 'rne' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Entreprise RNE Matricule</h2>
+                    <button className="btn-secondary" onClick={fetchRneCompanies}>Actualiser</button>
+                  </div>
+
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Nom de la société</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Matricule (Fiscal ID)</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Téléphone</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Inscrit le</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {rneCompanies.length === 0 ? (
+                            <tr><td className="px-4 py-6 text-center" colSpan={6}>Aucune entreprise trouvée.</td></tr>
+                          ) : rneCompanies.map(company => (
+                            <tr key={company.id} className="hover:bg-gray-50">
+                              <td className="px-4 py-3 text-sm font-medium">{company.company_name}</td>
+                              <td className="px-4 py-3 text-sm">
+                                <span className="font-mono text-blue-600 bg-blue-50 px-2 py-1 rounded">
+                                  {company.fiscal_id}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-sm">{company.email_1 || '-'}</td>
+                              <td className="px-4 py-3 text-sm">{company.phone_1 || '-'}</td>
+                              <td className="px-4 py-3 text-sm">{new Date(company.created_at).toLocaleDateString('fr-FR')}</td>
+                              <td className="px-4 py-3 text-sm">
+                                <button
+                                  className="text-blue-600 hover:text-blue-700 text-xs font-semibold flex items-center gap-1"
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(company.fiscal_id);
+                                    toast.show('Matricule copié !', 'success');
+                                  }}
+                                >
+                                  📋 Copier
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Students Tab */}
+              {activeTab === 'students' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Gestion des Étudiants/Stagiaires</h2>
+                    <button className="btn-secondary" onClick={fetchStudents}>Actualiser</button>
+                  </div>
+
+                  <div className="mb-4">
+                    <input
+                      type="text"
+                      placeholder="Rechercher par nom ou email..."
+                      className="input-field w-full"
+                      value={studentsSearch}
+                      onChange={(e) => setStudentsSearch(e.target.value)}
+                    />
+                  </div>
+
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">Nom Complet</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">Email</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">Téléphone</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">Formations Enregistrées</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">Inscrit le</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {students.length === 0 ? (
+                            <tr><td className="px-4 py-6 text-center text-slate-500" colSpan={5}>Aucun étudiant trouvé.</td></tr>
+                          ) : students.map(student => (
+                            <tr key={student.id} className="hover:bg-slate-50 transition-colors">
+                              <td className="px-4 py-3 text-sm font-medium text-slate-900">{student.first_name} {student.last_name}</td>
+                              <td className="px-4 py-3 text-sm text-slate-600">{student.email}</td>
+                              <td className="px-4 py-3 text-sm text-slate-600">{student.phone || '-'}</td>
+                              <td className="px-4 py-3 text-sm">
+                                {student.registered_formations === 'N/A' ? (
+                                  <span className="text-slate-400 italic">Aucune formation enregistrée</span>
+                                ) : (
+                                  <span className="text-slate-700">{student.registered_formations}</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-sm text-slate-500">
+                                {new Date(student.created_at).toLocaleDateString('fr-FR')}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* Pagination for students */}
+                  {studentsTotalPages > 1 && (
+                    <div className="flex items-center justify-between mt-6 pt-4 border-t border-slate-100">
+                      <div className="text-sm text-slate-500">
+                        Page {studentsPage} sur {studentsTotalPages}
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          onClick={() => fetchStudentsPage(studentsPage - 1, studentsSearch)}
+                          disabled={studentsPage <= 1}
+                        >Précédent</button>
+                        <button
+                          className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          onClick={() => fetchStudentsPage(studentsPage + 1, studentsSearch)}
+                          disabled={studentsPage >= studentsTotalPages}
+                        >Suivant</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
 
               {/* Payments Tab */}
@@ -2076,7 +2292,7 @@ const AddUserModal = ({ onClose, onSuccess }) => {
           <input className="input-field" placeholder="Prénom" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} />
           <input className="input-field" placeholder="Nom" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
           <input className="input-field" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <input className="input-field" placeholder="Mot de passe" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <PasswordInput className="input-field" placeholder="Mot de passe" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           <select className="input-field" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
             <option value="student">Étudiant</option>
             <option value="company">Entreprise</option>

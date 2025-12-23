@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { getProfilePath } from '../utils/roleHelpers';
 import { useAuth } from '../context/AuthContext';
+import PasswordInput from '../components/PasswordInput';
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -25,17 +26,17 @@ const Login = () => {
       navigate(getProfilePath(user));
     } catch (err) {
       console.error('Login error full object:', err);
-      
+
       let errorMessage = 'Échec de la connexion';
-      
+
       if (err.response) {
         console.error('Server Error Data:', err.response.data);
         console.error('Server Status:', err.response.status);
-        
+
         // Handle specific "Invalid credentials"
         if (err.response.data?.error === 'Invalid credentials') {
           errorMessage = 'Email ou mot de passe incorrect';
-        } 
+        }
         // Handle explicit error message
         else if (err.response.data?.error) {
           errorMessage = err.response.data.error;
@@ -45,8 +46,8 @@ const Login = () => {
           errorMessage = err.response.data.errors[0].msg || 'Données invalides';
         }
       } else if (err.request) {
-         const targetUrl = err.config?.url ? `${err.config.baseURL || ''}${err.config.url}` : 'Unknown URL';
-         errorMessage = `Impossible de contacter le serveur (${targetUrl}). Vérifiez que le backend tourne sur le port 5000.`;
+        const targetUrl = err.config?.url ? `${err.config.baseURL || ''}${err.config.url}` : 'Unknown URL';
+        errorMessage = `Impossible de contacter le serveur (${targetUrl}). Vérifiez que le backend tourne sur le port 5000.`;
       }
 
       setError(errorMessage);
@@ -85,13 +86,17 @@ const Login = () => {
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Mot de passe
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 className="input-field"
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
               />
+              <div className="flex justify-end mt-2">
+                <Link to="/forgot-password" size="sm" className="text-sm text-primary-600 hover:text-primary-700">
+                  Mot de passe oublié ?
+                </Link>
+              </div>
             </div>
 
             <button

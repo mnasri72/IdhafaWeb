@@ -54,15 +54,11 @@ function generateVerificationCode() {
 }
 
 /**
- * Send verification code to email
  * Stores code in database with 15-minute expiration
- * 
- * FIXES FOR 500 ERROR:
- * - Checks for missing EMAIL_USER/EMAIL_PASSWORD before attempting to send
- * - Logs specific SMTP errors (auth failure, host unreachable, etc)
- * - Returns 500 with clear message if transporter not configured
+ * @param {string} email
+ * @param {string} type - 'registration' or 'password_reset'
  */
-export async function sendVerificationCode(email) {
+export async function sendVerificationCode(email, type = 'registration') {
   try {
     // Validation 1: Check if transporter is properly configured
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) {
@@ -75,23 +71,28 @@ export async function sendVerificationCode(email) {
     const code = generateVerificationCode();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes from now
 
-    console.log(`📧 Sending verification code to ${email}`);
+    console.log(`📧 Sending ${type} verification code to ${email}`);
 
-    // Clear any existing codes for this email
-    await pool.query('DELETE FROM email_verifications WHERE email = $1', [email]);
+    // Clear any existing codes for this email and type
+    await pool.query('DELETE FROM email_verifications WHERE email = $1 AND type = $2', [email, type]);
 
     // Store code in database
     await pool.query(
-      `INSERT INTO email_verifications (email, code, expires_at) 
-       VALUES ($1, $2, $3)`,
-      [email, code, expiresAt]
+      `INSERT INTO email_verifications (email, code, expires_at, type) 
+       VALUES ($1, $2, $3, $4)`,
+      [email, code, expiresAt, type]
     );
 
     // Email content
+    const isReset = type === 'password_reset';
+    const subject = isReset ? 'Réinitialisation de votre mot de passe AL-IDHAFA' : 'Votre code de vérification AL-IDHAFA';
+    const actionText = isReset ? 'la réinitialisation de votre mot de passe' : 'votre inscription';
+    const introText = isReset ? 'Veuillez utiliser le code ci-dessous pour réinitialiser votre mot de passe.' : 'Veuillez utiliser le code ci-dessous pour finaliser votre inscription.';
+
     const mailOptions = {
       from: process.env.EMAIL_USER,
       to: email,
-      subject: 'Votre code de vérification AL-IDHAFA',
+      subject: subject,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 20px; text-align: center; color: white; border-radius: 8px 8px 0 0;">
@@ -101,8 +102,8 @@ export async function sendVerificationCode(email) {
           <div style="background: #f5f5f5; padding: 30px; border-radius: 0 0 8px 8px;">
             <p style="color: #333; font-size: 16px; margin-bottom: 20px;">Bonjour,</p>
             <p style="color: #666; font-size: 14px; margin-bottom: 20px;">
-              Vous avez demandé un code de vérification pour votre inscription sur AL-IDHAFA. 
-              Veuillez utiliser le code ci-dessous pour finaliser votre inscription.
+              Vous avez demandé un code de vérification pour ${actionText} sur AL-IDHAFA. 
+              ${introText}
             </p>
             <div style="background: white; border: 2px solid #667eea; padding: 20px; text-align: center; margin: 20px 0; border-radius: 8px;">
               <p style="margin: 0; color: #666; font-size: 12px;">Votre code de vérification</p>
@@ -124,7 +125,7 @@ export async function sendVerificationCode(email) {
       text: `
         Bonjour,
 
-        Vous avez demandé un code de vérification pour votre inscription sur AL-IDHAFA.
+        Vous avez demandé un code de vérification pour ${actionText} sur AL-IDHAFA.
         Votre code de vérification: ${code}
 
         Ce code expire dans 15 minutes.
@@ -167,13 +168,13 @@ export async function sendVerificationCode(email) {
  * Verify the code submitted by user
  * Checks code validity, expiration, and attempt limit
  */
-export async function verifyCode(email, code) {
+export async function verifyCode(email, code, type = 'registration') {
   try {
     // Find the verification record
     const result = await pool.query(
       `SELECT * FROM email_verifications 
-       WHERE email = $1 AND code = $2`,
-      [email, code]
+       WHERE email = $1 AND code = $2 AND type = $3`,
+      [email, code, type]
     );
 
     if (result.rows.length === 0) {
@@ -181,8 +182,8 @@ export async function verifyCode(email, code) {
       await pool.query(
         `UPDATE email_verifications 
          SET attempts = attempts + 1 
-         WHERE email = $1`,
-        [email]
+         WHERE email = $1 AND type = $2`,
+        [email, type]
       );
 
       return {
@@ -274,9 +275,9 @@ export async function getVerificationStatus(email) {
 /**
  * Clear verification code for an email
  */
-export async function clearVerification(email) {
+export async function clearVerification(email, type = 'registration') {
   try {
-    await pool.query('DELETE FROM email_verifications WHERE email = $1', [email]);
+    await pool.query('DELETE FROM email_verifications WHERE email = $1 AND type = $2', [email, type]);
     return { success: true };
   } catch (error) {
     console.error('Error clearing verification:', error);

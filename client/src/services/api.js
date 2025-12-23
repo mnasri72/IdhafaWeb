@@ -10,6 +10,15 @@ const api = axios.create({
   }
 });
 
+// Auth API
+export const authAPI = {
+  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+  verifyResetCode: (email, code) => api.post('/auth/verify-reset-code', { email, code }),
+  resetPassword: (email, token, newPassword) => api.post('/auth/reset-password', { email, token, newPassword }),
+  sendVerificationCode: (email) => api.post('/auth/send-verification-code', { email }),
+  verifyCode: (email, code) => api.post('/auth/verify-code', { email, code })
+};
+
 // Add token to requests
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
@@ -73,9 +82,12 @@ export const trainersAPI = {
 // Admin API
 export const adminAPI = {
   listUsers: (params) => api.get('/admin/users', { params }),
+  updateUser: (id, data) => api.put(`/admin/users/${id}`, data),
   approveUser: (id) => api.put(`/admin/users/${id}/approve`),
+  rejectUser: (id) => api.put(`/admin/users/${id}/reject`),
   blockUser: (id) => api.put(`/admin/users/${id}/block`),
   unblockUser: (id) => api.put(`/admin/users/${id}/unblock`),
+  deleteUser: (id) => api.delete(`/admin/users/${id}`),
   listOrders: (params) => api.get('/admin/orders', { params }),
   activateOrder: (id) => api.put(`/admin/orders/${id}/activate`),
   updateTrainerPermissions: (id, permissions) => api.put(`/admin/trainers/${id}/permissions`, permissions),
@@ -86,7 +98,10 @@ export const adminAPI = {
   listQuotationRequests: (params) => api.get('/admin/quotation-requests', { params }),
   getQuotationStats: () => api.get('/admin/quotation-requests/stats'),
   updateQuotationStatus: (id, status) => api.put(`/admin/quotation-requests/${id}/status`, { status }),
-  getAllMessages: (params) => api.get('/admin/messages', { params })
+  getAllMessages: (params) => api.get('/admin/messages', { params }),
+  listPayments: (params) => api.get('/admin/payments', { params }),
+  listCompanyMatricules: () => api.get('/admin/companies/matricules'),
+  listStudents: (params) => api.get('/admin/students', { params })
 };
 
 // Collaboration API
@@ -144,6 +159,16 @@ export const chatAPI = {
   uploadFile: (formData) => api.post('/chat/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   })
+};
+
+// Opportunities API
+export const opportunitiesAPI = {
+  getAll: (params) => api.get('/opportunities', { params }),
+  getById: (id) => api.get(`/opportunities/${id}`),
+  create: (data) => api.post('/opportunities', data),
+  unlock: (id) => api.post(`/opportunities/${id}/unlock`),
+  update: (id, data) => api.put(`/opportunities/${id}`, data),
+  delete: (id) => api.delete(`/opportunities/${id}`)
 };
 
 export default api;

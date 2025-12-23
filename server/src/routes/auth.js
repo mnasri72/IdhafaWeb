@@ -714,4 +714,88 @@ router.post('/change-password', authenticate, async (req, res) => {
   }
 });
 
+// ============================================
+// PASSWORD RESET
+// ============================================
+
+// Request password reset code
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ error: 'Email est requis' });
+    }
+
+    // Check if user exists
+    const userResult = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    if (userResult.rows.length === 0) {
+      return res.json({ success: true, message: 'Si un compte existe, un code sera envoyé.' });
+    }
+
+    await sendVerificationCode(email, 'password_reset');
+    res.json({ success: true, message: 'Code de réinitialisation envoyé avec succès.' });
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    res.status(500).json({ error: 'Erreur lors de l\'envoi du code.' });
+  }
+});
+
+// Verify reset code
+router.post('/verify-reset-code', async (req, res) => {
+  try {
+    const { email, code } = req.body;
+    if (!email || !code) {
+      return res.status(400).json({ error: 'Email et code requis' });
+    }
+
+    const result = await verifyCode(email, code, 'password_reset');
+    if (!result.success) {
+      return res.status(400).json({ error: result.message });
+    }
+
+    const resetToken = jwt.sign(
+      { email, purpose: 'password_reset' },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
+
+    res.json({ success: true, resetToken });
+  } catch (error) {
+    console.error('Verify reset code error:', error);
+    res.status(500).json({ error: 'Erreur lors de la vérification.' });
+  }
+});
+
+// Reset password using token
+router.post('/reset-password', [
+  body('email').isEmail(),
+  body('token').notEmpty(),
+  body('newPassword').isLength({ min: 6 })
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const { email, token, newPassword } = req.body;
+
+    try {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      if (decoded.email !== email || decoded.purpose !== 'password_reset') {
+        return res.status(400).json({ error: 'Token de réinitialisation invalide.' });
+      }
+    } catch (err) {
+      return res.status(400).json({ error: 'Token expiré ou invalide.' });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await pool.query('UPDATE users SET password = $1 WHERE email = $2', [hashedPassword, email]);
+    res.json({ success: true, message: 'Votre mot de passe a été réinitialisé avec succès.' });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    res.status(500).json({ error: 'Erreur lors de la réinitialisation du mot de passe.' });
+  }
+});
+
 export default router;

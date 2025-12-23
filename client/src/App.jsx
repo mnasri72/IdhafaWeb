@@ -6,11 +6,13 @@ import PrivateRoute from './components/PrivateRoute';
 import Layout from './components/Layout';
 import Home from './pages/Home';
 import Login from './pages/Login';
+import ForgotPassword from './pages/ForgotPassword';
 import Register from './pages/Register';
 import TrainingCatalog from './pages/TrainingCatalog';
 import TendersList from './pages/TendersList';
 import TrainersList from './pages/TrainersList';
 import Dashboard from './pages/Dashboard';
+import Opportunities from './pages/Opportunities';
 import StudentProfile from './pages/StudentProfile';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
@@ -34,10 +36,12 @@ const routes = [
     children: [
       { index: true, element: <Home /> },
       { path: 'login', element: <Login /> },
+      { path: 'forgot-password', element: <ForgotPassword /> },
       { path: 'register', element: <Register /> },
       { path: 'formations', element: <TrainingCatalog /> },
       { path: 'appels-offres', element: <TendersList /> },
       { path: 'formateurs', element: <TrainersList /> },
+      { path: 'opportunites', element: <Opportunities /> },
       {
         path: 'cart',
         element: (
@@ -67,7 +71,7 @@ const routes = [
       {
         path: 'admin',
         element: (
-          <PrivateRoute roles={['admin']}>
+          <PrivateRoute roles={['admin', 'moderator']}>
             <AdminDashboard />
           </PrivateRoute>
         ),
@@ -75,7 +79,7 @@ const routes = [
       {
         path: 'admin/messages',
         element: (
-          <PrivateRoute roles={['admin']}>
+          <PrivateRoute roles={['admin', 'moderator']}>
             <AdminMessages />
           </PrivateRoute>
         ),

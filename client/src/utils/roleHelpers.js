@@ -12,6 +12,24 @@ export const isAdmin = (user) => {
 };
 
 /**
+ * Check if user is a moderator
+ * @param {Object} user - User object from auth context
+ * @returns {boolean} - True if user is moderator
+ */
+export const isModerator = (user) => {
+  return user && user.role === 'moderator';
+};
+
+/**
+ * Check if user is admin or moderator
+ * @param {Object} user - User object from auth context
+ * @returns {boolean} - True if user is admin or moderator
+ */
+export const isAdminOrModerator = (user) => {
+  return isAdmin(user) || isModerator(user);
+};
+
+/**
  * Check if user is a trainer
  * @param {Object} user - User object from auth context
  * @returns {boolean} - True if user is trainer
@@ -58,7 +76,7 @@ export const hasAccess = (user, role) => {
  */
 export const getProfilePath = (user) => {
   if (!user) return '/profile';
-  if (isAdmin(user)) return '/admin';
+  if (isAdminOrModerator(user)) return '/admin';
   if (isTrainer(user)) return '/profile/trainer';
   if (isCompany(user)) return '/profile/company';
   return '/profile';

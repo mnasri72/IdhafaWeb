@@ -7,11 +7,11 @@ const PaymentsTab = () => {
   const [page, setPage] = useState(1);
   const [limit] = useState(20);
   const [totalPages, setTotalPages] = useState(1);
-  
+
   const [filterType, setFilterType] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  
+
   const [stats, setStats] = useState({
     totalTransactions: 0,
     totalRevenue: 0,
@@ -31,7 +31,7 @@ const PaymentsTab = () => {
         status: status !== 'all' ? status : '',
         search
       };
-      
+
       const { data } = await adminAPI.listPayments(params);
       setTransactions(data.transactions || []);
       setPage(data.pagination?.page || 1);
@@ -80,7 +80,7 @@ const PaymentsTab = () => {
     const headers = ['ID', 'Type', 'Référence', 'Payeur', 'Email', 'Montant', 'Statut', 'Méthode', 'Date'];
     const rows = transactions.map(t => [
       t.id,
-      t.transaction_type === 'subscription' ? 'Autre' : 'Formation',
+      t.transaction_type === 'subscription' ? 'Crédits' : 'Formation',
       t.order_reference || '—',
       t.payer_name || t.company_name || '—',
       t.payer_email || t.user_email || '—',
@@ -132,7 +132,7 @@ const PaymentsTab = () => {
   };
 
   const getTypeLabel = (type) => {
-    return type === 'subscription' ? 'Autre' : 'Formation';
+    return type === 'subscription' ? 'Crédits' : 'Formation';
   };
 
   return (
@@ -160,17 +160,21 @@ const PaymentsTab = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 border border-blue-200">
           <p className="text-sm text-gray-600 mb-2">Chiffre d'Affaires Total</p>
-          <p className="text-3xl font-bold text-blue-600">{stats.totalRevenue?.toFixed(2)} DT</p>
+          <p className="text-3xl font-bold text-blue-600">{Number(stats.totalRevenue)?.toFixed(2)} DT</p>
           <p className="text-xs text-gray-500 mt-2">{stats.completedTransactions} transactions</p>
         </div>
 
         <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-6 border border-green-200">
           <p className="text-sm text-gray-600 mb-2">Revenus - Formations</p>
-          <p className="text-3xl font-bold text-green-600">{stats.trainingRevenue?.toFixed(2)} DT</p>
+          <p className="text-3xl font-bold text-green-600">{Number(stats.trainingRevenue)?.toFixed(2)} DT</p>
           <p className="text-xs text-gray-500 mt-2">Formations vendues</p>
         </div>
 
-
+        <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-6 border border-purple-200">
+          <p className="text-sm text-gray-600 mb-2">Revenus - Crédits</p>
+          <p className="text-3xl font-bold text-purple-600">{Number(stats.creditsRevenue)?.toFixed(2)} DT</p>
+          <p className="text-xs text-gray-500 mt-2">Crédits vendus</p>
+        </div>
 
         <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-xl p-6 border border-yellow-200">
           <p className="text-sm text-gray-600 mb-2">Paiements En Attente</p>
@@ -203,7 +207,7 @@ const PaymentsTab = () => {
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="all">Tous les types</option>
-              <option value="subscription">Autre</option>
+              <option value="subscription">Crédits</option>
               <option value="training">Formations</option>
             </select>
           </div>
@@ -285,7 +289,7 @@ const PaymentsTab = () => {
                         {transaction.payer_email || transaction.user_email || '—'}
                       </td>
                       <td className="px-6 py-4 text-sm font-semibold text-gray-900">
-                        {transaction.amount?.toFixed(2)} {transaction.currency}
+                        {Number(transaction.amount)?.toFixed(2)} {transaction.currency}
                       </td>
                       <td className="px-6 py-4 text-sm">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusBadgeColor(transaction.status)}`}>
