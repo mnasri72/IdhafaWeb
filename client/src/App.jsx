@@ -16,9 +16,7 @@ import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import LeaveReview from './pages/LeaveReview';
 import DeposerAppelOffre from './pages/DeposerAppelOffre';
-import PaiementPackAnnuel from './pages/PaiementPackAnnuel';
-import ConfirmationAbonnement from './pages/ConfirmationAbonnement';
-import Missions from './pages/Missions';
+
 import AdminDashboard from './pages/AdminDashboard';
 import AdminMessages from './pages/AdminMessages';
 import CompanyProfile from './pages/CompanyProfile';
@@ -64,30 +62,7 @@ const routes = [
           </PrivateRoute>
         ),
       },
-      {
-        path: 'missions',
-        element: <Missions />,
-      },
-      {
-        path: 'abonnement',
-        element: <Navigate to="/mon-profil" replace />,
-      },
-      {
-        path: 'paiement',
-        element: (
-          <PrivateRoute roles={['company']}>
-            <PaiementPackAnnuel />
-          </PrivateRoute>
-        ),
-      },
-      {
-        path: 'confirmation-abonnement',
-        element: (
-          <PrivateRoute roles={['company']}>
-            <ConfirmationAbonnement />
-          </PrivateRoute>
-        ),
-      },
+
       // Admin Routes
       {
         path: 'admin',

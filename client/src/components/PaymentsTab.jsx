@@ -80,7 +80,7 @@ const PaymentsTab = () => {
     const headers = ['ID', 'Type', 'Référence', 'Payeur', 'Email', 'Montant', 'Statut', 'Méthode', 'Date'];
     const rows = transactions.map(t => [
       t.id,
-      t.transaction_type === 'subscription' ? 'Abonnement' : 'Formation',
+      t.transaction_type === 'subscription' ? 'Autre' : 'Formation',
       t.order_reference || '—',
       t.payer_name || t.company_name || '—',
       t.payer_email || t.user_email || '—',
@@ -132,7 +132,7 @@ const PaymentsTab = () => {
   };
 
   const getTypeLabel = (type) => {
-    return type === 'subscription' ? 'Abonnement' : 'Formation';
+    return type === 'subscription' ? 'Autre' : 'Formation';
   };
 
   return (
@@ -170,11 +170,7 @@ const PaymentsTab = () => {
           <p className="text-xs text-gray-500 mt-2">Formations vendues</p>
         </div>
 
-        <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-6 border border-purple-200">
-          <p className="text-sm text-gray-600 mb-2">Revenus - Abonnements</p>
-          <p className="text-3xl font-bold text-purple-600">{stats.subscriptionRevenue?.toFixed(2)} DT</p>
-          <p className="text-xs text-gray-500 mt-2">Pack vendus</p>
-        </div>
+
 
         <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-xl p-6 border border-yellow-200">
           <p className="text-sm text-gray-600 mb-2">Paiements En Attente</p>
@@ -207,7 +203,7 @@ const PaymentsTab = () => {
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="all">Tous les types</option>
-              <option value="subscription">Abonnements</option>
+              <option value="subscription">Autre</option>
               <option value="training">Formations</option>
             </select>
           </div>

@@ -386,6 +386,54 @@ const runMigrations = async () => {
 
     // Run notifications system migrations
     await runNotificationsMigrations();
+
+    // Migration: Enhance Student Profile - Add fields to users and students
+    try {
+      // Add columns to users table
+      await pool.query(`
+        ALTER TABLE users
+        ADD COLUMN IF NOT EXISTS birth_date DATE,
+        ADD COLUMN IF NOT EXISTS country VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS city VARCHAR(100)
+      `);
+      console.log('✓ Added extended profile fields to users table');
+
+      // Add columns to students table
+      await pool.query(`
+        ALTER TABLE students
+        ADD COLUMN IF NOT EXISTS education_level VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS study_field VARCHAR(255),
+        ADD COLUMN IF NOT EXISTS training_type VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS goal TEXT
+      `);
+      console.log('✓ Added extended profile fields to students table');
+    } catch (err) {
+      console.log('Note: Student profile migration check:', err.message.substring(0, 100));
+    }
+
+    // Migration: Create certificates table
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS certificates (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          training_id INTEGER REFERENCES trainings(id) ON DELETE SET NULL,
+          trainer_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          type VARCHAR(50) DEFAULT 'presentiel',
+          status VARCHAR(50) DEFAULT 'pending',
+          issue_date DATE,
+          certificate_url TEXT,
+          training_title VARCHAR(255),
+          trainer_name VARCHAR(255),
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created certificates table');
+    } catch (err) {
+      console.log('Note: certificates table check:', err.message.substring(0, 100));
+    }
+
   } catch (error) {
     console.error('❌ Migration error:', error.message);
   }
@@ -549,6 +597,19 @@ const runMigrations = async () => {
     } else {
       console.log('Note: price_per_day column check:', err.message.substring(0, 100));
     }
+  }
+
+  // Migration 16: Add formation dates and unique ID to certificates table
+  try {
+    await pool.query(`
+      ALTER TABLE certificates
+      ADD COLUMN IF NOT EXISTS formation_start_date VARCHAR(50),
+      ADD COLUMN IF NOT EXISTS formation_end_date VARCHAR(50),
+      ADD COLUMN IF NOT EXISTS unique_id VARCHAR(50) UNIQUE
+    `);
+    console.log('✓ Added formation dates and unique_id to certificates table');
+  } catch (err) {
+    console.log('Note: certificates table update check:', err.message.substring(0, 100));
   }
 };
 

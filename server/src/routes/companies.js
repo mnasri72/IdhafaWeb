@@ -33,8 +33,8 @@ function generateOrderReference() {
   return 'CMD-' + Math.random().toString(36).substr(2, 8).toUpperCase() + Date.now().toString().slice(-5);
 }
 
-// Finalize offline payment (virement bancaire)
-router.post('/subscription/finalize-offline', authenticate, async (req, res) => {
+// Finalize offline payment (virement bancaire) for credits
+router.post('/credits/buy', authenticate, async (req, res) => {
   try {
     await ensureCompaniesTable();
     await ensureCompanyOrdersTable();
@@ -217,13 +217,13 @@ router.get('/credits/history', authenticate, async (req, res) => {
   }
 });
 
-// GET /api/companies/subscription/info - returns pack info and payment details (RIB)
-router.get('/subscription/info', authenticate, async (req, res) => {
+// GET /api/companies/credits/info - returns pack info and payment details (RIB)
+router.get('/credits/info', authenticate, async (req, res) => {
   try {
     await ensureCompaniesTable();
 
     // Get company if exists
-    const companyRes = await pool.query('SELECT id, company_name, statut_abonnement FROM companies WHERE user_id = $1', [req.user.id]);
+    const companyRes = await pool.query('SELECT id, company_name FROM companies WHERE user_id = $1', [req.user.id]);
     const company = companyRes.rows[0] || null;
 
     const packName = 'Pack Standard Annuel';
@@ -233,11 +233,11 @@ router.get('/subscription/info', authenticate, async (req, res) => {
     res.json({
       pack: { name: packName, amount },
       payment: { rib },
-      company: company ? { id: company.id, company_name: company.company_name, statut_abonnement: company.statut_abonnement } : null
+      company: company ? { id: company.id, company_name: company.company_name } : null
     });
   } catch (error) {
-    console.error('Error fetching abonnement info:', error);
-    res.status(500).json({ error: 'Failed to fetch abonnement info' });
+    console.error('Error fetching credits info:', error);
+    res.status(500).json({ error: 'Failed to fetch credits info' });
   }
 });
 
@@ -411,7 +411,7 @@ router.get('/history', authenticate, async (req, res) => {
     }
 
     // Get company record
-    const compRes = await pool.query('SELECT id, user_id, company_name, statut_abonnement FROM companies WHERE user_id = $1', [req.user.id]);
+    const compRes = await pool.query('SELECT id, user_id, company_name FROM companies WHERE user_id = $1', [req.user.id]);
     if (compRes.rows.length === 0) {
       return res.status(404).json({ error: 'Company profile not found' });
     }
@@ -502,8 +502,7 @@ router.get('/history', authenticate, async (req, res) => {
       company: {
         id: company.id,
         user_id: company.user_id,
-        company_name: company.company_name,
-        statut_abonnement: company.statut_abonnement
+        company_name: company.company_name
       },
       subscription: userRes.rows[0] || {},
       trainersConsulted: trainersConsultedRes.rows,
@@ -548,7 +547,6 @@ router.put('/profile', authenticate, async (req, res) => {
       responsibleEmail,
       responsiblePhone,
       companyType,
-      statutAbonnement,
       consultationsRestantesFormateurDetail,
       communicationsRestantesFormateur,
       consultationsRestantesAppelsOffres,
@@ -599,12 +597,11 @@ router.put('/profile', authenticate, async (req, res) => {
              responsible_email = $15,
              responsible_phone = $16,
              company_type = $17,
-             statut_abonnement = $18,
-             consultations_restantes_formateur_detail = $19,
-             communications_restantes_formateur = $20,
-             consultations_restantes_appels_offres = $21,
-             date_fin_abonnement_gratuit = $22
-         WHERE user_id = $23
+             consultations_restantes_formateur_detail = $18,
+             communications_restantes_formateur = $19,
+             consultations_restantes_appels_offres = $20,
+             date_fin_abonnement_gratuit = $21
+         WHERE user_id = $22
          RETURNING *`,
         [
           companyName,
@@ -624,7 +621,6 @@ router.put('/profile', authenticate, async (req, res) => {
           responsibleEmail || null,
           responsiblePhone || null,
           companyTypeArr || null,
-          statutAbonnement || null,
           consultationsRestantesFormateurDetail || 10,
           communicationsRestantesFormateur || 10,
           consultationsRestantesAppelsOffres || 10,
@@ -639,9 +635,9 @@ router.put('/profile', authenticate, async (req, res) => {
            user_id, company_name, fiscal_id, logo_url, nom_utilisateur, domain, domaine_activites,
            address_1, address_2, phone_1, phone_2, email_1, email_2,
            responsible_name, responsible_title, responsible_email, responsible_phone,
-           company_type, statut_abonnement, consultations_restantes_formateur_detail,
+           company_type, consultations_restantes_formateur_detail,
            communications_restantes_formateur, consultations_restantes_appels_offres, date_fin_abonnement_gratuit
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
          RETURNING *`,
         [
           req.user.id,
@@ -662,7 +658,6 @@ router.put('/profile', authenticate, async (req, res) => {
           responsibleEmail || null,
           responsiblePhone || null,
           companyTypeArr || null,
-          statutAbonnement || null,
           consultationsRestantesFormateurDetail || 10,
           communicationsRestantesFormateur || 10,
           consultationsRestantesAppelsOffres || 10,

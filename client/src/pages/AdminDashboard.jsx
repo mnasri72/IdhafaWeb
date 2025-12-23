@@ -332,8 +332,8 @@ const AdminDashboard = () => {
 
   const exportUsersCSV = () => {
     if (!users || users.length === 0) return toast.show('Aucun utilisateur à exporter', 'info');
-    const headers = ['id', 'first_name', 'last_name', 'email', 'role', 'is_approved', 'subscription_status', 'created_at'];
-    const rows = users.map(u => [u.id, u.first_name || '', u.last_name || '', u.email || '', u.role || '', u.is_approved || false, u.subscription_status || '', u.created_at || '']);
+    const headers = ['id', 'first_name', 'last_name', 'email', 'role', 'is_approved', 'created_at'];
+    const rows = users.map(u => [u.id, u.first_name || '', u.last_name || '', u.email || '', u.role || '', u.is_approved || false, u.created_at || '']);
     const csv = [headers.join(','), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -430,7 +430,7 @@ const AdminDashboard = () => {
   };
 
   const onActivateOrder = async (orderId) => {
-    if (!confirm('Marquer cette commande comme payée et activer l\'abonnement ?')) return;
+    if (!confirm('Marquer cette commande comme payée et validée ?')) return;
     try {
       setRowLoadingId(orderId);
       await adminAPI.activateOrder(orderId);
@@ -740,7 +740,6 @@ const AdminDashboard = () => {
                             <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
                             <th className="px-4 py-3 text-left text-sm font-semibold">Rôle</th>
                             <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
-                            <th className="px-4 py-3 text-left text-sm font-semibold">Abonnement</th>
                             <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
                           </tr>
                         </thead>
@@ -763,7 +762,6 @@ const AdminDashboard = () => {
                                   </span>
                                 )}
                               </td>
-                              <td className="px-4 py-3 text-sm capitalize">{user.subscription_status}</td>
                               <td className="px-4 py-3 text-sm">
                                 <div className="flex gap-2 items-center flex-wrap">
                                   <button
@@ -1449,9 +1447,9 @@ const AdminDashboard = () => {
                         <p className="text-3xl font-bold text-purple-600">{tenders.length}</p>
                       </div>
                       <div className="card bg-orange-50">
-                        <p className="text-sm text-gray-600 mb-1">Abonnements Actifs</p>
+                        <p className="text-sm text-gray-600 mb-1">Comptes Approuvés</p>
                         <p className="text-3xl font-bold text-orange-600">
-                          {users.filter(u => u.subscription_status === 'active').length}
+                          {users.filter(u => u.is_approved).length}
                         </p>
                       </div>
                     </div>

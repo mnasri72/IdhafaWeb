@@ -261,42 +261,36 @@ const TrainingModal = ({ training, trainers, onClose }) => {
                                             {trainers.map(trainer => (
                                                 <div
                                                     key={trainer.id}
-                                                    onClick={() => setSelectedTrainer(trainer)}
-                                                    className="bg-white rounded-lg p-4 flex items-center gap-4 shadow-md hover:shadow-xl transition-all cursor-pointer transform hover:scale-[1.02] border border-transparent hover:border-emerald-300"
+                                                    className="relative bg-white rounded-lg p-4 flex items-center gap-4 shadow-md border border-gray-100 overflow-hidden"
                                                 >
-                                                    <div className="w-16 h-16 rounded-full overflow-hidden bg-gradient-to-br from-primary-400 to-purple-500 flex items-center justify-center text-white font-bold text-2xl flex-shrink-0">
-                                                        {trainer.photo_url ? (
-                                                            <img
-                                                                src={trainer.photo_url}
-                                                                alt={`${trainer.first_name} ${trainer.last_name}`}
-                                                                className="w-full h-full object-cover"
-                                                            />
-                                                        ) : (
-                                                            <span>{trainer.first_name?.[0]}{trainer.last_name?.[0]}</span>
-                                                        )}
-                                                    </div>
-                                                    <div className="flex-1">
-                                                        <p className="font-bold text-lg text-gray-900 group-hover:text-primary-600 transition-colors">{trainer.first_name} {trainer.last_name}</p>
-                                                        {trainer.specialties && (
-                                                            <p className="text-sm text-emerald-700 font-medium">{trainer.specialties}</p>
-                                                        )}
-                                                        {trainer.rating > 0 && (
+                                                    {/* Blurry Content */}
+                                                    <div className="flex items-center gap-4 filter blur-sm opacity-50 select-none pointer-events-none w-full">
+                                                        <div className="w-16 h-16 rounded-full overflow-hidden bg-gray-200 flex-shrink-0">
+                                                            <div className="w-full h-full bg-gray-300" />
+                                                        </div>
+                                                        <div className="flex-1">
+                                                            <p className="font-bold text-lg text-gray-900">Formateur Qualifié</p>
+                                                            <p className="text-sm text-emerald-700 font-medium">Expert en la matière</p>
                                                             <div className="flex items-center gap-1 mt-1">
-                                                                <span className="text-yellow-400">⭐</span>
-                                                                <span className="text-sm font-semibold text-gray-700">{trainer.rating.toFixed(1)}</span>
-                                                                {trainer.intervention_count > 0 && (
-                                                                    <span className="text-xs text-gray-500 ml-1">({trainer.intervention_count} interventions)</span>
-                                                                )}
+                                                                <span className="text-yellow-400">⭐⭐⭐⭐⭐</span>
                                                             </div>
-                                                        )}
+                                                        </div>
                                                     </div>
-                                                    <div className="text-gray-400">
-                                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                                        </svg>
+
+                                                    {/* Locked Overlay */}
+                                                    <div className="absolute inset-0 flex flex-col items-center justify-center z-10 bg-white/10 backdrop-blur-[2px]">
+                                                        <div className="bg-white/90 px-3 py-1.5 rounded-full shadow-sm border border-gray-200 flex items-center gap-2">
+                                                            <span className="text-gray-500">🔒</span>
+                                                            <span className="text-xs font-semibold text-gray-600">Identité protégée</span>
+                                                        </div>
                                                     </div>
                                                 </div>
                                             ))}
+                                        </div>
+                                        <div className="mt-4 text-center">
+                                            <p className="text-sm text-emerald-800 bg-white/50 py-2 px-4 rounded-lg inline-block border border-emerald-200">
+                                                Pour plus d'informations sur nos formateurs, veuillez nous contacter directement.
+                                            </p>
                                         </div>
                                     </div>
                                 )}

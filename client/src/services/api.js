@@ -128,10 +128,10 @@ export const contentAPI = {
   uploadImage: (image) => api.post('/content/upload-image', { image })
 };
 
-// Abonnement API
-export const abonnementAPI = {
-  getInfo: () => api.get('/companies/subscription/info'),
-  finalizeOffline: (data) => api.post('/companies/subscription/finalize-offline', data)
+// Credits API
+export const creditsAPI = {
+  getInfo: () => api.get('/companies/credits/info'),
+  buy: (data) => api.post('/companies/credits/buy', data)
 };
 
 // Chat API

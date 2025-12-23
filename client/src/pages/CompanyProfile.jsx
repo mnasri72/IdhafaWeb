@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import StatutAbonnementCard from '../components/StatutAbonnementCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
 import api, { trainersAPI, BASE_URL } from '../services/api';
@@ -9,7 +8,6 @@ import Chat from '../components/Chat';
 
 const CompanyProfile = () => {
   const { user } = useAuth();
-
   const toast = useToast();
   const [activeTab, setActiveTab] = useState('company');
   const [loading, setLoading] = useState(false);
@@ -31,17 +29,11 @@ const CompanyProfile = () => {
     address2: '',
     city: '',
     companyType: [], // ['a','b','c','d']
-    statutAbonnement: '',
-    consultationsRestantesFormateurDetail: 0,
-    communicationsRestantesFormateur: 0,
-    consultationsRestantesAppelsOffres: 0,
-    dateFinAbonnementGratuit: '',
-    awaitingActivation: false,
+    credits: 0,
     responsiblePerson: '',
     responsibleTitle: '',
     responsibleEmail: '',
-    responsiblePhone: '',
-    credits: 0 // Added credits
+    responsiblePhone: ''
   });
 
   const [referralStats, setReferralStats] = useState({
@@ -49,15 +41,6 @@ const CompanyProfile = () => {
     total_referrals: 0,
     earned_credits: 0
   });
-
-  // Helper: is unlimited access
-  const isUnlimited = companyInfo.statutAbonnement === 'Pack Standard Annuel';
-  // Helper: is free trial
-  const isFreeTrial = companyInfo.statutAbonnement === 'Test Gratuit';
-  // Helper: counters
-  const isFormateurBlocked = isFreeTrial && companyInfo.consultationsRestantesFormateurDetail <= 0;
-  const isCommunicationBlocked = isFreeTrial && companyInfo.communicationsRestantesFormateur <= 0;
-  const isAOBlocked = isFreeTrial && companyInfo.consultationsRestantesAppelsOffres <= 0;
 
   const [favoriteTrainers, setFavoriteTrainers] = useState([]);
   const [favoriteTrainingsRequests, setFavoriteTrainingsRequests] = useState([]);
@@ -110,7 +93,6 @@ const CompanyProfile = () => {
       const consultationResponse = await api.get('/companies/consultation-requests');
       setSubmittedRequests(consultationResponse.data.requests || []);
 
-      // Load Referral Stats
       try {
         const referralResponse = await api.get('/companies/referral-stats');
         setReferralStats(referralResponse.data);
@@ -127,15 +109,12 @@ const CompanyProfile = () => {
       const res = await api.get('/companies/profile');
       const c = res.data.company || res.data;
       if (c) {
-        // Convert relative logo URLs to absolute URLs
         setCompanyInfo(prev => {
-          // Convert relative logo URLs to absolute URLs
           let logoUrl = c.logo_url || prev.logoUrl;
           if (logoUrl) {
             if (!logoUrl.startsWith('http')) {
               logoUrl = `${BASE_URL}${logoUrl}`;
             } else if (logoUrl.includes('localhost:5000')) {
-              // Fix legacy URLs with wrong port
               logoUrl = logoUrl.replace('localhost:5000', 'localhost:5001');
             }
           }
@@ -157,17 +136,11 @@ const CompanyProfile = () => {
             address2: c.address_2 || prev.address2,
             city: c.city || prev.city,
             companyType: c.company_type || prev.companyType,
-            statutAbonnement: c.statut_abonnement || prev.statutAbonnement,
-            consultationsRestantesFormateurDetail: c.consultations_restantes_formateur_detail ?? prev.consultationsRestantesFormateurDetail,
-            communicationsRestantesFormateur: c.communications_restantes_formateur ?? prev.communicationsRestantesFormateur,
-            consultationsRestantesAppelsOffres: c.consultations_restantes_appels_offres ?? prev.consultationsRestantesAppelsOffres,
-            awaitingActivation: c.awaiting_activation || false,
-            dateFinAbonnementGratuit: c.date_fin_abonnement_gratuit || prev.dateFinAbonnementGratuit,
+            credits: c.credits !== undefined ? c.credits : (prev.credits || 0),
             responsiblePerson: c.responsible_name || prev.responsiblePerson,
             responsibleTitle: c.responsible_title || prev.responsibleTitle,
             responsibleEmail: c.responsible_email || prev.responsibleEmail,
-            responsiblePhone: c.responsible_phone || prev.responsiblePhone,
-            credits: c.credits !== undefined ? c.credits : (prev.credits || 0)
+            responsiblePhone: c.responsible_phone || prev.responsiblePhone
           };
         });
       }
@@ -176,7 +149,6 @@ const CompanyProfile = () => {
     }
   };
 
-  // Company history
   const [companyHistory, setCompanyHistory] = useState(null);
   const loadCompanyHistory = async () => {
     try {
@@ -199,7 +171,6 @@ const CompanyProfile = () => {
 
     setLoading(true);
     try {
-      // Send companyInfo directly (backend expects snake_case keys but also accepts camelCase we've used earlier)
       await api.put('/companies/profile', companyInfo);
       toast.show('Profil entreprise mise à jour avec succès', 'success');
       setEditMode(false);
@@ -253,15 +224,11 @@ const CompanyProfile = () => {
 
   const openTrainerProfile = async (trainerId) => {
     try {
-      // Load trainer data
       const response = await trainersAPI.getById(trainerId);
-
-      // Merge trainer data with reviews for the modal
       const trainerData = {
         ...response.data.trainer,
         reviews: response.data.reviews || []
       };
-
       setSelectedTrainer(trainerData);
       setShowTrainerModal(true);
     } catch (error) {
@@ -281,7 +248,6 @@ const CompanyProfile = () => {
 
         <div className="relative container mx-auto px-4 py-16">
           <div className="flex flex-col md:flex-row items-center gap-8">
-            {/* Company Logo/Image */}
             <div className="flex-shrink-0">
               <div className="w-32 h-32 md:w-40 md:h-40 rounded-full bg-white/20 backdrop-blur-sm border-4 border-white shadow-2xl flex items-center justify-center overflow-hidden">
                 {companyInfo.logoUrl ? (
@@ -294,7 +260,6 @@ const CompanyProfile = () => {
               </div>
             </div>
 
-            {/* Company Info */}
             <div className="flex-1 text-center md:text-left">
               <h1 className="text-4xl md:text-5xl font-bold mb-2">
                 {companyInfo.companyName || 'Entreprise'}
@@ -319,7 +284,6 @@ const CompanyProfile = () => {
               </div>
             </div>
 
-            {/* Edit Button */}
             <div className="mt-6 md:mt-0">
               {!editMode ? (
                 <button
@@ -353,12 +317,9 @@ const CompanyProfile = () => {
         </div>
       </div>
 
-      {/* Main Content: Sidebar layout */}
       <div className="container mx-auto px-4 py-12">
         <div className="flex flex-col lg:flex-row gap-8">
-          {/* Sidebar (left) */}
           <aside className="w-full lg:w-64 space-y-6">
-            {/* Referral Widget */}
             <div className="bg-gradient-to-br from-violet-600 to-indigo-700 rounded-xl p-4 text-white shadow-lg">
               <h3 className="font-bold text-lg mb-2 flex items-center gap-2">
                 🎁 Parrainage
@@ -425,16 +386,13 @@ const CompanyProfile = () => {
             </div>
           </aside>
 
-          {/* Content (right) */}
           <section className="flex-1 bg-white rounded-lg shadow-md p-8">
-            {/* Interactions Tab */}
             {activeTab === 'interactions' && (
               <div className="h-[600px] -m-8 rounded-lg overflow-hidden border border-gray-200">
                 <Chat isEmbedded={true} viewMode="interactions" />
               </div>
             )}
 
-            {/* Company Information Tab */}
             {activeTab === 'company' && (
               <div className="space-y-6">
                 <div className="flex justify-between items-center mb-6">
@@ -446,14 +404,9 @@ const CompanyProfile = () => {
                     {editMode ? 'Annuler' : '✏️ Modifier'}
                   </button>
                 </div>
-                {/* Carte Statut et Abonnement - Section Informations (en bas) */}
-                <div className="mt-8">
-                  <StatutAbonnementCard placement="informations" />
-                </div>
 
                 {editMode ? (
                   <form onSubmit={(e) => { e.preventDefault(); handleSaveCompanyInfo(); }} className="space-y-8">
-                    {/* En-tête statique */}
                     <div className="flex flex-col md:flex-row items-center gap-6 mb-8">
                       <div className="w-28 h-28 rounded-full bg-gray-100 border-4 border-indigo-200 shadow flex items-center justify-center overflow-hidden">
                         {companyInfo.logoUrl ? (
@@ -466,13 +419,9 @@ const CompanyProfile = () => {
                       </div>
                       <div className="flex-1 text-center md:text-left">
                         <h1 className="text-3xl font-bold mb-2">{companyInfo.companyName || 'Entreprise'}</h1>
-                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold shadow ${companyInfo.statutAbonnement === 'Pack Standard Annuel' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
-                          {companyInfo.statutAbonnement || 'Test Gratuit'}
-                        </span>
                       </div>
                     </div>
 
-                    {/* Carte 1 : Informations Générales 🏢 */}
                     <div className="bg-white rounded-xl shadow p-6 mb-6">
                       <div className="flex items-center gap-2 mb-4">
                         <span className="text-2xl">🏢</span>
@@ -523,7 +472,6 @@ const CompanyProfile = () => {
                       </div>
                     </div>
 
-                    {/* Carte 2 : Contact et Adresse 📍 */}
                     <div className="bg-white rounded-xl shadow p-6 mb-6">
                       <div className="flex items-center gap-2 mb-4">
                         <span className="text-2xl">📍</span>
@@ -557,7 +505,6 @@ const CompanyProfile = () => {
                       </div>
                     </div>
 
-                    {/* Carte 3 : Responsable et Rôles 🧑‍💼 */}
                     <div className="bg-white rounded-xl shadow p-6 mb-6">
                       <div className="flex items-center gap-2 mb-4">
                         <span className="text-2xl">🧑‍💼</span>
@@ -598,33 +545,12 @@ const CompanyProfile = () => {
                       </div>
                     </div>
 
-                    {/* Compteurs : zone distincte */}
                     <div className="bg-indigo-50 rounded-xl shadow p-6 mb-6 flex flex-col md:flex-row items-center gap-6 justify-between">
-                      {companyInfo.credits !== undefined ? (
-                        <div className="flex items-center gap-2 w-full justify-center">
+                       <div className="flex items-center gap-2 w-full justify-center">
                           <span className="text-2xl">🪙</span>
                           <span className="font-semibold text-lg">Solde de Crédits :</span>
                           <span className="text-indigo-700 font-black text-2xl">{companyInfo.credits}</span>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="flex items-center gap-2">
-                            <span className="text-lg">🔢</span>
-                            <span className="font-semibold">Consultations restantes (formateur) :</span>
-                            <span className="text-indigo-700 font-bold">{companyInfo.consultationsRestantesFormateurDetail}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-lg">💬</span>
-                            <span className="font-semibold">Communications restantes :</span>
-                            <span className="text-indigo-700 font-bold">{companyInfo.communicationsRestantesFormateur}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-lg">📢</span>
-                            <span className="font-semibold">Consultations AO restantes :</span>
-                            <span className="text-indigo-700 font-bold">{companyInfo.consultationsRestantesAppelsOffres}</span>
-                          </div>
-                        </>
-                      )}
+                       </div>
                     </div>
 
                     <div className="flex gap-2 pt-4">
@@ -662,12 +588,15 @@ const CompanyProfile = () => {
                       <p className="text-sm text-gray-600 mb-1">Adresse</p>
                       <p className="text-lg font-semibold">{companyInfo.address || 'Non définie'}</p>
                     </div>
+                    <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 p-4 rounded-lg md:col-span-2">
+                       <p className="text-sm text-gray-600 mb-1">Solde de Crédits</p>
+                       <p className="text-lg font-bold text-indigo-700">{companyInfo.credits} Crédits</p>
+                    </div>
                   </div>
                 )}
               </div>
             )}
 
-            {/* Favorite Trainers Tab */}
             {activeTab === 'trainers' && (
               <div className="space-y-6">
                 <h2 className="text-2xl font-bold mb-6">Formateurs Favoris</h2>
@@ -728,7 +657,6 @@ const CompanyProfile = () => {
               </div>
             )}
 
-            {/* Favorite Trainings Tab */}
             {activeTab === 'trainings' && (
               <div className="space-y-6">
                 <h2 className="text-2xl font-bold mb-6">Formations Favoris</h2>
@@ -775,7 +703,6 @@ const CompanyProfile = () => {
               </div>
             )}
 
-            {/* Consultation Request Tab */}
             {activeTab === 'consultation' && (
               <div className="space-y-6">
                 <h2 className="text-2xl font-bold mb-6">Demande de Consultation</h2>
@@ -856,80 +783,8 @@ const CompanyProfile = () => {
               </div>
             )}
 
-            {/* History Tab */}
             {activeTab === 'history' && (
               <div className="space-y-6">
-                {/* Carte des Compteurs - Améliorée */}
-                <div className="relative bg-white rounded-2xl shadow-lg p-8 mb-8 w-full max-w-3xl mx-auto flex flex-col items-center">
-                  {/* Badge Statut en haut à gauche */}
-                  <div className="absolute left-6 top-6 flex items-center gap-2">
-                    {isUnlimited ? (
-                      <span className="bg-green-200 text-green-800 px-4 py-1 rounded-full font-bold text-sm">Accès Illimité</span>
-                    ) : (
-                      <>
-                        <span className="bg-green-100 text-green-700 px-4 py-1 rounded-full font-bold text-sm">Gratuit</span>
-                        <span className="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs font-semibold ml-1">Accès Limité</span>
-                      </>
-                    )}
-                  </div>
-                  {/* Compteurs */}
-                  {!isUnlimited && (
-                    <div className="flex flex-col md:flex-row gap-8 md:gap-6 w-full justify-center mt-8">
-                      {/* Formateur */}
-                      <div className="flex flex-col items-center flex-1 min-w-[180px] max-w-[220px]">
-                        <span className="text-3xl mb-2">🧑‍🏫</span>
-                        <div className="font-semibold mb-1 text-center">Consultations Formateur</div>
-                        <div className="text-xl font-bold mb-1 text-center">{companyInfo.consultationsRestantesFormateurDetail} restants</div>
-                        <div className="w-full h-2 bg-indigo-100 rounded-full mb-2">
-                          <div className="h-2 bg-indigo-500 rounded-full transition-all" style={{ width: `${(companyInfo.consultationsRestantesFormateurDetail / 10) * 100}%` }}></div>
-                        </div>
-                      </div>
-                      {/* Communications */}
-                      <div className="flex flex-col items-center flex-1 min-w-[180px] max-w-[220px]">
-                        <span className="text-3xl mb-2">💬</span>
-                        <div className="font-semibold mb-1 text-center">Communications Formateur</div>
-                        <div className="text-xl font-bold mb-1 text-center">{companyInfo.communicationsRestantesFormateur} restants</div>
-                        <div className="w-full h-2 bg-indigo-100 rounded-full mb-2">
-                          <div className="h-2 bg-indigo-500 rounded-full transition-all" style={{ width: `${(companyInfo.communicationsRestantesFormateur / 10) * 100}%` }}></div>
-                        </div>
-                      </div>
-                      {/* Appels d'Offres */}
-                      <div className="flex flex-col items-center flex-1 min-w-[180px] max-w-[220px]">
-                        <span className="text-3xl mb-2">📢</span>
-                        <div className="font-semibold mb-1 text-center">Consultations Appels d'Offres</div>
-                        <div className="text-xl font-bold mb-1 text-center">{companyInfo.consultationsRestantesAppelsOffres} restants</div>
-                        <div className="w-full h-2 bg-indigo-100 rounded-full mb-2">
-                          <div className="h-2 bg-indigo-500 rounded-full transition-all" style={{ width: `${(companyInfo.consultationsRestantesAppelsOffres / 10) * 100}%` }}></div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                  {/* Texte d'incitation */}
-                  {!isUnlimited && (
-                    <div className="mt-6 w-full flex flex-col items-center">
-                      {companyInfo.awaitingActivation ? (
-                        <div className="w-full max-w-3xl px-6 py-4 bg-yellow-50 border border-yellow-200 rounded-lg text-yellow-800 text-center">
-                          <p className="font-semibold">Commande enregistrée — Activation en attente</p>
-                          <p className="text-sm">Un administrateur validera votre paiement et activera le pack.</p>
-                        </div>
-                      ) : (
-                        <div className="w-full max-w-3xl px-6 py-2 text-center">
-                          <span className="text-gray-700 text-sm">Passez au Pack Standard pour débloquer l'accès illimité.</span>
-                        </div>
-                      )}
-
-                      <div className="mt-4 flex gap-3 items-center">
-                        {companyInfo.awaitingActivation ? (
-                          <a href="/confirmation-abonnement?virement=1" className="bg-gray-400 text-white px-6 py-3 rounded-full font-semibold shadow-lg text-sm">Voir la confirmation</a>
-                        ) : (
-                          <a href="/paiement" className="bg-gradient-to-r from-indigo-500 to-purple-600 text-white px-6 py-3 rounded-full font-bold shadow-lg hover:from-indigo-600 hover:to-purple-700 transition text-center text-sm">Acheter un pack ou s'abonner</a>
-                        )}
-
-                        <button onClick={loadCompanyProfile} className="text-indigo-600 underline text-sm">Vérifier le statut</button>
-                      </div>
-                    </div>
-                  )}
-                </div>
                 <div>
                   <h2 className="text-2xl font-bold mb-2 text-gray-900">Historique et Activité</h2>
                   <button onClick={loadCompanyHistory} className="text-indigo-500 font-semibold hover:underline float-right">Actualiser</button>
@@ -966,7 +821,6 @@ const CompanyProfile = () => {
                 </div>
               </div>
             )}
-            {/* Training Modal */}
             <div>
               {showTrainingModal && selectedTraining && (
                 <TrainingModal
@@ -981,8 +835,6 @@ const CompanyProfile = () => {
           </section>
         </div >
       </div >
-
-
 
       {
         showTrainerModal && selectedTrainer && (

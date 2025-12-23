@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { abonnementAPI } from '../services/api';
+import { creditsAPI } from '../services/api';
 import { useToast } from './ToastContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -28,7 +28,7 @@ const BuyCreditsModal = ({ onClose, onSuccess }) => {
 
         try {
             // Unify logic: Both Virement and Card create a PENDING order
-            await abonnementAPI.finalizeOffline({
+            await creditsAPI.buy({
                 packType: 'credits',
                 creditAmount: selectedPack.credits,
                 paymentMethod: paymentMethod // 'virement' or 'carte'
