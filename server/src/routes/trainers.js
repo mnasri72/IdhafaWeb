@@ -350,39 +350,43 @@ router.post('/:id/invite', authenticate, async (req, res) => {
 
     console.log(`[Invite] No existing invitation found, creating new one...`);
 
-    // Before creating invitation, if sender is company, check communication counters
-    if (req.user.role === 'company') {
-      console.log(`[Invite] 🏢 Sender is a company, checking communication limits...`);
+      console.log(`[Invite] 🏢 Sender is a company, checking credits...`);
       try {
-        const comp = await pool.query('SELECT communications_restantes_formateur, statut_abonnement FROM companies WHERE user_id = $1', [req.user.id]);
+        const comp = await pool.query('SELECT credits FROM companies WHERE user_id = $1', [req.user.id]);
         if (comp.rows.length > 0) {
           const c = comp.rows[0];
-          console.log(`[Invite] Company subscription: ${c.statut_abonnement}`);
-          console.log(`[Invite] Communications remaining: ${c.communications_restantes_formateur}`);
+          const credits = c.credits || 0;
+          const cost = 5; // Cost per invitation
 
-          // If company has full pack, skip counter checks
-          if (c.statut_abonnement === 'Pack Standard Annuel') {
-            console.log(`[Invite] ✅ Company has unlimited communications`);
-          } else {
-            const commRemaining = c.communications_restantes_formateur;
-            if (commRemaining <= 0) {
-              console.log(`[Invite] ❌ Communication limit reached! Rejecting invitation.`);
-              console.log('═══════════════════════════════════════════════════════\n');
-              return res.status(403).json({ error: 'Communication limit reached. Please upgrade your subscription to send invitations.' });
-            }
+          console.log(`[Invite] Company credits: ${credits}, Cost: ${cost}`);
 
-            // Decrement counter
-            console.log(`[Invite] Decrementing communication counter...`);
-            await pool.query('UPDATE companies SET communications_restantes_formateur = communications_restantes_formateur - 1 WHERE user_id = $1', [req.user.id]);
-            console.log(`[Invite] ✅ Counter decremented. New remaining: ${commRemaining - 1}`);
+          if (credits < cost) {
+            console.log(`[Invite] ❌ Insufficient credits! Rejecting invitation.`);
+            console.log('═══════════════════════════════════════════════════════\n');
+            return res.status(403).json({ error: 'Solde insuffisant. Veuillez recharger vos crédits pour envoyer des invitations.' });
           }
+
+          // Deduct credits
+          console.log(`[Invite] Deducting ${cost} credits...`);
+          await pool.query('UPDATE companies SET credits = credits - $1 WHERE user_id = $2', [cost, req.user.id]);
+          
+           // Log transaction
+           const companyIdRes = await pool.query('SELECT id FROM companies WHERE user_id = $1', [req.user.id]);
+           if (companyIdRes.rows.length > 0) {
+              await pool.query(
+                'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, $2, $3)',
+                [companyIdRes.rows[0].id, -cost, `Invitation envoyée au formateur #${id}`]
+              );
+           }
+
+          console.log(`[Invite] ✅ Credits deducted. New balance: ${credits - cost}`);
         } else {
           console.log(`[Invite] ⚠️  No company record found for this user`);
         }
       } catch (err) {
         console.error(`[Invite] ⚠️  Error checking communication counter:`, err.message);
       }
-    }
+
 
     console.log(`[Invite] 💾 Creating invitation in database...`);
     const result = await pool.query(`
@@ -1580,7 +1584,7 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
     } else if (req.user.role === 'company') {
       try {
         const compRow = await pool.query(
-          `SELECT id, statut_abonnement, free_profile_views_used, credits 
+          `SELECT id, free_profile_views_used, credits 
            FROM companies WHERE user_id = $1`,
           [req.user.id]
         );
@@ -1801,7 +1805,7 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
       trainer: safeTrainer,
       reviews: reviewsResult.rows,
       accessInfo: {
-        hasActivePaidSubscription,
+        hasActivePaidSubscription: isAdmin, // Only admins have "subscription" (unlimited) status effectively
         unlockedWithFreeView: canUnlockWithFreeView,
         freeViewsRemaining: canUnlockWithFreeView ? freeViewsRemaining - 1 : freeViewsRemaining
       }

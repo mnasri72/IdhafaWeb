@@ -41,7 +41,12 @@ const TrainingCatalog = () => {
 
   useEffect(() => {
     fetchCategories();
-    if (user) loadFavorites();
+    if (user) {
+      loadFavorites();
+      if (user.role === 'student') {
+        setFilters(prev => ({ ...prev, type: 'a_la_carte' }));
+      }
+    }
   }, [user]);
 
   useEffect(() => {
@@ -202,7 +207,7 @@ const TrainingCatalog = () => {
     setFilters({
       category: '',
       level: '',
-      type: '',
+      type: user?.role === 'student' ? 'a_la_carte' : '',
       search: '',
       learningFormat: '',
       priceRange: [200, 10000],
@@ -471,9 +476,15 @@ const TrainingCatalog = () => {
                     value={filters.type}
                     onChange={(e) => handleFilterChange('type', e.target.value)}
                   >
-                    <option value="">Tous les types</option>
-                    <option value="continue">📚 Formation continue</option>
-                    <option value="a_la_carte">🎯 Formation à la carte</option>
+                    {user?.role !== 'student' ? (
+                      <>
+                        <option value="">Tous les types</option>
+                        <option value="continue">📚 Formation continue</option>
+                        <option value="a_la_carte">🎯 Formation à la carte</option>
+                      </>
+                    ) : (
+                      <option value="a_la_carte">🎯 Formation à la carte</option>
+                    )}
                   </select>
                 </div>
 

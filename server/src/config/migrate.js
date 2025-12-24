@@ -349,10 +349,7 @@ const runMigrations = async () => {
       console.log('✓ Created trainer_availabilities timestamp trigger');
     } catch (err) {
       console.log('Note: trainer_availabilities trigger check:', err.message.substring(0, 100));
-
     }
-
-    console.log('✓ Database migrations completed!');
 
     // Run collaboration system migrations
     // Migration: Add credits to companies
@@ -386,7 +383,53 @@ const runMigrations = async () => {
 
     // Run notifications system migrations
     await runNotificationsMigrations();
-    console.log('✓ Database migrations completed!');
+
+    // Migration: Enhance Student Profile - Add fields to users and students
+    try {
+      // Add columns to users table
+      await pool.query(`
+        ALTER TABLE users
+        ADD COLUMN IF NOT EXISTS birth_date DATE,
+        ADD COLUMN IF NOT EXISTS country VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS city VARCHAR(100)
+      `);
+      console.log('✓ Added extended profile fields to users table');
+
+      // Add columns to students table
+      await pool.query(`
+        ALTER TABLE students
+        ADD COLUMN IF NOT EXISTS education_level VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS study_field VARCHAR(255),
+        ADD COLUMN IF NOT EXISTS training_type VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS goal TEXT
+      `);
+      console.log('✓ Added extended profile fields to students table');
+    } catch (err) {
+      console.log('Note: Student profile migration check:', err.message.substring(0, 100));
+    }
+
+    // Migration: Create certificates table
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS certificates (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          training_id INTEGER REFERENCES trainings(id) ON DELETE SET NULL,
+          trainer_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          type VARCHAR(50) DEFAULT 'presentiel',
+          status VARCHAR(50) DEFAULT 'pending',
+          issue_date DATE,
+          certificate_url TEXT,
+          training_title VARCHAR(255),
+          trainer_name VARCHAR(255),
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created certificates table');
+    } catch (err) {
+      console.log('Note: certificates table check:', err.message.substring(0, 100));
+    }
 
     // Migration 10: Add pricing columns to trainers table
     try {
@@ -503,6 +546,7 @@ const runMigrations = async () => {
         console.log('Note: Social media privacy fields check:', err.message.substring(0, 100));
       }
     }
+
     // Migration 14: Fix trainer_documents constraints (make legacy columns nullable)
     try {
       // Check if columns exist and drop NOT NULL constraint
@@ -534,6 +578,7 @@ const runMigrations = async () => {
     } catch (err) {
       console.log('Note: trainer_documents constraints check:', err.message.substring(0, 100));
     }
+
     // Migration 15: Add price_per_day column to trainings table
     try {
       await pool.query(`
@@ -664,6 +709,21 @@ const runMigrations = async () => {
     } catch (err) {
       console.log('Note: Migration 21 check:', err.message.substring(0, 100));
     }
+
+    // Migration 22: Add formation dates and unique ID to certificates table
+    try {
+      await pool.query(`
+        ALTER TABLE certificates
+        ADD COLUMN IF NOT EXISTS formation_start_date VARCHAR(50),
+        ADD COLUMN IF NOT EXISTS formation_end_date VARCHAR(50),
+        ADD COLUMN IF NOT EXISTS unique_id VARCHAR(50) UNIQUE
+      `);
+      console.log('✓ Added formation dates and unique_id to certificates table');
+    } catch (err) {
+      console.log('Note: certificates table update check:', err.message.substring(0, 100));
+    }
+
+    console.log('✓ Database migrations completed!');
   } catch (error) {
     console.error('❌ Migration error:', error.message);
   }

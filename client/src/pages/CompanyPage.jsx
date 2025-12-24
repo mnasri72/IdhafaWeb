@@ -206,18 +206,7 @@ const CompanyPage = () => {
                </div>
              )}
              
-             <div className="bg-gradient-to-br from-purple-600 to-indigo-700 rounded-xl p-6 text-white shadow-lg">
-               <h3 className="font-bold text-lg mb-2">Intéressé par cette entreprise ?</h3>
-               <p className="text-purple-100 text-sm mb-4">
-                 Vous pouvez attendre une invitation ou vérifier les missions disponibles.
-               </p>
-               <button 
-                 onClick={() => navigate('/missions')}
-                 className="w-full bg-white text-purple-600 font-bold py-2 px-4 rounded-lg hover:bg-purple-50 transition-colors shadow-sm"
-               >
-                 Voir les Missions publiées par cette entreprise
-               </button>
-             </div>
+
           </div>
         </div>
       </div>

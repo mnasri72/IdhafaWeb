@@ -43,7 +43,7 @@ router.get('/users', authenticate, requireAdmin, async (req, res) => {
     let query = `
       SELECT 
         id, email, role, first_name, last_name, 
-        is_approved, subscription_status, created_at,
+        is_approved, created_at,
         COUNT(*) OVER() AS total_count
       FROM users
       WHERE 1=1
@@ -234,7 +234,7 @@ router.get('/users', authenticate, requireAdminOrModerator, async (req, res) => 
     const query = `
       SELECT
         id, email, role, first_name, last_name,
-        is_approved, subscription_status, is_blocked, created_at,
+        is_approved, is_blocked, created_at,
         COUNT(*) OVER() AS total_count
       FROM users
       ${where}
@@ -351,7 +351,7 @@ router.put('/users/:id', authenticate, requireAdminOrModerator, async (req, res)
     }
 
     // Validate inputs
-    const allowed = ['is_approved', 'subscription_status', 'is_blocked'];
+    const allowed = ['is_approved', 'is_blocked'];
     const updates = Object.fromEntries(
       Object.entries(otherUpdates).filter(([k]) => allowed.includes(k))
     );
@@ -392,7 +392,7 @@ router.put('/users/:id', authenticate, requireAdminOrModerator, async (req, res)
     const values = [id, ...Object.values(updates)];
 
     const result = await client.query(
-      `UPDATE users SET ${fields} WHERE id = $1 RETURNING id, email, role, first_name, last_name, is_approved, subscription_status, is_blocked, created_at`,
+      `UPDATE users SET ${fields} WHERE id = $1 RETURNING id, email, role, first_name, last_name, is_approved, is_blocked, created_at`,
       values
     );
 
@@ -1047,42 +1047,12 @@ router.put('/orders/:id/activate', authenticate, requireAdmin, async (req, res) 
         }
       }
     } else {
-      // SUBSCRIPTION ACTIVATION (Legacy/Standard) - only for companies
-      if (order.company_id) {
-        await client.query(`UPDATE companies SET statut_abonnement = $1 WHERE id = $2`, ['Pack Standard Annuel', order.company_id]);
-
-        const compUserRes = await client.query('SELECT user_id FROM companies WHERE id = $1', [order.company_id]);
-        if (compUserRes.rows.length > 0) {
-          const userId = compUserRes.rows[0].user_id;
-          await client.query(`UPDATE users SET subscription_status = $1, subscription_expires_at = (NOW() + INTERVAL '365 days') WHERE id = $2`, ['active', userId]);
-        }
-
-        // Get company and user email for subscription activation
-        const compRes = await client.query('SELECT company_name, email_1, user_id FROM companies WHERE id = $1', [order.company_id]);
-        const company = compRes.rows[0];
-        const userRes = await client.query('SELECT email FROM users WHERE id = $1', [company.user_id]);
-        const userEmail = company.email_1 || (userRes.rows[0] && userRes.rows[0].email);
-
-        const mailOptions = {
-          to: userEmail,
-          subject: 'Activation de votre Pack Standard Annuel',
-          html: `
-            <div style="font-family: Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <h2 style="color:#16A34A">Abonnement activé</h2>
-              <p>Bonjour ${company.company_name || ''},</p>
-              <p>Votre paiement a été confirmé et votre Pack Standard Annuel a été activé.</p>
-              <p>Vous avez désormais un accès illimité aux services.</p>
-            </div>
-          `
-        };
-        await sendMail(mailOptions);
-      }
+      // Logic for non-credit orders?
+      console.warn('Order activation: No credit amount found, and subscription is removed.');
     }
-
-    // Only update company counters if it's a company order
-    if (order.company_id) {
-      await client.query(`UPDATE companies SET consultations_restantes_formateur_detail = GREATEST(COALESCE(consultations_restantes_formateur_detail,0), 9999), communications_restantes_formateur = GREATEST(COALESCE(communications_restantes_formateur,0), 9999) WHERE id = $1`, [order.company_id]);
-    }
+    
+    // REMOVED: Counter updates for subscription
+    // if (order.company_id) { ... }
 
     // UPDATE TRANSACTION STATUS in payments_transactions
     try {

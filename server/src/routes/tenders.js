@@ -160,7 +160,7 @@ router.get('/:id', authenticate, async (req, res) => {
     // Check if user is a company
     if (req.user && req.user.role === 'company') {
       const companyRes = await pool.query(
-        'SELECT id, statut_abonnement, credits FROM companies WHERE user_id = $1',
+        'SELECT id, credits FROM companies WHERE user_id = $1',
         [req.user.id]
       );
 
@@ -228,7 +228,7 @@ router.post('/', authenticate, async (req, res) => {
     // If no company_id provided, try to get user's company
     if (!companyIdToUse) {
       const companyResult = await pool.query(
-        'SELECT id, statut_abonnement FROM companies WHERE user_id = $1',
+        'SELECT id FROM companies WHERE user_id = $1',
         [req.user.id]
       );
 

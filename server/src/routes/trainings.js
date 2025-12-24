@@ -226,7 +226,7 @@ export default router;*/
 
 import express from 'express';
 import pool from '../config/database.js';
-import { authenticate, checkSubscription } from '../middleware/auth.js';
+import { authenticate, checkSubscription, optionalAuthenticate } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -269,9 +269,15 @@ router.get('/my-trainings', authenticate, async (req, res) => {
 });
 
 // Get all trainings with filters (public)
-router.get('/', async (req, res) => {
+router.get('/', optionalAuthenticate, async (req, res) => {
   try {
-    const { category, level, type, search, filter, learningFormat, page = 1, limit = 12 } = req.query;
+    let { category, level, type, search, filter, learningFormat, page = 1, limit = 12 } = req.query;
+    
+    // Enforce "formation à la carte" for students
+    if (req.user && req.user.role === 'student') {
+      type = 'a_la_carte';
+    }
+
     const offset = (page - 1) * limit;
 
     let query = `
@@ -389,7 +395,7 @@ router.post('/categories', authenticate, async (req, res) => {
 });
 
 // Get single training with trainers (PUBLIC READ; mask sensitive fields if not subscribed)
-router.get('/:id', async (req, res) => {
+router.get('/:id', optionalAuthenticate, async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -405,6 +411,13 @@ router.get('/:id', async (req, res) => {
 
     if (trainingResult.rows.length === 0) {
       return res.status(404).json({ error: 'Training not found' });
+    }
+
+    const training = trainingResult.rows[0];
+
+    // Enforce "formation à la carte" for students on details view
+    if (req.user && req.user.role === 'student' && training.type !== 'a_la_carte') {
+      return res.status(403).json({ error: 'Accès limité aux formations à la carte pour les étudiants.' });
     }
 
     // Get trainers for this training (cast rating -> float)
