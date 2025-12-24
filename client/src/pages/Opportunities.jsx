@@ -50,7 +50,7 @@ const Opportunities = () => {
         'Santé / Social', 'Commerce / Vente', 'Autre'
     ];
 
-    const contractTypes = ['CDI', 'CDD', 'Stage PFE', 'Stage d\'été', 'Freelance', 'Temps Partiel'];
+    const contractTypes = ['CDI', 'CDD', 'Stage PFE', 'Stage d\'été', 'Freelance', 'Temps Partiel', 'Stage Technicien', 'Stage Ouvrier'];
     const experienceLevels = ['Débutant (0-2 ans)', 'Junior (2-5 ans)', 'Senior (5-10 ans)', 'Expert (+10 ans)'];
     const remoteTypes = [
         { value: 'on-site', label: 'Sur site' },

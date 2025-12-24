@@ -20,7 +20,8 @@ router.post('/register',
     body('lastName').trim().notEmpty().isLength({ max: 100 }).withMessage('Last name must be at most 100 characters'),
     body('phone').optional().isLength({ max: 20 }).withMessage('Phone must be at most 20 characters'),
     body('cin').optional().isLength({ max: 20 }).withMessage('CIN must be at most 20 characters'),
-    body('domaine').optional().isLength({ max: 255 }).withMessage('Domain must be at most 255 characters')
+    body('domaine').optional().isLength({ max: 255 }).withMessage('Domain must be at most 255 characters'),
+    body('nationality').optional().isLength({ max: 100 }).withMessage('Nationality must be at most 100 characters')
   ],
   async (req, res) => {
     try {
@@ -34,7 +35,7 @@ router.post('/register',
         });
       }
 
-      const { email, password, role, firstName, lastName, phone, cin, emailVerified } = req.body;
+      const { email, password, role, firstName, lastName, phone, cin, emailVerified, nationality } = req.body;
       console.log('Extracted data:', { email, role, firstName, lastName, phone, cin, emailVerified });
 
       // Email verification required for trainers and companies, optional for students
@@ -71,7 +72,8 @@ router.post('/register',
         { field: 'lastName', value: lastName, max: 100 },
         { field: 'phone', value: phone, max: 20 },
         { field: 'cin', value: cin, max: 20 },
-        { field: 'domaine', value: req.body.domaine, max: 255 }
+        { field: 'domaine', value: req.body.domaine, max: 255 },
+        { field: 'nationality', value: nationality, max: 100 }
       ];
 
       for (const validation of fieldValidations) {
@@ -115,10 +117,10 @@ router.post('/register',
       const isAutoApproved = role !== 'student';
       console.log('Inserting user into database...');
       const result = await pool.query(
-        `INSERT INTO users (email, password, role, first_name, last_name, phone, cin, is_verified, is_approved, referred_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, $8, $9)
+        `INSERT INTO users (email, password, role, first_name, last_name, phone, cin, is_verified, is_approved, referred_by, nationality)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, $8, $9, $10)
          RETURNING id, email, role, first_name, last_name`,
-        [email, hashedPassword, role, firstName, lastName, phone, cin, isAutoApproved, referredByCompanyId]
+        [email, hashedPassword, role, firstName, lastName, phone, cin, isAutoApproved, referredByCompanyId, nationality]
       );
 
       const user = result.rows[0];

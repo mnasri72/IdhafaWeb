@@ -653,6 +653,17 @@ const runMigrations = async () => {
     } catch (err) {
       console.log('Note: Migration 20 check:', err.message.substring(0, 100));
     }
+
+    // Migration 21: Add nationality to users table
+    try {
+      await pool.query(`
+        ALTER TABLE users
+        ADD COLUMN IF NOT EXISTS nationality VARCHAR(100)
+      `);
+      console.log('✓ Added nationality column to users table');
+    } catch (err) {
+      console.log('Note: Migration 21 check:', err.message.substring(0, 100));
+    }
   } catch (error) {
     console.error('❌ Migration error:', error.message);
   }
