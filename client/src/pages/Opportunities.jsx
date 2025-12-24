@@ -17,6 +17,7 @@ const Opportunities = () => {
     const [showBuyCreditsModal, setShowBuyCreditsModal] = useState(false);
     const [modalLoading, setModalLoading] = useState(false);
     const [credits, setCredits] = useState(0);
+    const [showFilters, setShowFilters] = useState(false);
 
     const [filters, setFilters] = useState({
         type: '',
@@ -208,18 +209,35 @@ const Opportunities = () => {
 
             <div className="container mx-auto px-4 py-12">
                 <div className="flex flex-col lg:flex-row gap-8">
+                    {/* Filter Toggle for Mobile */}
+                    <div className="lg:hidden flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                        <button
+                            onClick={() => setShowFilters(!showFilters)}
+                            className="flex items-center gap-2 text-slate-900 font-black"
+                        >
+                            <span className="bg-indigo-100 p-2 rounded-xl text-indigo-600">
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                                </svg>
+                            </span>
+                            {showFilters ? 'Masquer les filtres' : 'Afficher les filtres'}
+                        </button>
+                        {Object.values(filters).some(v => v !== '') && (
+                            <button onClick={resetFilters} className="text-sm font-bold text-indigo-600">Réinitialiser</button>
+                        )}
+                    </div>
 
-                    {/* Enhanced Sidebar Filters */}
-                    <aside className="lg:w-80 flex-shrink-0">
+                    <aside className={`lg:w-80 flex-shrink-0 ${showFilters ? 'block' : 'hidden lg:block'}`}>
                         <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/50 p-8 sticky top-24 border border-slate-100">
                             <div className="flex items-center justify-between mb-8">
-                                <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                                <h2 className="hidden lg:flex items-center gap-2 text-xl font-black text-slate-900">
                                     <span className="bg-indigo-100 p-2 rounded-xl text-indigo-600">
                                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
                                     </span>
                                     Filtres
                                 </h2>
-                                <button onClick={resetFilters} className="text-sm font-bold text-indigo-600 hover:text-indigo-800 transition-colors">Réinitialiser</button>
+                                <h2 className="lg:hidden text-lg font-black text-slate-900">Affiner la recherche</h2>
+                                <button onClick={resetFilters} className="hidden lg:block text-sm font-bold text-indigo-600 hover:text-indigo-800 transition-colors">Réinitialiser</button>
                             </div>
 
                             <div className="space-y-8">
