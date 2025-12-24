@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import api, { trainingsAPI, tendersAPI, trainersAPI, adminAPI, contentAPI } from '../services/api';
+import api, { trainingsAPI, tendersAPI, trainersAPI, adminAPI, contentAPI, BASE_URL } from '../services/api';
 import { useTrainings } from '../context/TrainingsContext';
 import TrainerProfileModal from '../components/TrainerProfileModal';
 import EditUserRoleModal from '../components/EditUserRoleModal';
@@ -574,6 +574,31 @@ const AdminDashboard = () => {
       } catch (error) {
         console.error('Failed to upload image:', error);
         toast.show('Échec du téléchargement de l\'image', 'error');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleVideoUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (file.size > 50 * 1024 * 1024) {
+      toast.show('La vidéo ne doit pas dépasser 50MB', 'error');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        setLoading(true);
+        const { data } = await contentAPI.uploadVideo(reader.result);
+        setEditingSection(prev => ({ ...prev, video_url: data.url }));
+      } catch (error) {
+        console.error('Failed to upload video:', error);
+        toast.show('Échec du téléchargement de la vidéo', 'error');
+      } finally {
+        setLoading(false);
       }
     };
     reader.readAsDataURL(file);
@@ -1702,7 +1727,21 @@ const AdminDashboard = () => {
 
                             <div className="grid md:grid-cols-3 gap-6">
                               <div className="md:col-span-1">
-                                {section.image_url ? (
+                                {section.section_key === 'hero' ? (
+                                  section.video_url ? (
+                                    <video
+                                      src={section.video_url.startsWith('http') ? section.video_url : `${BASE_URL}${section.video_url}`}
+                                      className="w-full h-48 object-cover rounded-lg shadow-sm"
+                                      muted
+                                      loop
+                                      autoPlay
+                                    />
+                                  ) : (
+                                    <div className="w-full h-48 bg-gray-200 rounded-lg flex items-center justify-center text-gray-400">
+                                      Pas de vidéo
+                                    </div>
+                                  )
+                                ) : section.image_url ? (
                                   <img
                                     src={section.image_url}
                                     alt={section.title}
@@ -1772,16 +1811,24 @@ const AdminDashboard = () => {
                             </div>
 
                             <div>
-                              <label className="block text-sm font-medium mb-2">Image</label>
+                              <label className="block text-sm font-medium mb-2">
+                                {editingSection.section_key === 'hero' ? 'Vidéo' : 'Image'}
+                              </label>
                               <div className="flex items-center gap-4">
                                 <input
                                   type="file"
-                                  accept="image/*"
-                                  onChange={handleImageUpload}
+                                  accept={editingSection.section_key === 'hero' ? 'video/*' : 'image/*'}
+                                  onChange={editingSection.section_key === 'hero' ? handleVideoUpload : handleImageUpload}
                                   className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
                                 />
-                                {editingSection.image_url && (
-                                  <img src={editingSection.image_url} alt="Preview" className="h-12 w-12 object-cover rounded" />
+                                {editingSection.section_key === 'hero' ? (
+                                  editingSection.video_url && (
+                                    <video src={editingSection.video_url.startsWith('http') ? editingSection.video_url : `${BASE_URL}${editingSection.video_url}`} className="h-12 w-12 object-cover rounded" muted />
+                                  )
+                                ) : (
+                                  editingSection.image_url && (
+                                    <img src={editingSection.image_url} alt="Preview" className="h-12 w-12 object-cover rounded" />
+                                  )
                                 )}
                               </div>
                             </div>

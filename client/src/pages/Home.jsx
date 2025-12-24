@@ -1,6 +1,6 @@
 import { useNavigate, Link } from 'react-router-dom';
-import { useState, useEffect } from 'react';
-import { trainingsAPI, trainersAPI, tendersAPI, contentAPI } from '../services/api';
+import { useState, useEffect, useRef } from 'react';
+import { trainingsAPI, trainersAPI, tendersAPI, contentAPI, BASE_URL } from '../services/api';
 
 const Home = () => {
   const navigate = useNavigate();
@@ -8,6 +8,20 @@ const Home = () => {
   const [formateurs, setFormateurs] = useState([]);
   const [tenders, setTenders] = useState([]);
   const [content, setContent] = useState({});
+  const videoRef = useRef(null);
+  const [isPlaying, setIsPlaying] = useState(true);
+
+  const togglePlay = () => {
+    if (videoRef.current) {
+      if (videoRef.current.paused) {
+        videoRef.current.play();
+        setIsPlaying(true);
+      } else {
+        videoRef.current.pause();
+        setIsPlaying(false);
+      }
+    }
+  };
 
   useEffect(() => {
     trainingsAPI.getAll({ limit: 3 }).then(res => setFormations(res.data.trainings || [])).catch(err => console.error('Failed to fetch trainings:', err));
@@ -39,8 +53,8 @@ const Home = () => {
         {/* Ambient Background Effects */}
         <div className="absolute inset-0">
           <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl animate-pulse"></div>
-          <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl animate-pulse" style={{animationDelay: '1s'}}></div>
-          <div className="absolute top-1/2 left-1/2 w-80 h-80 bg-pink-500/10 rounded-full blur-3xl animate-pulse" style={{animationDelay: '2s'}}></div>
+          <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
+          <div className="absolute top-1/2 left-1/2 w-80 h-80 bg-pink-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
         </div>
 
         {/* Grid Pattern Overlay */}
@@ -124,60 +138,104 @@ const Home = () => {
               {/* Right Column - Visual Element */}
               <div className="relative hidden lg:block">
                 <div className="relative">
-                  {/* Main Card */}
-                  <div className="relative bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-2xl border border-white/20 rounded-3xl p-8 shadow-2xl">
-                    <div className="space-y-6">
-                      {/* Header */}
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl"></div>
-                          <div>
-                            <div className="h-3 w-24 bg-white/20 rounded"></div>
-                            <div className="h-2 w-16 bg-white/10 rounded mt-1"></div>
+                  {/* Main Visual / Video Element */}
+                  <div className="relative bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-2xl border border-white/20 rounded-3xl overflow-hidden shadow-2xl">
+                    {content.hero?.video_url ? (
+                      <div className="aspect-[4/3] w-full">
+                        <video
+                          ref={videoRef}
+                          src={content.hero.video_url.startsWith('http') ? content.hero.video_url : `${BASE_URL}${content.hero.video_url}`}
+                          className="w-full h-full object-cover cursor-pointer"
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          onClick={togglePlay}
+                        />
+                        <div
+                          className="absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-transparent cursor-pointer flex items-center justify-center group"
+                          onClick={togglePlay}
+                        >
+                          {!isPlaying && (
+                            <div className="w-20 h-20 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white border border-white/30 shadow-2xl transition-all hover:scale-110">
+                              <svg className="w-10 h-10 ml-1" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z" />
+                              </svg>
+                            </div>
+                          )}
+
+                          {/* Hover Play/Pause Hint */}
+                          <div className="absolute top-6 right-6 opacity-0 group-hover:opacity-100 transition-opacity bg-black/40 backdrop-blur-md p-2 rounded-full text-white pointer-events-none">
+                            {isPlaying ? (
+                              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                              </svg>
+                            ) : (
+                              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z" />
+                              </svg>
+                            )}
                           </div>
                         </div>
-                        <div className="px-3 py-1 bg-emerald-500/20 border border-emerald-500/30 rounded-full text-xs font-bold text-emerald-400">
-                          EN LIGNE
-                        </div>
+
+                        {/* Overlay text if hero section has title/description */}
+                        {(content.hero.title || content.hero.description) && (
+                          <div className="absolute bottom-6 left-6 right-6 z-10">
+                            <h3 className="text-xl font-bold text-white mb-2">{content.hero.title}</h3>
+                            <p className="text-sm text-slate-200 line-clamp-2">{content.hero.description}</p>
+                          </div>
+                        )}
                       </div>
-
-                      {/* Progress Bars */}
-                      {[80, 95, 70].map((width, i) => (
-                        <div key={i} className="space-y-2">
-                          <div className="flex justify-between text-sm">
-                            <span className="text-white/60">Module {i + 1}</span>
-                            <span className="text-white/90 font-bold">{width}%</span>
-                          </div>
-                          <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-                            <div 
-                              className="h-full bg-gradient-to-r from-purple-500 to-pink-500 rounded-full transition-all duration-1000"
-                              style={{width: `${width}%`}}
-                            ></div>
-                          </div>
-                        </div>
-                      ))}
-
-                      {/* Stats Grid */}
-                      <div className="grid grid-cols-3 gap-4 pt-4">
-                        {['12h', '8/12', '856'].map((stat, i) => (
-                          <div key={i} className="text-center p-3 bg-white/5 rounded-xl border border-white/10">
-                            <div className="text-2xl font-black text-white">{stat}</div>
-                            <div className="text-xs text-white/50 font-medium mt-1">
-                              {i === 0 ? 'Total' : i === 1 ? 'Modules' : 'Points'}
+                    ) : (
+                      <div className="p-8">
+                        {/* Original Stylized Card as Fallback */}
+                        <div className="space-y-6">
+                          {/* Header */}
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl"></div>
+                              <div>
+                                <div className="h-3 w-24 bg-white/20 rounded"></div>
+                                <div className="h-2 w-16 bg-white/10 rounded mt-1"></div>
+                              </div>
+                            </div>
+                            <div className="px-3 py-1 bg-emerald-500/20 border border-emerald-500/30 rounded-full text-xs font-bold text-emerald-400">
+                              EN LIGNE
                             </div>
                           </div>
-                        ))}
+
+                          {/* Progress Bars */}
+                          {[80, 95, 70].map((width, i) => (
+                            <div key={i} className="space-y-2">
+                              <div className="flex justify-between text-sm">
+                                <span className="text-white/60">Module {i + 1}</span>
+                                <span className="text-white/90 font-bold">{width}%</span>
+                              </div>
+                              <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                                <div
+                                  className="h-full bg-gradient-to-r from-purple-500 to-pink-500 rounded-full transition-all duration-1000"
+                                  style={{ width: `${width}%` }}
+                                ></div>
+                              </div>
+                            </div>
+                          ))}
+
+                          {/* Stats Grid */}
+                          <div className="grid grid-cols-3 gap-4 pt-4">
+                            {['12h', '8/12', '856'].map((stat, i) => (
+                              <div key={i} className="text-center p-3 bg-white/5 rounded-xl border border-white/10">
+                                <div className="text-2xl font-black text-white">{stat}</div>
+                                <div className="text-xs text-white/50 font-medium mt-1">
+                                  {i === 0 ? 'Total' : i === 1 ? 'Modules' : 'Points'}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
 
-                  {/* Floating Elements */}
-                  <div className="absolute -top-6 -right-6 w-24 h-24 bg-gradient-to-br from-amber-400 to-orange-500 rounded-2xl shadow-2xl shadow-orange-500/50 flex items-center justify-center transform rotate-12 hover:rotate-0 transition-transform duration-300">
-                    <span className="text-4xl">🏆</span>
-                  </div>
-                  <div className="absolute -bottom-6 -left-6 w-20 h-20 bg-gradient-to-br from-blue-400 to-cyan-500 rounded-2xl shadow-2xl shadow-blue-500/50 flex items-center justify-center transform -rotate-12 hover:rotate-0 transition-transform duration-300">
-                    <span className="text-3xl">📚</span>
-                  </div>
                 </div>
               </div>
             </div>
@@ -185,8 +243,8 @@ const Home = () => {
             {/* Stats Bar */}
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-20">
               {stats.map((stat, idx) => (
-                <div 
-                  key={idx} 
+                <div
+                  key={idx}
                   className="relative group cursor-pointer"
                 >
                   <div className="absolute inset-0 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-2xl blur-xl group-hover:blur-2xl transition-all duration-300"></div>
@@ -218,10 +276,9 @@ const Home = () => {
           <div className="flex flex-wrap items-center justify-center gap-12">
             <div className="flex items-center gap-4">
               <div className="flex -space-x-3">
-                {[1,2,3,4,5].map(i => (
-                  <div key={i} className={`w-12 h-12 rounded-full border-4 border-white shadow-lg bg-gradient-to-br ${
-                    i % 3 === 0 ? 'from-purple-400 to-pink-400' : i % 2 === 0 ? 'from-blue-400 to-cyan-400' : 'from-amber-400 to-orange-400'
-                  }`}></div>
+                {[1, 2, 3, 4, 5].map(i => (
+                  <div key={i} className={`w-12 h-12 rounded-full border-4 border-white shadow-lg bg-gradient-to-br ${i % 3 === 0 ? 'from-purple-400 to-pink-400' : i % 2 === 0 ? 'from-blue-400 to-cyan-400' : 'from-amber-400 to-orange-400'
+                    }`}></div>
                 ))}
               </div>
               <div>
@@ -233,7 +290,7 @@ const Home = () => {
             <div className="text-center">
               <div className="flex items-center gap-2 justify-center mb-1">
                 <div className="flex text-amber-500 text-2xl">
-                  {[1,2,3,4,5].map(i => <span key={i}>★</span>)}
+                  {[1, 2, 3, 4, 5].map(i => <span key={i}>★</span>)}
                 </div>
               </div>
               <div className="text-2xl font-black text-slate-900">4.9/5</div>
@@ -259,7 +316,7 @@ const Home = () => {
                   <span className="text-2xl">🏢</span>
                   <span className="text-sm font-bold text-purple-600 uppercase tracking-wide">Pour les Organismes</span>
                 </div>
-                
+
                 <div className="space-y-6">
                   <h2 className="text-5xl lg:text-6xl font-black text-slate-900 leading-tight">
                     Trouvez les
@@ -344,7 +401,7 @@ const Home = () => {
                   <span className="text-2xl">👨‍🏫</span>
                   <span className="text-sm font-bold text-pink-600 uppercase tracking-wide">Pour les Formateurs</span>
                 </div>
-                
+
                 <div className="space-y-6">
                   <h2 className="text-5xl lg:text-6xl font-black text-slate-900 leading-tight">
                     Développez
@@ -410,8 +467,8 @@ const Home = () => {
 
           <div className="grid md:grid-cols-3 gap-8 mb-16 max-w-7xl mx-auto">
             {formations.map((formation) => (
-              <div 
-                key={formation.id} 
+              <div
+                key={formation.id}
                 className="group relative bg-white rounded-3xl overflow-hidden border-2 border-slate-100 hover:border-purple-200 shadow-lg hover:shadow-2xl transition-all duration-500 cursor-pointer"
               >
                 <div className="h-64 bg-gradient-to-br from-purple-400 to-pink-400 relative overflow-hidden">
@@ -465,7 +522,7 @@ const Home = () => {
       <section className="py-32 bg-gradient-to-br from-slate-950 via-purple-950 to-slate-900 relative overflow-hidden">
         <div className="absolute inset-0">
           <div className="absolute top-0 left-1/3 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl animate-pulse"></div>
-          <div className="absolute bottom-0 right-1/3 w-96 h-96 bg-pink-500/20 rounded-full blur-3xl animate-pulse" style={{animationDelay: '1s'}}></div>
+          <div className="absolute bottom-0 right-1/3 w-96 h-96 bg-pink-500/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
         </div>
         <div className="container mx-auto px-6 text-center relative z-10">
           <div className="max-w-4xl mx-auto space-y-8">
