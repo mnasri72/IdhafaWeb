@@ -26,5 +26,10 @@
   },
   "common": {
     "language": "Language"
+  },
+  "missions": {
+    "restricted_access": "This page is reserved for trainers and companies.",
+    "back_home": "Back to Home",
+    "restricted_title": "Restricted Access"
   }
 }

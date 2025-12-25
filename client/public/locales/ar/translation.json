@@ -25,5 +25,10 @@
   },
   "common": {
     "language": "اللغة"
+  },
+  "missions": {
+    "restricted_access": "هذه الصفحة مخصصة للمكونين والشركات فقط.",
+    "back_home": "العودة للرئيسية",
+    "restricted_title": "دخول محدود"
   }
 }

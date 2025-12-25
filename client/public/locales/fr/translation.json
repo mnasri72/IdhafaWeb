@@ -26,5 +26,10 @@
   },
   "common": {
     "language": "Langue"
+  },
+  "missions": {
+    "restricted_access": "Cette page est réservée aux formateurs et aux entreprises.",
+    "back_home": "Retour à l'accueil",
+    "restricted_title": "Accès Réservé"
   }
 }

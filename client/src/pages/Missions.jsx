@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { missionsAPI } from '../services/api';
+import api, { missionsAPI } from '../services/api';
 import { useToast } from '../components/ToastContext';
+import { useTranslation } from 'react-i18next';
 import BuyCreditsModal from '../components/BuyCreditsModal';
 
 const Missions = () => {
     const { user } = useAuth();
+    const { t } = useTranslation();
     const toast = useToast();
     const [activeTab, setActiveTab] = useState('opportunities'); // 'opportunities' or 'talents' or 'my-missions'
     const [missions, setMissions] = useState([]);
@@ -16,15 +18,20 @@ const Missions = () => {
     const [modalLoading, setModalLoading] = useState(false);
     const [userCredits, setUserCredits] = useState(0);
 
-    const isCompany = user?.role === 'company';
-    const isTrainer = user?.role === 'trainer';
+    const isCompany = user?.role === 'company' || user?.role === 'entreprise';
+    const isTrainer = user?.role === 'trainer' || user?.role === 'formateur';
+    const isAdminUser = user?.role === 'admin';
+    const isStudent = user?.role === 'student';
+    const isGuest = !user;
+
+    const hasFullAccess = isCompany || isTrainer || isAdminUser;
 
     useEffect(() => {
-        fetchMissions();
-        if (user) {
+        if (hasFullAccess) {
+            fetchMissions();
             fetchCredits();
         }
-    }, [activeTab, user]);
+    }, [activeTab, user, hasFullAccess]);
 
     const fetchMissions = async () => {
         try {
@@ -42,8 +49,13 @@ const Missions = () => {
 
     const fetchCredits = async () => {
         try {
-            const res = await missionsAPI.getMyMissions();
-            setUserCredits(res.data.credits || 0);
+            if (user?.role === 'company') {
+                const res = await api.get('/companies/profile');
+                setUserCredits(res.data.company?.credits || res.data.credits || 0);
+            } else if (user?.role === 'trainer' || user?.role === 'formateur') {
+                const res = await api.get('/trainers/profile');
+                setUserCredits(res.data.trainer?.credits || res.data.credits || 0);
+            }
         } catch (err) {
             console.error('Failed to fetch credits:', err);
         }
@@ -100,123 +112,210 @@ const Missions = () => {
 
     return (
         <div className="min-h-screen bg-slate-50">
-            {/* Hero Section */}
-            <div className="bg-gradient-to-br from-indigo-900 via-blue-900 to-slate-900 py-16 text-white relative overflow-hidden">
+            {/* Hero Section - Matching TrainersList Style */}
+            <div className="relative bg-gradient-to-br from-blue-600 via-indigo-700 to-purple-800 overflow-hidden z-10">
+                {/* Pattern Overlay */}
                 <div className="absolute inset-0 opacity-10">
-                    <div className="absolute inset-0" style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")` }}></div>
+                    <div className="absolute inset-0" style={{
+                        backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
+                    }}></div>
                 </div>
-                <div className="container mx-auto px-4 text-center relative z-10">
-                    <h1 className="text-5xl font-black mb-4 tracking-tight">Missions & Talents</h1>
-                    <p className="text-xl opacity-90 mb-8 max-w-2xl mx-auto font-light">
-                        Connectez-vous aux meilleures opportunités de collaboration entre entreprises et formateurs experts.
+
+                <div className="container mx-auto px-4 py-16 md:py-24 relative z-10 text-center">
+                    <div className="inline-flex items-center px-5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-sm font-semibold mb-6 shadow-xl">
+                        🚀 {t('nav.missions', 'Missions')} & Talents
+                    </div>
+                    <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
+                        {t('missions.hero_title', 'Opportunités')} 
+                        <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-blue-200 to-indigo-200">
+                            Professionnelles
+                        </span>
+                    </h1>
+                    <p className="text-xl md:text-2xl text-blue-100 font-light leading-relaxed mb-10 max-w-3xl mx-auto">
+                        {t('missions.hero_subtitle', 'Connectez-vous aux meilleures opportunités de collaboration entre entreprises et formateurs experts.')}
                     </p>
-                    
-                    <div className="flex justify-center flex-wrap gap-4">
+
+                    <div className="flex justify-center flex-wrap gap-6 items-center">
                         {(isCompany || isTrainer) && (
                             <button 
                                 onClick={() => setShowPublishModal(true)}
-                                className="bg-white text-indigo-900 px-8 py-3 rounded-xl font-bold hover:scale-105 transition-all shadow-xl flex items-center gap-2"
+                                className="bg-white text-indigo-900 px-10 py-4 rounded-2xl font-black text-lg hover:scale-105 transition-all shadow-2xl flex items-center gap-2 group"
                             >
-                                <span>{isCompany ? "🚀 Publier une mission" : "🎯 Publier mes compétences"}</span>
+                                <span className="group-hover:rotate-12 transition-transform">
+                                    {isCompany ? "🚀" : "🎯"}
+                                </span>
+                                <span>{isCompany ? "Publier une mission" : "Publier mes compétences"}</span>
                             </button>
                         )}
-                        <div className="bg-white/10 backdrop-blur-md px-6 py-3 rounded-xl border border-white/20 flex items-center gap-2">
-                             <span className="text-indigo-200">💰 Mon Solde:</span>
-                             <span className="font-bold">{userCredits} Crédits</span>
-                        </div>
+                        
+                        {(isCompany || isTrainer || isAdminUser) && (
+                            <div
+                                className="group relative flex items-center gap-4 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-yellow-400/20 backdrop-blur-xl px-6 py-4 rounded-2xl border border-amber-300/40 shadow-2xl cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-amber-500/30"
+                                onClick={() => setShowBuyCreditsModal(true)}
+                            >
+                                <div className="absolute inset-0 bg-gradient-to-r from-amber-400/10 via-orange-500/10 to-yellow-400/10 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                <div className="relative z-10 w-12 h-12 bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl flex items-center justify-center shadow-lg group-hover:rotate-12 transition-transform">
+                                    <span className="text-2xl">💰</span>
+                                </div>
+                                <div className="relative z-10 text-left">
+                                    <div className="text-2xl font-black text-white">{userCredits} pts</div>
+                                    <div className="text-xs font-bold text-amber-200 uppercase tracking-widest">Mon Solde</div>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
-            </div>
 
-            {/* Navigation Tabs */}
-            <div className="container mx-auto px-4 -mt-8 relative z-20">
-                <div className="bg-white rounded-2xl shadow-xl p-2 flex flex-wrap justify-center gap-2 max-w-fit mx-auto border border-slate-100">
-                    <button 
-                        onClick={() => setActiveTab('opportunities')}
-                        className={`px-6 md:px-8 py-3 rounded-xl font-semibold transition-all ${activeTab === 'opportunities' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' : 'text-slate-600 hover:bg-slate-50'}`}
-                    >
-                        💼 Missions Entreprises
-                    </button>
-                    <button 
-                        onClick={() => setActiveTab('talents')}
-                        className={`px-6 md:px-8 py-3 rounded-xl font-semibold transition-all ${activeTab === 'talents' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' : 'text-slate-600 hover:bg-slate-50'}`}
-                    >
-                        👨‍🏫 Talents & Experts
-                    </button>
-                    {(isCompany || isTrainer) && (
-                        <button 
-                            onClick={() => setActiveTab('my-missions')}
-                            className={`px-6 md:px-8 py-3 rounded-xl font-semibold transition-all ${activeTab === 'my-missions' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' : 'text-slate-600 hover:bg-slate-50'}`}
-                        >
-                            📑 Mes Missions
-                        </button>
-                    )}
+                {/* Wave Decoration */}
+                <div className="absolute bottom-0 left-0 right-0">
+                    <svg className="w-full h-20" viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+                        <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient-missions)" />
+                        <defs>
+                            <linearGradient id="wave-gradient-missions" x1="720" y1="0" x2="720" y2="120" gradientUnits="userSpaceOnUse">
+                                <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1" />
+                                <stop offset="1" stopColor="rgb(248 250 252)" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
                 </div>
             </div>
 
             {/* Content Section */}
-            <div className="container mx-auto px-4 py-12">
-                {loading ? (
-                    <div className="flex flex-col items-center justify-center py-20">
-                        <div className="w-16 h-16 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-                        <p className="mt-4 text-slate-500 font-medium">Chargement des missions...</p>
-                    </div>
-                ) : missions.length === 0 ? (
-                    <div className="text-center py-20 bg-white rounded-3xl border-2 border-dashed border-slate-200">
-                        <div className="text-6xl mb-4">🔍</div>
-                        <h3 className="text-2xl font-bold text-slate-800">Aucune mission trouvée</h3>
-                        <p className="text-slate-500 mt-2">Soyez le premier à publier une opportunité !</p>
+            <div className="container mx-auto px-4 py-12 relative z-20">
+                {isStudent || isGuest ? (
+                    <div className="max-w-4xl mx-auto">
+                        <div className="bg-white/80 backdrop-blur-xl border-2 border-indigo-100 rounded-[2.5rem] p-12 text-center shadow-2xl">
+                            <div className="w-24 h-24 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-xl rotate-12 group hover:rotate-0 transition-transform duration-500">
+                                <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                </svg>
+                            </div>
+                            <h2 className="text-4xl font-black text-slate-900 mb-6 tracking-tight">
+                                {t('missions.restricted_title', 'Accès Réservé')}
+                            </h2>
+                            <p className="text-slate-600 text-xl mb-10 leading-relaxed max-w-2xl mx-auto">
+                                Cette section est exclusivement dédiée aux échanges entre <strong>Entreprises</strong> et <strong>Formateurs Experts</strong> pour la gestion des missions et opportunités.
+                            </p>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl mx-auto">
+                                {!user ? (
+                                    <>
+                                        <a href="/register?role=company" className="px-8 py-4 bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105">
+                                            S'inscrire Entreprise
+                                        </a>
+                                        <a href="/register?role=trainer" className="px-8 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105">
+                                            S'inscrire Formateur
+                                        </a>
+                                        <a href="/login" className="md:col-span-2 px-8 py-4 bg-white text-indigo-600 border-2 border-indigo-600 rounded-2xl font-black text-lg hover:bg-slate-50 transition-all">
+                                            Se connecter
+                                        </a>
+                                    </>
+                                ) : (
+                                    <>
+                                        <div className="md:col-span-2 bg-indigo-50/50 p-6 rounded-2xl mb-6">
+                                            <p className="text-indigo-900 font-bold mb-4">
+                                                Vous êtes connecté en tant qu'étudiant. Les missions sont réservées aux profils professionnels.
+                                            </p>
+                                        </div>
+                                        <button onClick={() => window.location.href = '/'} className="px-8 py-4 bg-white text-slate-600 border-2 border-slate-200 rounded-2xl font-black text-lg hover:bg-slate-50 transition-all">
+                                            Retour à l'accueil
+                                        </button>
+                                        <button onClick={() => { localStorage.removeItem('token'); window.location.href = '/register'; }} className="px-8 py-4 bg-indigo-600 text-white rounded-2xl font-black text-lg hover:bg-indigo-700 transition-all shadow-lg">
+                                            Changer de profil
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+                        </div>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {missions.map(mission => (
-                            <div key={mission.id} className="bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-xl transition-all group overflow-hidden flex flex-col">
-                                <div className="p-6 flex-1">
-                                    <div className="flex justify-between items-start mb-4">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-xl overflow-hidden">
-                                                {mission.logo_url || mission.trainer_avatar ? (
-                                                    <img src={mission.logo_url || mission.trainer_avatar} alt="Logo" className="w-full h-full object-cover" />
-                                                ) : (
-                                                    <span>{mission.source === 'trainer' ? '👨‍🏫' : '🏢'}</span>
-                                                )}
-                                            </div>
-                                            <div>
-                                                <h4 className="font-bold text-slate-900 line-clamp-1">{mission.source === 'trainer' ? `${mission.trainer_first_name} ${mission.trainer_last_name}` : (mission.company_name || 'Entreprise')}</h4>
-                                                <p className="text-xs text-slate-500">{new Date(mission.created_at).toLocaleDateString()}</p>
-                                            </div>
-                                        </div>
-                                        <div className={`px-3 py-1 rounded-full text-xs font-bold ${mission.source === 'trainer' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                                            {mission.source === 'trainer' ? 'TALENT' : 'MISSION'}
-                                        </div>
-                                    </div>
-                                    
-                                    <h3 className="text-xl font-bold text-slate-800 mb-2 group-hover:text-indigo-600 transition-colors">{mission.title}</h3>
-                                    <p className="text-slate-600 text-sm line-clamp-3 mb-4">{mission.description}</p>
-                                    
-                                    <div className="flex flex-wrap gap-2 mb-4">
-                                        {mission.tags && mission.tags.slice(0, 3).map((tag, i) => (
-                                            <span key={i} className="px-2 py-1 bg-slate-50 text-slate-500 rounded-md text-[10px] uppercase font-bold tracking-wider">
-                                                #{tag}
-                                            </span>
-                                        ))}
-                                    </div>
-                                </div>
-                                <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-                                    <div className="flex items-center gap-2 text-slate-500 text-sm">
-                                        <span className="text-base">📍</span>
-                                        <span>{mission.location || 'Remote'}</span>
-                                    </div>
+                    <>
+                        {/* Navigation Tabs - Modern Style */}
+                        <div className="flex flex-wrap justify-center gap-4 mb-12">
+                            {[
+                                { id: 'opportunities', icon: '💼', label: 'Missions Entreprises' },
+                                { id: 'talents', icon: '👨‍🏫', label: 'Talents & Experts' },
+                                { id: 'my-missions', icon: '📑', label: 'Mes Missions', role: true }
+                            ].map((tab) => {
+                                if (tab.role && !isCompany && !isTrainer) return null;
+                                return (
                                     <button 
-                                        onClick={() => setSelectedMission(mission)}
-                                        className="text-indigo-600 font-bold text-sm hover:underline"
+                                        key={tab.id}
+                                        onClick={() => setActiveTab(tab.id)}
+                                        className={`px-8 py-4 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-3 border-2 ${activeTab === tab.id 
+                                            ? 'bg-gradient-to-r from-indigo-600 to-blue-700 text-white shadow-xl shadow-indigo-500/20 border-transparent' 
+                                            : 'bg-white text-slate-600 border-slate-100 hover:border-indigo-200 shadow-sm'}`}
                                     >
-                                        Voir détails →
+                                        <span className="text-xl">{tab.icon}</span>
+                                        {tab.label}
                                     </button>
-                                </div>
+                                );
+                            })}
+                        </div>
+
+                        {loading ? (
+                            <div className="flex flex-col items-center justify-center py-20">
+                                <div className="w-20 h-20 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin shadow-xl"></div>
+                                <p className="mt-6 text-slate-500 font-black text-xl animate-pulse">Chargement des opportunités...</p>
                             </div>
-                        ))}
-                    </div>
+                        ) : missions.length === 0 ? (
+                            <div className="text-center py-24 bg-white/50 backdrop-blur-sm rounded-[3rem] border-4 border-dashed border-slate-200">
+                                <div className="text-8xl mb-6 grayscale opacity-30">🔍</div>
+                                <h3 className="text-3xl font-black text-slate-800">Aucune mission trouvée</h3>
+                                <p className="text-slate-500 mt-2 font-medium text-lg">Soyez le premier à publier une opportunité !</p>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                                {missions.map(mission => (
+                                    <div key={mission.id} className="bg-white rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-2xl transition-all group overflow-hidden flex flex-col hover:-translate-y-2 duration-300">
+                                        <div className="p-6 flex-1">
+                                            <div className="flex justify-between items-start mb-4">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-xl overflow-hidden">
+                                                        {mission.logo_url || mission.trainer_avatar ? (
+                                                            <img src={mission.logo_url || mission.trainer_avatar} alt="Logo" className="w-full h-full object-cover" />
+                                                        ) : (
+                                                            <span>{mission.source === 'trainer' ? '👨‍🏫' : '🏢'}</span>
+                                                        )}
+                                                    </div>
+                                                    <div>
+                                                        <h4 className="font-bold text-slate-900 line-clamp-1">{mission.source === 'trainer' ? `${mission.trainer_first_name} ${mission.trainer_last_name}` : (mission.company_name || 'Entreprise')}</h4>
+                                                        <p className="text-xs text-slate-500">{new Date(mission.created_at).toLocaleDateString()}</p>
+                                                    </div>
+                                                </div>
+                                                <div className={`px-3 py-1 rounded-full text-xs font-bold ${mission.source === 'trainer' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                                                    {mission.source === 'trainer' ? 'TALENT' : 'MISSION'}
+                                                </div>
+                                            </div>
+                                            
+                                            <h3 className="text-xl font-bold text-slate-800 mb-2 group-hover:text-indigo-600 transition-colors">{mission.title}</h3>
+                                            <p className="text-slate-600 text-sm line-clamp-3 mb-4">{mission.description}</p>
+                                            
+                                            <div className="flex flex-wrap gap-2 mb-4">
+                                                {mission.tags && mission.tags.slice(0, 3).map((tag, i) => (
+                                                    <span key={i} className="px-2 py-1 bg-slate-50 text-slate-500 rounded-md text-[10px] uppercase font-bold tracking-wider">
+                                                        #{tag}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+                                            <div className="flex items-center gap-2 text-slate-500 text-sm">
+                                                <span className="text-base">📍</span>
+                                                <span>{mission.location || 'Remote'}</span>
+                                            </div>
+                                            <button 
+                                                onClick={() => setSelectedMission(mission)}
+                                                className="text-indigo-600 font-bold text-sm hover:underline"
+                                            >
+                                                Voir détails →
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </>
                 )}
             </div>
 
