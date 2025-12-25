@@ -709,7 +709,7 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                         </div>
                       </div>
                     )}
-                    {trainerData.hourly_rate && (
+                    {trainerData.hourly_rate && trainerData.show_pricing_publicly !== false && privacySettings.showHourlyRate !== false && (
                       <div className="flex items-center gap-4 p-3 rounded-xl bg-slate-50 border border-slate-100">
                         <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-xl shadow-sm">💰</div>
                         <div className="min-w-0">

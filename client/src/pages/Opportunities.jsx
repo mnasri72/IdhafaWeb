@@ -607,7 +607,7 @@ const Opportunities = () => {
                                     required
                                     rows="5"
                                     className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-lg leading-relaxed"
-                                    placeholder="Détaillez les missions du poste..."
+                                    placeholder="Détaillez les responsabilités du poste..."
                                     value={formData.description}
                                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                 ></textarea>

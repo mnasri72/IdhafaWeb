@@ -18,6 +18,7 @@ import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import LeaveReview from './pages/LeaveReview';
 import DeposerAppelOffre from './pages/DeposerAppelOffre';
+import Missions from './pages/Missions';
 
 import AdminDashboard from './pages/AdminDashboard';
 import AdminMessages from './pages/AdminMessages';
@@ -42,6 +43,7 @@ const routes = [
       { path: 'appels-offres', element: <TendersList /> },
       { path: 'formateurs', element: <TrainersList /> },
       { path: 'opportunites', element: <Opportunities /> },
+      { path: 'missions', element: <Missions /> },
       {
         path: 'cart',
         element: (

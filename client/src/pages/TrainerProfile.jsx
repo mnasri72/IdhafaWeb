@@ -1174,7 +1174,7 @@ const TrainerProfile = () => {
           documents={documents}
           reviews={[]} // You might want to fetch real reviews here if available in trainerData
           onClose={() => setShowPreview(false)}
-          privacySettings={privacySettings}
+          privacySettings={{ ...privacySettings, showPricingPublicly: trainerData?.show_pricing_publicly }}
         />
       )}
       {/* Training Modal */}

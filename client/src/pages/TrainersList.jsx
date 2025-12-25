@@ -1175,6 +1175,7 @@ const TrainersList = () => {
               showCity: selectedTrainer.trainer.show_city,
               showDomainFocus: selectedTrainer.trainer.show_domain_focus,
               showPortfolio: selectedTrainer.trainer.show_portfolio,
+              showPricingPublicly: selectedTrainer.trainer.show_pricing_publicly,
             }}
             onClose={() => {
               setShowModal(false);

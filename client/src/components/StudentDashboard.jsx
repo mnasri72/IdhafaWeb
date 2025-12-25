@@ -82,7 +82,7 @@ const StudentDashboard = ({ user, setActiveTab }) => {
       formation: 'bg-blue-100 text-blue-700',
       certificat: 'bg-green-100 text-green-700',
       favori: 'bg-purple-100 text-purple-700',
-      mission: 'bg-orange-100 text-orange-700'
+      opportunite: 'bg-orange-100 text-orange-700'
     };
 
     return (
@@ -91,7 +91,7 @@ const StudentDashboard = ({ user, setActiveTab }) => {
           {type === 'formation' && <BookOpen className="w-5 h-5" />}
           {type === 'certificat' && <Award className="w-5 h-5" />}
           {type === 'favori' && <Heart className="w-5 h-5" />}
-          {type === 'mission' && <CheckCircle className="w-5 h-5" />}
+          {type === 'opportunite' && <CheckCircle className="w-5 h-5" />}
         </div>
         <div className="flex-1">
           <p className="font-medium text-gray-900">{title}</p>

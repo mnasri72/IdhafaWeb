@@ -269,7 +269,7 @@ const TrainerDashboard = () => {
                     </div>
 
                     <div className="mb-4">
-                      <h4 className="font-semibold mb-2">Mission: {request.title}</h4>
+                      <h4 className="font-semibold mb-2">Opportunité: {request.title}</h4>
                       <p className="text-gray-700">{request.message}</p>
                     </div>
 
@@ -423,7 +423,7 @@ const TrainerDashboard = () => {
                     name="notes"
                     rows="2"
                     className="input-field"
-                    placeholder="Ex: Disponible pour missions courtes uniquement"
+                    placeholder="Ex: Disponible pour opportunités courtes uniquement"
                   ></textarea>
                 </div>
                 <div className="flex gap-2">

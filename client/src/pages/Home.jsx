@@ -359,7 +359,7 @@ const Home = () => {
 
                 <div className="space-y-4">
                   {[
-                    { icon: '💼', title: 'Missions Illimitées', desc: 'Accédez à des milliers d\'opportunités' },
+                    { icon: '💼', title: 'Opportunités Illimitées', desc: 'Accédez à des milliers d\'opportunités' },
                     { icon: '📈', title: 'Croissance Garantie', desc: 'Développez votre réseau professionnel' },
                     { icon: '💰', title: 'Revenus Optimisés', desc: 'Maximisez votre potentiel de gains' }
                   ].map((feature, i) => (

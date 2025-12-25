@@ -1762,11 +1762,18 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
 
     const showEmail = isAdmin || privacyShowEmail;
     const showPhone = isAdmin || privacyShowPhone;
+    const showPricing = isAdmin || trainer.show_pricing_publicly;
 
     const safeTrainer = { ...trainer };
 
     if (!showEmail) safeTrainer.email = 'N/A';
     if (!showPhone) safeTrainer.phone = 'N/A';
+
+    if (!showPricing) {
+      safeTrainer.hourly_rate = null;
+      safeTrainer.daily_rate = null;
+      safeTrainer.custom_offers = null;
+    }
 
     if (!isAdmin && !privacyShowPhoto) {
       safeTrainer.photo_url = null;

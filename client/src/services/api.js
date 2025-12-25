@@ -171,4 +171,14 @@ export const opportunitiesAPI = {
   delete: (id) => api.delete(`/opportunities/${id}`)
 };
 
+// Missions API
+export const missionsAPI = {
+  getAll: (params) => api.get('/missions', { params }),
+  getById: (id) => api.get(`/missions/${id}`),
+  create: (data) => api.post('/missions', data),
+  update: (id, data) => api.put(`/missions/${id}`, data),
+  delete: (id) => api.delete(`/missions/${id}`),
+  getMyMissions: () => api.get('/missions/company/my-missions')
+};
+
 export default api;
