@@ -19,8 +19,9 @@ const TrainingCatalog = () => {
   const [viewMode, setViewMode] = useState('grid');
   const [selectedTraining, setSelectedTraining] = useState(null);
   const [showModal, setShowModal] = useState(false);
-  const [searchSuggestions, setSearchSuggestions] = useState([]);
   const [useMockData, setUseMockData] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [searchSuggestions, setSearchSuggestions] = useState([]);
 
   const [filters, setFilters] = useState({
     category: '',
@@ -255,7 +256,7 @@ const TrainingCatalog = () => {
               Formations certifiantes de qualité premium
             </div>
 
-            <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
+            <h1 className="text-4xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
               Catalogue de
               <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-pink-200 via-purple-200 to-indigo-200">
                 Formations
@@ -333,12 +334,12 @@ const TrainingCatalog = () => {
       {/* Main Content */}
       <div className="container mx-auto px-4 py-12 relative z-10">
         {/* Quick Filter Buttons */}
-        <div className="flex flex-wrap gap-3 mb-8">
+        <div className="flex flex-wrap gap-2 lg:gap-3 mb-8">
           <button
             onClick={() => handleFilterChange('filter', filters.filter === 'featured' ? '' : 'featured')}
-            className={`px-6 py-3 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2 ${filters.filter === 'featured'
-                ? 'bg-gradient-to-r from-yellow-400 to-orange-500 text-white shadow-lg shadow-orange-500/30'
-                : 'bg-white/80 text-gray-700 border-2 border-yellow-400/50 hover:border-yellow-500'
+            className={`flex-1 sm:flex-none px-4 lg:px-6 py-2.5 lg:py-3 rounded-2xl font-bold text-sm lg:text-lg transition-all transform hover:scale-105 flex items-center justify-center gap-2 ${filters.filter === 'featured'
+              ? 'bg-gradient-to-r from-yellow-400 to-orange-500 text-white shadow-lg shadow-orange-500/30'
+              : 'bg-white/80 text-gray-700 border-2 border-yellow-400/50 hover:border-yellow-500'
               }`}
           >
             <span>⭐</span>
@@ -346,9 +347,9 @@ const TrainingCatalog = () => {
           </button>
           <button
             onClick={() => handleFilterChange('filter', filters.filter === 'best_seller' ? '' : 'best_seller')}
-            className={`px-6 py-3 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2 ${filters.filter === 'best_seller'
-                ? 'bg-gradient-to-r from-rose-400 to-pink-500 text-white shadow-lg shadow-pink-500/30'
-                : 'bg-white/80 text-gray-700 border-2 border-rose-400/50 hover:border-rose-500'
+            className={`flex-1 sm:flex-none px-4 lg:px-6 py-2.5 lg:py-3 rounded-2xl font-bold text-sm lg:text-lg transition-all transform hover:scale-105 flex items-center justify-center gap-2 ${filters.filter === 'best_seller'
+              ? 'bg-gradient-to-r from-rose-400 to-pink-500 text-white shadow-lg shadow-pink-500/30'
+              : 'bg-white/80 text-gray-700 border-2 border-rose-400/50 hover:border-rose-500'
               }`}
           >
             <span>🔥</span>
@@ -356,29 +357,46 @@ const TrainingCatalog = () => {
           </button>
           <button
             onClick={() => handleFilterChange('filter', filters.filter === 'new' ? '' : 'new')}
-            className={`px-6 py-3 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-2 ${filters.filter === 'new'
-                ? 'bg-gradient-to-r from-green-400 to-emerald-500 text-white shadow-lg shadow-emerald-500/30'
-                : 'bg-white/80 text-gray-700 border-2 border-green-400/50 hover:border-green-500'
+            className={`flex-1 sm:flex-none px-4 lg:px-6 py-2.5 lg:py-3 rounded-2xl font-bold text-sm lg:text-lg transition-all transform hover:scale-105 flex items-center justify-center gap-2 ${filters.filter === 'new'
+              ? 'bg-gradient-to-r from-green-400 to-emerald-500 text-white shadow-lg shadow-emerald-500/30'
+              : 'bg-white/80 text-gray-700 border-2 border-green-400/50 hover:border-green-500'
               }`}
           >
             <span>🆕</span>
-            <span>Nouvelles Formations</span>
+            <span>Nouveau</span>
           </button>
           {filters.filter && (
             <button
               onClick={() => handleFilterChange('filter', '')}
-              className="px-6 py-3 rounded-2xl font-bold text-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all flex items-center gap-2"
+              className="w-full sm:w-auto px-6 py-2.5 lg:py-3 rounded-2xl font-bold text-sm lg:text-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all flex items-center justify-center gap-2"
             >
               <span>✕</span>
-              <span>Effacer filtre</span>
+              <span>Effacer</span>
             </button>
           )}
         </div>
 
         <div className="flex flex-col lg:flex-row gap-8">
+          {/* Mobile Filter Toggle */}
+          <div className="lg:hidden flex items-center justify-between bg-white/80 backdrop-blur-xl p-4 rounded-2xl shadow-sm border border-purple-100">
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className="flex items-center gap-2 text-gray-900 font-bold"
+            >
+              <div className="w-10 h-10 bg-gradient-to-br from-purple-600 to-pink-600 rounded-xl flex items-center justify-center">
+                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                </svg>
+              </div>
+              {showFilters ? 'Masquer les filtres' : 'Afficher les filtres'}
+            </button>
+            {Object.values(filters).some(v => v !== '' && !Array.isArray(v)) && (
+              <button onClick={resetFilters} className="text-sm font-bold text-purple-600">Réinitialiser</button>
+            )}
+          </div>
 
           {/* Enhanced Sidebar Filters */}
-          <div className="lg:w-80 flex-shrink-0">
+          <div className={`lg:w-80 flex-shrink-0 ${showFilters ? 'block' : 'hidden lg:block'}`}>
             <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border border-purple-100/50 p-7 sticky top-24">
               <div className="flex items-center justify-between mb-7">
                 <h2 className="text-xl font-black text-gray-900 flex items-center gap-2">

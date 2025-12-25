@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import api, { trainingsAPI, tendersAPI, trainersAPI, adminAPI, contentAPI } from '../services/api';
+import api, { trainingsAPI, tendersAPI, trainersAPI, adminAPI, contentAPI, BASE_URL } from '../services/api';
 import { useTrainings } from '../context/TrainingsContext';
 import TrainerProfileModal from '../components/TrainerProfileModal';
 import EditUserRoleModal from '../components/EditUserRoleModal';
@@ -10,6 +10,16 @@ import PaymentsTab from '../components/PaymentsTab';
 import LogoManager from '../components/LogoManager';
 import AdminMessages from './AdminMessages';
 import PasswordInput from '../components/PasswordInput';
+import {
+  CheckCircle,
+  XCircle,
+  Ban,
+  Unlock,
+  Trash2,
+  UserCog,
+  RotateCcw,
+  RefreshCw
+} from 'lucide-react';
 
 const AdminDashboard = () => {
   const { user: currentUser } = useAuth();
@@ -373,8 +383,8 @@ const AdminDashboard = () => {
 
   const exportUsersCSV = () => {
     if (!users || users.length === 0) return toast.show('Aucun utilisateur à exporter', 'info');
-    const headers = ['id', 'first_name', 'last_name', 'email', 'role', 'is_approved', 'created_at'];
-    const rows = users.map(u => [u.id, u.first_name || '', u.last_name || '', u.email || '', u.role || '', u.is_approved || false, u.created_at || '']);
+    const headers = ['id', 'first_name', 'last_name', 'email', 'phone', 'role', 'is_approved', 'created_at'];
+    const rows = users.map(u => [u.id, u.first_name || '', u.last_name || '', u.email || '', u.phone || '', u.role || '', u.is_approved || false, u.created_at || '']);
     const csv = [headers.join(','), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -574,6 +584,31 @@ const AdminDashboard = () => {
       } catch (error) {
         console.error('Failed to upload image:', error);
         toast.show('Échec du téléchargement de l\'image', 'error');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleVideoUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (file.size > 50 * 1024 * 1024) {
+      toast.show('La vidéo ne doit pas dépasser 50MB', 'error');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        setLoading(true);
+        const { data } = await contentAPI.uploadVideo(reader.result);
+        setEditingSection(prev => ({ ...prev, video_url: data.url }));
+      } catch (error) {
+        console.error('Failed to upload video:', error);
+        toast.show('Échec du téléchargement de la vidéo', 'error');
+      } finally {
+        setLoading(false);
       }
     };
     reader.readAsDataURL(file);
@@ -797,6 +832,7 @@ const AdminDashboard = () => {
                             <th className="px-4 py-3 text-left text-sm font-semibold">ID</th>
                             <th className="px-4 py-3 text-left text-sm font-semibold">Nom</th>
                             <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Téléphone</th>
                             <th className="px-4 py-3 text-left text-sm font-semibold">Rôle</th>
                             <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
                             <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
@@ -808,6 +844,7 @@ const AdminDashboard = () => {
                               <td className="px-4 py-3 text-sm">{user.id}</td>
                               <td className="px-4 py-3 text-sm">{user.first_name} {user.last_name}</td>
                               <td className="px-4 py-3 text-sm">{user.email}</td>
+                              <td className="px-4 py-3 text-sm">{user.phone || '-'}</td>
                               <td className="px-4 py-3 text-sm">
                                 <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
                                   {user.role}
@@ -822,45 +859,54 @@ const AdminDashboard = () => {
                                 )}
                               </td>
                               <td className="px-4 py-3 text-sm">
-                                <div className="flex gap-2 items-center flex-wrap">
+                                <div className="flex gap-3 items-center flex-wrap">
+                                  {/* Block/Unblock Toggles */}
                                   {!(currentUser?.role === 'moderator' && user.role === 'admin') && (
                                     <button
-                                      className={`text-xs px-2 py-1 rounded border-2 transition-colors font-semibold ${user.is_blocked
-                                        ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                                        : 'border-red-200 text-red-700 hover:bg-red-50'
+                                      className={`p-2 rounded-lg border-2 transition-all duration-200 ${user.is_blocked
+                                        ? 'border-emerald-100 text-emerald-600 hover:bg-emerald-50 bg-white shadow-sm'
+                                        : 'border-red-100 text-red-600 hover:bg-red-50 bg-white shadow-sm'
                                         }`}
                                       disabled={rowLoadingId === user.id}
                                       onClick={() => user.is_blocked ? onUnblockUser(user) : onBlockUser(user)}
+                                      title={user.is_blocked ? 'Débloquer' : 'Bloquer'}
                                     >
-                                      {user.is_blocked ? '🔓 Débloquer' : '🚫 Bloquer'}
+                                      {user.is_blocked ? <Unlock size={18} /> : <Ban size={18} />}
                                     </button>
                                   )}
+
+                                  {/* Edit Role Button */}
                                   {currentUser?.role === 'admin' && (
                                     <button
-                                      className="text-blue-600 hover:text-blue-700 disabled:opacity-50 text-xs px-2 py-1 rounded hover:bg-blue-50"
+                                      className="p-2 text-blue-600 hover:text-blue-700 disabled:opacity-50 rounded-lg hover:bg-blue-50 bg-white border border-blue-100 shadow-sm transition-all"
                                       disabled={rowLoadingId === user.id}
                                       onClick={() => onEditUserRole(user)}
+                                      title="Changer le rôle"
                                     >
-                                      ✏️ Rôle
+                                      <UserCog size={18} />
                                     </button>
                                   )}
+
+                                  {/* Approval Status Logic */}
                                   {(user.approval_status === 'approved' || user.is_approved) ? (
                                     <>
                                       {!(currentUser?.role === 'moderator' && user.role === 'admin') && (
                                         <>
                                           <button
-                                            className="text-amber-600 hover:text-amber-700 disabled:opacity-50"
+                                            className="p-2 text-amber-600 hover:text-amber-700 disabled:opacity-50 rounded-lg hover:bg-amber-50 bg-white border border-amber-100 shadow-sm transition-all"
                                             disabled={rowLoadingId === user.id}
                                             onClick={() => onUnapproveToPending(user.id)}
+                                            title="Mettre en attente"
                                           >
-                                            Désapprouver
+                                            <RotateCcw size={18} />
                                           </button>
                                           <button
-                                            className="text-red-600 hover:text-red-700 disabled:opacity-50"
+                                            className="p-2 text-red-600 hover:text-red-700 disabled:opacity-50 rounded-lg hover:bg-red-50 bg-white border border-red-100 shadow-sm transition-all"
                                             disabled={rowLoadingId === user.id}
                                             onClick={() => onRejectSoft(user.id)}
+                                            title="Rejeter"
                                           >
-                                            Rejeter
+                                            <XCircle size={18} />
                                           </button>
                                         </>
                                       )}
@@ -869,20 +915,12 @@ const AdminDashboard = () => {
                                     <>
                                       {!(currentUser?.role === 'moderator' && user.role === 'admin') && (
                                         <button
-                                          className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
+                                          className="p-2 text-emerald-600 hover:text-emerald-700 disabled:opacity-50 rounded-lg hover:bg-emerald-50 bg-white border border-emerald-100 shadow-sm transition-all"
                                           disabled={rowLoadingId === user.id}
                                           onClick={() => onApprove(user.id)}
+                                          title="Ré-approuver"
                                         >
-                                          Ré-approuver
-                                        </button>
-                                      )}
-                                      {currentUser?.role === 'admin' && (
-                                        <button
-                                          className="text-red-600 hover:text-red-700 disabled:opacity-50"
-                                          disabled={rowLoadingId === user.id}
-                                          onClick={() => onDeleteUser(user.id)}
-                                        >
-                                          Supprimer
+                                          <CheckCircle size={18} />
                                         </button>
                                       )}
                                     </>
@@ -891,22 +929,36 @@ const AdminDashboard = () => {
                                       {!(currentUser?.role === 'moderator' && user.role === 'admin') && (
                                         <>
                                           <button
-                                            className="text-primary-600 hover:text-primary-700 disabled:opacity-50"
+                                            className="p-2 text-emerald-600 hover:text-emerald-700 disabled:opacity-50 rounded-lg hover:bg-emerald-50 bg-white border border-emerald-100 shadow-sm transition-all"
                                             disabled={rowLoadingId === user.id}
                                             onClick={() => onApprove(user.id)}
+                                            title="Approuver"
                                           >
-                                            Approuver
+                                            <CheckCircle size={18} />
                                           </button>
                                           <button
-                                            className="text-red-600 hover:text-red-700 disabled:opacity-50"
+                                            className="p-2 text-red-600 hover:text-red-700 disabled:opacity-50 rounded-lg hover:bg-red-50 bg-white border border-red-100 shadow-sm transition-all"
                                             disabled={rowLoadingId === user.id}
                                             onClick={() => onRejectSoft(user.id)}
+                                            title="Rejeter"
                                           >
-                                            Rejeter
+                                            <XCircle size={18} />
                                           </button>
                                         </>
                                       )}
                                     </>
+                                  )}
+
+                                  {/* Universal Delete Button */}
+                                  {currentUser?.role === 'admin' && (
+                                    <button
+                                      className="p-2 text-red-600 hover:text-white hover:bg-red-600 disabled:opacity-50 rounded-lg bg-white border border-red-200 shadow-sm transition-all"
+                                      disabled={rowLoadingId === user.id}
+                                      onClick={() => onDeleteUser(user.id)}
+                                      title="Supprimer définitivement"
+                                    >
+                                      <Trash2 size={18} />
+                                    </button>
                                   )}
                                 </div>
                               </td>
@@ -1702,7 +1754,21 @@ const AdminDashboard = () => {
 
                             <div className="grid md:grid-cols-3 gap-6">
                               <div className="md:col-span-1">
-                                {section.image_url ? (
+                                {section.section_key === 'hero' ? (
+                                  section.video_url ? (
+                                    <video
+                                      src={section.video_url.startsWith('http') ? section.video_url : `${BASE_URL}${section.video_url}`}
+                                      className="w-full h-48 object-cover rounded-lg shadow-sm"
+                                      muted
+                                      loop
+                                      autoPlay
+                                    />
+                                  ) : (
+                                    <div className="w-full h-48 bg-gray-200 rounded-lg flex items-center justify-center text-gray-400">
+                                      Pas de vidéo
+                                    </div>
+                                  )
+                                ) : section.image_url ? (
                                   <img
                                     src={section.image_url}
                                     alt={section.title}
@@ -1772,16 +1838,24 @@ const AdminDashboard = () => {
                             </div>
 
                             <div>
-                              <label className="block text-sm font-medium mb-2">Image</label>
+                              <label className="block text-sm font-medium mb-2">
+                                {editingSection.section_key === 'hero' ? 'Vidéo' : 'Image'}
+                              </label>
                               <div className="flex items-center gap-4">
                                 <input
                                   type="file"
-                                  accept="image/*"
-                                  onChange={handleImageUpload}
+                                  accept={editingSection.section_key === 'hero' ? 'video/*' : 'image/*'}
+                                  onChange={editingSection.section_key === 'hero' ? handleVideoUpload : handleImageUpload}
                                   className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
                                 />
-                                {editingSection.image_url && (
-                                  <img src={editingSection.image_url} alt="Preview" className="h-12 w-12 object-cover rounded" />
+                                {editingSection.section_key === 'hero' ? (
+                                  editingSection.video_url && (
+                                    <video src={editingSection.video_url.startsWith('http') ? editingSection.video_url : `${BASE_URL}${editingSection.video_url}`} className="h-12 w-12 object-cover rounded" muted />
+                                  )
+                                ) : (
+                                  editingSection.image_url && (
+                                    <img src={editingSection.image_url} alt="Preview" className="h-12 w-12 object-cover rounded" />
+                                  )
                                 )}
                               </div>
                             </div>

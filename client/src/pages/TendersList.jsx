@@ -23,6 +23,7 @@ const TendersList = () => {
   const [limitReached, setLimitReached] = useState(false);
   const [limitMessage, setLimitMessage] = useState('');
   const [credits, setCredits] = useState(0);
+  const [showFilters, setShowFilters] = useState(false);
 
   const [filters, setFilters] = useState({
     category: '',
@@ -256,7 +257,7 @@ const TendersList = () => {
               Opportunités d'affaires certifiées
             </div>
 
-            <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
+            <h1 className="text-4xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
               Appels
               <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-green-200 via-emerald-200 to-teal-200">
                 d'Offres
@@ -355,9 +356,26 @@ const TendersList = () => {
       {/* Main Content */}
       <div className="container mx-auto px-4 py-12 relative z-10">
         <div className="flex flex-col lg:flex-row gap-8">
+          {/* Mobile Filter Toggle */}
+          <div className="lg:hidden flex items-center justify-between bg-white/80 backdrop-blur-xl p-4 rounded-2xl shadow-sm border border-emerald-100">
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className="flex items-center gap-2 text-gray-900 font-bold"
+            >
+              <div className="w-10 h-10 bg-gradient-to-br from-emerald-600 to-teal-600 rounded-xl flex items-center justify-center">
+                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                </svg>
+              </div>
+              {showFilters ? 'Masquer les filtres' : 'Afficher les filtres'}
+            </button>
+            {Object.values(filters).some(v => v !== '' && v !== 'active') && (
+              <button onClick={resetFilters} className="text-sm font-bold text-emerald-600">Réinitialiser</button>
+            )}
+          </div>
 
           {/* Filters Sidebar */}
-          <div className="lg:w-80 flex-shrink-0">
+          <div className={`lg:w-80 flex-shrink-0 ${showFilters ? 'block' : 'hidden lg:block'}`}>
             <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border border-emerald-100/50 p-7 sticky top-24">
               <div className="flex items-center justify-between mb-7">
                 <h2 className="text-xl font-black text-gray-900 flex items-center gap-2">
@@ -446,20 +464,20 @@ const TendersList = () => {
           <div className="flex-1">
             {/* Search Bar */}
             <div className="bg-white/80 backdrop-blur-xl p-5 rounded-3xl shadow-xl border border-emerald-100/50 mb-8">
-            <form onSubmit={(e) => e.preventDefault()} className="relative z-10">
-              <AutocompleteInput
-                value={filters.search}
-                onChange={(value) => handleFilterChange('search', value)}
-                suggestions={searchSuggestions}
-                placeholder="Rechercher par mot-clé..."
-                className="w-full px-6 py-4 bg-gray-50/80 border-2 border-gray-200 rounded-2xl focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 outline-none transition-all pl-14 font-medium text-gray-700"
-                icon={
-                  <svg className="w-6 h-6 text-emerald-500 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
-                }
-              />
-            </form>
+              <form onSubmit={(e) => e.preventDefault()} className="relative z-10">
+                <AutocompleteInput
+                  value={filters.search}
+                  onChange={(value) => handleFilterChange('search', value)}
+                  suggestions={searchSuggestions}
+                  placeholder="Rechercher par mot-clé..."
+                  className="w-full px-6 py-4 bg-gray-50/80 border-2 border-gray-200 rounded-2xl focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 outline-none transition-all pl-14 font-medium text-gray-700"
+                  icon={
+                    <svg className="w-6 h-6 text-emerald-500 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  }
+                />
+              </form>
             </div>
 
             {/* Access Denied Banner */}

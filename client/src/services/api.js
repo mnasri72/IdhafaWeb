@@ -140,7 +140,8 @@ export const notificationsAPI = {
 export const contentAPI = {
   getLandingPage: () => api.get('/content/landing-page'),
   updateSection: (key, data) => api.put(`/content/landing-page/${key}`, data),
-  uploadImage: (image) => api.post('/content/upload-image', { image })
+  uploadImage: (image) => api.post('/content/upload-image', { image }),
+  uploadVideo: (video) => api.post('/content/upload-video', { video })
 };
 
 // Credits API

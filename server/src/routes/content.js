@@ -19,20 +19,21 @@ router.get('/landing-page', async (req, res) => {
 router.put('/landing-page/:key', authenticate, authorize('admin'), async (req, res) => {
     try {
         const { key } = req.params;
-        const { title, description, image_url, button_text, button_link, is_visible } = req.body;
+        const { title, description, image_url, video_url, button_text, button_link, is_visible } = req.body;
 
         const result = await pool.query(
             `UPDATE landing_page_sections 
        SET title = COALESCE($1, title),
            description = COALESCE($2, description),
-           image_url = COALESCE($3, image_url),
-           button_text = COALESCE($4, button_text),
-           button_link = COALESCE($5, button_link),
-           is_visible = COALESCE($6, is_visible),
+           image_url = $3,
+           video_url = $4,
+           button_text = COALESCE($5, button_text),
+           button_link = COALESCE($6, button_link),
+           is_visible = COALESCE($7, is_visible),
            updated_at = NOW()
-       WHERE section_key = $7
+       WHERE section_key = $8
        RETURNING *`,
-            [title, description, image_url, button_text, button_link, is_visible, key]
+            [title, description, image_url, video_url, button_text, button_link, is_visible, key]
         );
 
         if (result.rows.length === 0) {
@@ -86,6 +87,45 @@ router.post('/upload-image', authenticate, authorize('admin'), async (req, res) 
     } catch (error) {
         console.error('Error uploading image:', error);
         res.status(500).json({ error: 'Failed to upload image' });
+    }
+});
+
+// Upload video for section (Admin only)
+router.post('/upload-video', authenticate, authorize('admin'), async (req, res) => {
+    try {
+        const { video } = req.body; // base64
+
+        if (!video) {
+            return res.status(400).json({ error: 'Video is required' });
+        }
+
+        const fs = await import('fs');
+        const path = await import('path');
+        const crypto = await import('crypto');
+
+        const buffer = Buffer.from(video.split(',')[1], 'base64');
+        const randomName = crypto.randomBytes(16).toString('hex');
+
+        // Detect extension
+        const match = video.match(/^data:video\/(\w+);base64,/);
+        const ext = match ? match[1] : 'mp4';
+        const newFileName = `${randomName}.${ext}`;
+        const uploadDir = 'uploads/content';
+
+        if (!fs.existsSync(uploadDir)) {
+            fs.mkdirSync(uploadDir, { recursive: true });
+        }
+
+        const filePath = path.join(uploadDir, newFileName);
+        fs.writeFileSync(filePath, buffer);
+
+        const fileUrl = `/uploads/content/${newFileName}`;
+
+        res.json({ url: fileUrl });
+
+    } catch (error) {
+        console.error('Error uploading video:', error);
+        res.status(500).json({ error: 'Failed to upload video' });
     }
 });
 

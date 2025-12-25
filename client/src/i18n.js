@@ -8,10 +8,11 @@ i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
+    lng: 'fr',
     fallbackLng: 'fr',
     supportedLngs: ['fr', 'en', 'ar'],
-    debug: false, // Set to true for development if issues arise
-    
+    debug: false,
+
     interpolation: {
       escapeValue: false, // not needed for react as it escapes by default
     },

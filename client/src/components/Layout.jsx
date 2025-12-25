@@ -13,9 +13,16 @@ const Layout = () => {
   const { t, i18n } = useTranslation();
   const [cartCount, setCartCount] = useState(0);
   const [logo, setLogo] = useState(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   useEffect(() => {
     document.dir = i18n.language === 'ar' ? 'rtl' : 'ltr';
-  }, [i18n.language]);
+    if (mobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+  }, [i18n.language, mobileMenuOpen]);
 
   const fetchLogo = async () => {
     try {
@@ -114,6 +121,16 @@ const Layout = () => {
             )}
 
             <div className="flex items-center space-x-4">
+              {/* Mobile Menu Button */}
+              <button
+                onClick={() => setMobileMenuOpen(true)}
+                className="md:hidden p-2 text-gray-600 hover:text-primary-600 transition-colors"
+                aria-label="Open Menu"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16m-7 6h7" />
+                </svg>
+              </button>
 
               {user ? (
                 <>
@@ -155,16 +172,16 @@ const Layout = () => {
                     </Link>
                   )}
 
-                  {/* Profile Link */}
+                  {/* Profile Link - Hide on mobile, it will be in the hamburger menu */}
                   <Link
                     to={getProfilePath(user)}
-                    className="text-gray-700 hover:text-primary-600 transition-colors"
+                    className="hidden md:block text-gray-700 hover:text-primary-600 transition-colors"
                   >
                     {isAdminOrModerator(user) ? t('nav.admin_profile') : t('nav.my_profile')}
                   </Link>
 
-                  {/* Logout Button */}
-                  <button onClick={handleLogout} className="btn-secondary">
+                  {/* Logout Button - Hide on mobile */}
+                  <button onClick={handleLogout} className="hidden md:block btn-secondary">
                     {t('nav.logout')}
                   </button>
                 </>
@@ -182,6 +199,128 @@ const Layout = () => {
           </div>
         </div>
       </nav>
+
+      {/* Mobile Menu Sidebar */}
+      <div
+        className={`fixed inset-0 z-[100] transition-opacity duration-300 ${mobileMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          }`}
+      >
+        <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)} />
+        <div
+          className={`absolute top-0 right-0 h-full w-4/5 max-w-sm bg-white shadow-2xl transition-transform duration-300 transform ${mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
+            }`}
+        >
+          <div className="flex flex-col h-full">
+            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+              <span className="text-xl font-black text-gray-900">Menu</span>
+              <button
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center text-gray-400"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              <Link
+                to="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
+              >
+                <span className="text-xl">🏠</span>
+                {t('nav.home')}
+              </Link>
+              <Link
+                to="/formations"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
+              >
+                <span className="text-xl">📚</span>
+                {t('nav.trainings')}
+              </Link>
+              <Link
+                to="/appels-offres"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
+              >
+                <span className="text-xl">📋</span>
+                {t('nav.tenders')}
+              </Link>
+              <Link
+                to="/formateurs"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
+              >
+                <span className="text-xl">👨‍🏫</span>
+                {t('nav.trainers')}
+              </Link>
+              <Link
+                to="/opportunites"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
+              >
+                <span className="text-xl">🚀</span>
+                {t('nav.opportunities')}
+              </Link>
+
+              {isAdminOrModerator(user) && (
+                <Link
+                  to="/admin"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-4 p-4 rounded-2xl bg-indigo-50 text-indigo-700 font-bold"
+                >
+                  <span className="text-xl">⚙️</span>
+                  {t('nav.admin_dashboard')}
+                </Link>
+              )}
+            </div>
+
+            <div className="p-6 border-t border-gray-100 space-y-4">
+              {user ? (
+                <>
+                  <Link
+                    to={getProfilePath(user)}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-4 p-4 rounded-2xl bg-blue-50 text-blue-700 font-bold"
+                  >
+                    <span className="text-xl">👤</span>
+                    {isAdminOrModerator(user) ? t('nav.admin_profile') : t('nav.my_profile')}
+                  </Link>
+                  <button
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleLogout();
+                    }}
+                    className="w-full flex items-center gap-4 p-4 rounded-2xl bg-red-50 text-red-600 font-bold"
+                  >
+                    <span className="text-xl">🚪</span>
+                    {t('nav.logout')}
+                  </button>
+                </>
+              ) : (
+                <div className="grid grid-cols-2 gap-4">
+                  <Link
+                    to="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="py-4 text-center bg-gray-100 text-gray-900 rounded-2xl font-bold"
+                  >
+                    {t('nav.login')}
+                  </Link>
+                  <Link
+                    to="/register"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="py-4 text-center bg-primary-600 text-white rounded-2xl font-bold"
+                  >
+                    {t('nav.register')}
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
 
       <main className="flex-1">
         <Outlet />

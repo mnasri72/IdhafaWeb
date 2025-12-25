@@ -699,7 +699,18 @@ const runMigrations = async () => {
       console.log('Note: Migration 20 check:', err.message.substring(0, 100));
     }
 
-    // Migration 21: Add formation dates and unique ID to certificates table
+    // Migration 21: Add nationality to users table
+    try {
+      await pool.query(`
+        ALTER TABLE users
+        ADD COLUMN IF NOT EXISTS nationality VARCHAR(100)
+      `);
+      console.log('✓ Added nationality column to users table');
+    } catch (err) {
+      console.log('Note: Migration 21 check:', err.message.substring(0, 100));
+    }
+
+    // Migration 22: Add formation dates and unique ID to certificates table
     try {
       await pool.query(`
         ALTER TABLE certificates
@@ -710,6 +721,27 @@ const runMigrations = async () => {
       console.log('✓ Added formation dates and unique_id to certificates table');
     } catch (err) {
       console.log('Note: certificates table update check:', err.message.substring(0, 100));
+    }
+
+    // Migration 23: Add video_url to landing_page_sections and add hero section
+    try {
+      await pool.query(`
+        ALTER TABLE landing_page_sections 
+        ADD COLUMN IF NOT EXISTS video_url TEXT
+      `);
+
+      // Ensure the 'hero' section exists
+      const heroCheck = await pool.query("SELECT 1 FROM landing_page_sections WHERE section_key = 'hero'");
+      if (heroCheck.rows.length === 0) {
+        await pool.query(`
+          INSERT INTO landing_page_sections (section_key, title, description, is_visible)
+          VALUES ('hero', 'Section Hero', 'Vidéo de présentation sur la page d''accueil', TRUE)
+        `);
+      }
+
+      console.log('✓ Migration 23: Added video_url and hero section to landing_page_sections');
+    } catch (err) {
+      console.log('Note: Migration 23 check:', err.message.substring(0, 100));
     }
 
     console.log('✓ Database migrations completed!');

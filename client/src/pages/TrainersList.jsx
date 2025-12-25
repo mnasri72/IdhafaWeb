@@ -20,6 +20,7 @@ const TrainersList = () => {
     consultationsRestantesFormateurDetail: 10,
     communicationsRestantesFormateur: 10
   });
+  const [showFilters, setShowFilters] = useState(false);
   const [trainers, setTrainers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState('grid');
@@ -585,9 +586,26 @@ const TrainersList = () => {
         </div>
 
         <div className="flex flex-col lg:flex-row gap-8">
+          {/* Mobile Filter Toggle */}
+          <div className="lg:hidden flex items-center justify-between bg-white/80 backdrop-blur-xl p-4 rounded-2xl shadow-sm border border-blue-100">
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className="flex items-center gap-2 text-gray-900 font-bold"
+            >
+              <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center">
+                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                </svg>
+              </div>
+              {showFilters ? 'Masquer les filtres' : 'Afficher les filtres'}
+            </button>
+            {Object.values(filters).some(v => v !== '' && v !== false) && (
+              <button onClick={resetFilters} className="text-sm font-bold text-blue-600">Réinitialiser</button>
+            )}
+          </div>
 
           {/* Filters Sidebar */}
-          <div className="lg:w-80 flex-shrink-0">
+          <div className={`lg:w-80 flex-shrink-0 ${showFilters ? 'block' : 'hidden lg:block'}`}>
             <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border border-blue-100/50 p-7 sticky top-24">
               <div className="flex items-center justify-between mb-7">
                 <h2 className="text-xl font-black text-gray-900 flex items-center gap-2">

@@ -233,7 +233,7 @@ router.get('/users', authenticate, requireAdminOrModerator, async (req, res) => 
 
     const query = `
       SELECT
-        id, email, role, first_name, last_name,
+        id, email, role, first_name, last_name, phone,
         is_approved, is_blocked, created_at,
         COUNT(*) OVER() AS total_count
       FROM users
@@ -1050,7 +1050,7 @@ router.put('/orders/:id/activate', authenticate, requireAdmin, async (req, res) 
       // Logic for non-credit orders?
       console.warn('Order activation: No credit amount found, and subscription is removed.');
     }
-    
+
     // REMOVED: Counter updates for subscription
     // if (order.company_id) { ... }
 
