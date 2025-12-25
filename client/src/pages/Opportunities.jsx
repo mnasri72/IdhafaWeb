@@ -202,40 +202,90 @@ const Opportunities = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50">
-            {/* Premium Hero Section */}
-            <div className="bg-gradient-to-br from-indigo-700 via-blue-800 to-slate-900 py-20 text-white relative overflow-hidden">
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-rose-50/30 to-pink-50/30">
+            {/* Animated Background */}
+            <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+                <div className="absolute -top-40 -right-40 w-96 h-96 bg-pink-400/20 rounded-full blur-3xl animate-pulse"></div>
+                <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-rose-400/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
+                <div className="absolute top-1/2 left-1/2 w-96 h-96 bg-fuchsia-400/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
+            </div>
+
+            {/* Premium Hero Section - Indian Pink Theme */}
+            <div className="relative bg-gradient-to-br from-pink-600 via-rose-700 to-fuchsia-800 overflow-hidden z-10">
+                {/* Pattern Overlay */}
                 <div className="absolute inset-0 opacity-10">
-                    <div className="absolute inset-0" style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")` }}></div>
+                    <div className="absolute inset-0" style={{
+                        backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
+                    }}></div>
                 </div>
-                <div className="container mx-auto px-4 text-center relative z-10">
-                    <h1 className="text-5xl md:text-6xl font-black mb-6 tracking-tight">Accélérez votre carrière</h1>
-                    <p className="text-xl md:text-2xl opacity-90 mb-10 max-w-3xl mx-auto font-light">
+
+                <div className="container mx-auto px-4 py-16 md:py-24 relative z-10 text-center">
+                    <div className="inline-flex items-center px-5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-sm font-semibold mb-6 shadow-xl">
+                        💼 Stages & Emplois
+                    </div>
+                    <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
+                        Accélérez votre 
+                        <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-pink-200 via-rose-200 to-fuchsia-200">
+                            Carrière
+                        </span>
+                    </h1>
+                    <p className="text-xl md:text-2xl text-pink-100 font-light leading-relaxed mb-10 max-w-3xl mx-auto">
                         Trouvez les meilleures opportunités de stages et d'emplois ou publiez vos offres pour attirer les talents de demain.
                     </p>
-                    {(isCompany || isAdmin) && (
-                        <button
-                            onClick={() => setShowPublishModal(true)}
-                            className="bg-white text-indigo-700 px-10 py-4 rounded-2xl font-black shadow-2xl hover:scale-105 transition-all text-lg flex items-center gap-3 mx-auto"
-                        >
-                            <span>🚀 Publier une offre</span>
-                            <span className="bg-indigo-100 text-indigo-700 px-3 py-1 rounded-lg text-xs">
-                                {isCompany ? '3 Crédits' : 'Gratuit'}
-                            </span>
-                        </button>
-                    )}
+
+                    <div className="flex justify-center flex-wrap gap-6 items-center">
+                        {(isCompany || isAdmin) && (
+                            <button
+                                onClick={() => setShowPublishModal(true)}
+                                className="bg-white text-rose-900 px-10 py-4 rounded-2xl font-black text-lg hover:scale-105 transition-all shadow-2xl flex items-center gap-2 group"
+                            >
+                                <span className="group-hover:rotate-12 transition-transform">🚀</span>
+                                <span>Publier une offre</span>
+                                <span className="bg-rose-100 text-rose-700 px-3 py-1 rounded-lg text-xs font-black">
+                                    {isCompany ? '3 Crédits' : 'Gratuit'}
+                                </span>
+                            </button>
+                        )}
+                        
+                        {user && (
+                            <div className="group relative flex items-center gap-4 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-yellow-400/20 backdrop-blur-xl px-6 py-4 rounded-2xl border border-amber-300/40 shadow-2xl cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-amber-500/30"
+                                onClick={() => setShowBuyCreditsModal(true)}>
+                                <div className="absolute inset-0 bg-gradient-to-r from-amber-400/10 via-orange-500/10 to-yellow-400/10 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                <div className="relative z-10 w-12 h-12 bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl flex items-center justify-center shadow-lg group-hover:rotate-12 transition-transform">
+                                    <span className="text-2xl">💰</span>
+                                </div>
+                                <div className="relative z-10 text-left">
+                                    <div className="text-2xl font-black text-white">{credits} pts</div>
+                                    <div className="text-xs font-bold text-amber-200 uppercase tracking-widest">Mon Solde</div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* Wave Decoration */}
+                <div className="absolute bottom-0 left-0 right-0">
+                    <svg className="w-full h-20" viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+                        <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient-opportunities)" />
+                        <defs>
+                            <linearGradient id="wave-gradient-opportunities" x1="720" y1="0" x2="720" y2="120" gradientUnits="userSpaceOnUse">
+                                <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1" />
+                                <stop offset="1" stopColor="rgb(248 250 252)" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
                 </div>
             </div>
 
-            <div className="container mx-auto px-4 py-12">
+            <div className="container mx-auto px-4 py-12 relative z-10">
                 <div className="flex flex-col lg:flex-row gap-8">
                     {/* Filter Toggle for Mobile */}
-                    <div className="lg:hidden flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                    <div className="lg:hidden flex items-center justify-between bg-white/80 backdrop-blur-xl p-4 rounded-2xl shadow-sm border border-rose-100">
                         <button
                             onClick={() => setShowFilters(!showFilters)}
                             className="flex items-center gap-2 text-slate-900 font-black"
                         >
-                            <span className="bg-indigo-100 p-2 rounded-xl text-indigo-600">
+                            <span className="bg-rose-100 p-2 rounded-xl text-rose-600">
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
                                 </svg>
@@ -243,21 +293,21 @@ const Opportunities = () => {
                             {showFilters ? 'Masquer les filtres' : 'Afficher les filtres'}
                         </button>
                         {Object.values(filters).some(v => v !== '') && (
-                            <button onClick={resetFilters} className="text-sm font-bold text-indigo-600">Réinitialiser</button>
+                            <button onClick={resetFilters} className="text-sm font-bold text-rose-600">Réinitialiser</button>
                         )}
                     </div>
 
                     <aside className={`lg:w-80 flex-shrink-0 ${showFilters ? 'block' : 'hidden lg:block'}`}>
-                        <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/50 p-8 sticky top-24 border border-slate-100">
+                        <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl p-8 sticky top-24 border border-rose-100">
                             <div className="flex items-center justify-between mb-8">
                                 <h2 className="hidden lg:flex items-center gap-2 text-xl font-black text-slate-900">
-                                    <span className="bg-indigo-100 p-2 rounded-xl text-indigo-600">
+                                    <span className="bg-rose-100 p-2 rounded-xl text-rose-600">
                                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
                                     </span>
                                     Filtres
                                 </h2>
                                 <h2 className="lg:hidden text-lg font-black text-slate-900">Affiner la recherche</h2>
-                                <button onClick={resetFilters} className="hidden lg:block text-sm font-bold text-indigo-600 hover:text-indigo-800 transition-colors">Réinitialiser</button>
+                                <button onClick={resetFilters} className="hidden lg:block text-sm font-bold text-rose-600 hover:text-rose-800 transition-colors">Réinitialiser</button>
                             </div>
 
                             <div className="space-y-8">
@@ -284,7 +334,7 @@ const Opportunities = () => {
                                             <button
                                                 key={type}
                                                 onClick={() => setFilters({ ...filters, type })}
-                                                className={`flex-1 py-2 rounded-xl text-sm font-bold transition-all ${filters.type === type ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' : 'bg-slate-50 text-slate-500 hover:bg-slate-100'}`}
+                                                className={`flex-1 py-2 rounded-xl text-sm font-bold transition-all ${filters.type === type ? 'bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-lg shadow-rose-200' : 'bg-slate-50 text-slate-500 hover:bg-slate-100'}`}
                                             >
                                                 {type === '' ? 'Tous' : type.charAt(0).toUpperCase() + type.slice(1)}
                                             </button>

@@ -280,7 +280,18 @@ const TrainerDashboard = ({ setActiveTab, onShowPreview, trainerData }) => {
             <span className="font-bold text-purple-600">{metrics.profileViews + cvStats.total + metrics.pendingInvitations + metrics.companiesVisited}</span>
           </div>
           <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-            <span className="text-gray-700">Taux de conversion</span>
+            <span className="text-gray-700 flex items-center gap-1">
+              Taux de conversion
+              <div className="group relative cursor-help">
+                <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 p-2 bg-gray-900 text-white text-[10px] leading-tight font-medium rounded shadow-xl opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 text-center">
+                  Pourcentage des consultations ayant généré une action (invitation, message ou demande de formation).
+                  <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                </div>
+              </div>
+            </span>
             <span className="font-bold text-purple-600">{metrics.profileViews > 0 ? Math.round((cvStats.total / metrics.profileViews) * 100) : 0}%</span>
           </div>
           <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">

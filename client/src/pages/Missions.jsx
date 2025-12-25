@@ -129,9 +129,16 @@ const Missions = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50">
-            {/* Hero Section - Matching TrainersList Style */}
-            <div className="relative bg-gradient-to-br from-blue-600 via-indigo-700 to-purple-800 overflow-hidden z-10">
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-orange-50/30 to-amber-50/30">
+            {/* Animated Background */}
+            <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+                <div className="absolute -top-40 -right-40 w-96 h-96 bg-orange-400/20 rounded-full blur-3xl animate-pulse"></div>
+                <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-amber-400/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
+                <div className="absolute top-1/2 left-1/2 w-96 h-96 bg-yellow-400/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
+            </div>
+
+            {/* Hero Section - Orange Theme */}
+            <div className="relative bg-gradient-to-br from-orange-600 via-amber-700 to-yellow-800 overflow-hidden z-10">
                 {/* Pattern Overlay */}
                 <div className="absolute inset-0 opacity-10">
                     <div className="absolute inset-0" style={{
@@ -145,11 +152,11 @@ const Missions = () => {
                     </div>
                     <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
                         {t('missions.hero_title', 'Opportunités')} 
-                        <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-blue-200 to-indigo-200">
+                        <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-orange-200 via-amber-200 to-yellow-200">
                             Professionnelles
                         </span>
                     </h1>
-                    <p className="text-xl md:text-2xl text-blue-100 font-light leading-relaxed mb-10 max-w-3xl mx-auto">
+                    <p className="text-xl md:text-2xl text-orange-100 font-light leading-relaxed mb-10 max-w-3xl mx-auto">
                         {t('missions.hero_subtitle', 'Connectez-vous aux meilleures opportunités de collaboration entre entreprises et formateurs experts.')}
                     </p>
 
@@ -157,7 +164,7 @@ const Missions = () => {
                         {(isCompany || isTrainer) && (
                             <button 
                                 onClick={() => setShowPublishModal(true)}
-                                className="bg-white text-indigo-900 px-10 py-4 rounded-2xl font-black text-lg hover:scale-105 transition-all shadow-2xl flex items-center gap-2 group"
+                                className="bg-white text-orange-900 px-10 py-4 rounded-2xl font-black text-lg hover:scale-105 transition-all shadow-2xl flex items-center gap-2 group"
                             >
                                 <span className="group-hover:rotate-12 transition-transform">
                                     {isCompany ? "🚀" : "🎯"}

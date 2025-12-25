@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { trainersAPI, trainingsAPI } from '../services/api';
 import { tunisianCities } from '../data/tunisianCities';
 import api from '../services/api';
@@ -8,12 +9,15 @@ import LockedTrainerProfileModal from '../components/LockedTrainerProfileModal';
 import SendCollaborationRequestModal from '../components/SendCollaborationRequestModal';
 import { useToast } from '../components/ToastContext';
 import AutocompleteInput from '../components/AutocompleteInput';
+import { useTranslation } from 'react-i18next';
 
 import BuyCreditsModal from '../components/BuyCreditsModal';
 import Pagination from '../components/Pagination';
 
 const TrainersList = () => {
   const { user } = useAuth();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
   const [showBuyCreditsModal, setShowBuyCreditsModal] = useState(false);
   const [credits, setCredits] = useState(0);
 
@@ -318,78 +322,189 @@ const TrainersList = () => {
   if (!hasAccess) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/30">
-        {/* Hero Banner */}
-        <div className="relative bg-gradient-to-br from-blue-600 via-indigo-700 to-purple-800 overflow-hidden">
-          <div className="container mx-auto px-4 py-16 md:py-24 relative z-10">
-            <div className="max-w-4xl mx-auto text-center">
-              <h1 className="text-4xl md:text-6xl font-black text-white mb-6 drop-shadow-lg">
-                🎓 Formateurs
-              </h1>
-              <p className="text-xl md:text-2xl text-white/90 font-medium">
-                Découvrez les meilleurs formateurs certifiés
-              </p>
+        {/* Animated Background */}
+        <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+          <div className="absolute -top-40 -right-40 w-96 h-96 bg-blue-400/20 rounded-full blur-3xl animate-pulse"></div>
+          <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-indigo-400/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
+          <div className="absolute top-1/2 left-1/2 w-96 h-96 bg-purple-400/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
+        </div>
+
+        {/* Hero Section - Identical to Main Page */}
+        <div className="relative bg-gradient-to-br from-blue-600 via-indigo-700 to-purple-800 overflow-hidden z-10">
+          {/* Pattern Overlay */}
+          <div className="absolute inset-0 opacity-10">
+            <div className="absolute inset-0" style={{
+              backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
+            }}></div>
+          </div>
+
+          <div className="container mx-auto px-4 py-16 md:py-24 relative z-10 text-center">
+            <div className="inline-flex items-center px-5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-sm font-semibold mb-6 shadow-xl">
+              🚀 {t('nav.trainers', 'Formateurs')} & Experts
             </div>
+            <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
+              {t('trainers.hero_title', 'Trouver des')} 
+              <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-blue-200 to-indigo-200">
+                {t('trainers.hero_title_accent', 'Formateurs Experts')}
+              </span>
+            </h1>
+            <p className="text-xl md:text-2xl text-blue-100 font-light leading-relaxed mb-10 max-w-3xl mx-auto">
+              {t('trainers.hero_subtitle', 'Connectez-vous avec des experts qualifiés et développez les compétences de vos équipes')}
+            </p>
+          </div>
+
+          {/* Wave Decoration */}
+          <div className="absolute bottom-0 left-0 right-0">
+            <svg className="w-full h-20" viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+              <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient-restricted)" />
+              <defs>
+                <linearGradient id="wave-gradient-restricted" x1="720" y1="0" x2="720" y2="120" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1" />
+                  <stop offset="1" stopColor="rgb(248 250 252)" />
+                </linearGradient>
+              </defs>
+            </svg>
           </div>
         </div>
 
-        {/* Restriction Message */}
-        <div className="container mx-auto px-4 py-12">
-          <div className="bg-white/80 backdrop-blur-xl border-2 border-blue-200 rounded-3xl p-12 text-center shadow-2xl max-w-3xl mx-auto">
-            <div className="w-24 h-24 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-xl">
-              <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-            </div>
-            <h2 className="text-4xl font-black text-gray-900 mb-4">
-              Contenu Réservé
-            </h2>
-            <p className="text-gray-700 text-xl mb-8 leading-relaxed max-w-2xl mx-auto">
-              La liste des formateurs est réservée aux <strong>Entreprises</strong> et <strong>Formateurs</strong>.<br />
-              Inscrivez-vous ou connectez-vous pour accéder à cette section.
-            </p>
-            <div className="flex gap-4 justify-center flex-wrap">
-              {/* Show different buttons based on login status */}
-              {user ? (
-                <>
-                  <p className="w-full text-gray-600 mb-4">
-                    Vous êtes connecté en tant que <strong className="text-blue-600">{user.role === 'student' ? 'Étudiant' : user.role}</strong>.
-                    Pour accéder à cette section, vous devez créer un compte Entreprise ou Formateur.
+        {/* Premium Restriction Message */}
+        <div className="container mx-auto px-4 py-16 relative z-10">
+          <div className="max-w-4xl mx-auto">
+            <div className="bg-white/80 backdrop-blur-xl border-2 border-indigo-100 rounded-[2.5rem] p-12 text-center shadow-2xl">
+              <div className="w-24 h-24 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-xl rotate-12 group hover:rotate-0 transition-transform duration-500">
+                <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+              </div>
+              
+              <h2 className="text-4xl md:text-5xl font-black bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mb-6">
+                Contenu Réservé
+              </h2>
+              
+              <div className="max-w-2xl mx-auto mb-10">
+                <p className="text-xl text-gray-700 leading-relaxed mb-4">
+                  La liste des formateurs est <strong className="text-indigo-600">réservée aux Entreprises et Formateurs</strong>.
+                </p>
+                {user ? (
+                  <div className="mt-6 p-6 bg-blue-50 rounded-2xl border border-blue-200">
+                    <p className="text-gray-700 font-medium">
+                      Vous êtes connecté en tant que <strong className="text-blue-600 text-lg">{user.role === 'student' ? 'Étudiant' : user.role}</strong>.
+                    </p>
+                    <p className="text-gray-600 mt-2">
+                      Pour accéder à cette section, créez un compte Entreprise ou Formateur.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-lg text-gray-600 leading-relaxed">
+                    Inscrivez-vous ou connectez-vous pour accéder à notre réseau d'experts.
                   </p>
-                  <button
-                    onClick={() => {
-                      localStorage.removeItem('token');
-                      window.location.href = '/register?role=company';
-                    }}
-                    className="px-10 py-4 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105"
-                  >
-                    Se déconnecter et s'inscrire comme Entreprise
-                  </button>
-                  <button
-                    onClick={() => {
-                      localStorage.removeItem('token');
-                      window.location.href = '/register?role=trainer';
-                    }}
-                    className="px-10 py-4 bg-gradient-to-r from-purple-500 to-pink-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105"
-                  >
-                    Se déconnecter et s'inscrire comme Formateur
-                  </button>
-                  <a href="/" className="px-10 py-4 bg-white text-blue-600 border-2 border-blue-600 rounded-2xl font-black text-lg hover:bg-blue-50 transition-all">
-                    Retour à l'accueil
-                  </a>
-                </>
-              ) : (
-                <>
-                  <a href="/register?role=company" className="px-10 py-4 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105">
-                    S'inscrire comme Entreprise
-                  </a>
-                  <a href="/register?role=trainer" className="px-10 py-4 bg-gradient-to-r from-purple-500 to-pink-600 text-white rounded-2xl font-black text-lg hover:shadow-2xl transition-all transform hover:scale-105">
-                    S'inscrire comme Formateur
-                  </a>
-                  <a href="/login" className="px-10 py-4 bg-white text-blue-600 border-2 border-blue-600 rounded-2xl font-black text-lg hover:bg-blue-50 transition-all">
-                    Se connecter
-                  </a>
-                </>
-              )}
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex flex-col sm:flex-row gap-4 justify-center flex-wrap max-w-3xl mx-auto">
+                {user ? (
+                  <>
+                    <button
+                      onClick={() => {
+                        localStorage.removeItem('token');
+                        window.location.href = '/register?role=company';
+                      }}
+                      className="group relative px-8 py-5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl font-black text-lg shadow-2xl hover:shadow-blue-500/50 transition-all transform hover:scale-105 active:scale-95 overflow-hidden"
+                    >
+                      <div className="absolute inset-0 bg-gradient-to-r from-blue-700 to-indigo-700 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                      <span className="relative flex items-center gap-2 justify-center">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                        S'inscrire comme Entreprise
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        localStorage.removeItem('token');
+                        window.location.href = '/register?role=trainer';
+                      }}
+                      className="group relative px-8 py-5 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-2xl font-black text-lg shadow-2xl hover:shadow-purple-500/50 transition-all transform hover:scale-105 active:scale-95 overflow-hidden"
+                    >
+                      <div className="absolute inset-0 bg-gradient-to-r from-purple-700 to-pink-700 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                      <span className="relative flex items-center gap-2 justify-center">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        S'inscrire comme Formateur
+                      </span>
+                    </button>
+                    <a href="/" className="px-8 py-5 bg-white text-gray-700 border-2 border-gray-300 rounded-2xl font-black text-lg hover:bg-gray-50 hover:border-gray-400 transition-all transform hover:scale-105 active:scale-95 flex items-center gap-2 justify-center">
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                      </svg>
+                      Retour à l'accueil
+                    </a>
+                  </>
+                ) : (
+                  <>
+                    <a href="/register?role=company" className="group relative px-8 py-5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl font-black text-lg shadow-2xl hover:shadow-blue-500/50 transition-all transform hover:scale-105 active:scale-95 overflow-hidden">
+                      <div className="absolute inset-0 bg-gradient-to-r from-blue-700 to-indigo-700 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                      <span className="relative flex items-center gap-2 justify-center">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                        S'inscrire comme Entreprise
+                      </span>
+                    </a>
+                    <a href="/register?role=trainer" className="group relative px-8 py-5 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-2xl font-black text-lg shadow-2xl hover:shadow-purple-500/50 transition-all transform hover:scale-105 active:scale-95 overflow-hidden">
+                      <div className="absolute inset-0 bg-gradient-to-r from-purple-700 to-pink-700 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                      <span className="relative flex items-center gap-2 justify-center">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        S'inscrire comme Formateur
+                      </span>
+                    </a>
+                    <a href="/login" className="px-8 py-5 bg-white text-blue-600 border-2 border-blue-600 rounded-2xl font-black text-lg hover:bg-blue-50 hover:border-blue-700 transition-all transform hover:scale-105 active:scale-95 flex items-center gap-2 justify-center">
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                      </svg>
+                      Se connecter
+                    </a>
+                  </>
+                )}
+              </div>
+
+              {/* Benefits Section */}
+              <div className="mt-12 pt-12 border-t border-gray-200">
+                <h3 className="text-2xl font-black text-gray-900 mb-8">Pourquoi rejoindre AL-IDHAFA ?</h3>
+                <div className="grid md:grid-cols-3 gap-6">
+                  <div className="p-6 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl border border-blue-100">
+                    <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center mb-4 mx-auto">
+                      <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                      </svg>
+                    </div>
+                    <h4 className="font-black text-gray-900 mb-2">Réseau d'experts</h4>
+                    <p className="text-sm text-gray-600">Accédez à des formateurs certifiés et qualifiés</p>
+                  </div>
+                  <div className="p-6 bg-gradient-to-br from-purple-50 to-pink-50 rounded-2xl border border-purple-100">
+                    <div className="w-14 h-14 bg-gradient-to-br from-purple-500 to-pink-600 rounded-xl flex items-center justify-center mb-4 mx-auto">
+                      <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                      </svg>
+                    </div>
+                    <h4 className="font-black text-gray-900 mb-2">Qualité vérifiée</h4>
+                    <p className="text-sm text-gray-600">Tous les profils sont vérifiés et certifiés</p>
+                  </div>
+                  <div className="p-6 bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl border border-emerald-100">
+                    <div className="w-14 h-14 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl flex items-center justify-center mb-4 mx-auto">
+                      <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                      </svg>
+                    </div>
+                    <h4 className="font-black text-gray-900 mb-2">Plateforme facile</h4>
+                    <p className="text-sm text-gray-600">Interface intuitive et moderne</p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -406,7 +521,7 @@ const TrainersList = () => {
         <div className="absolute top-1/2 left-1/2 w-96 h-96 bg-purple-400/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
       </div>
 
-      {/* Hero Header */}
+      {/* Hero Header - Identical to Missions Style */}
       <div className="relative bg-gradient-to-br from-blue-600 via-indigo-700 to-purple-800 overflow-hidden z-10">
         {/* Pattern Overlay */}
         <div className="absolute inset-0 opacity-10">
@@ -415,118 +530,65 @@ const TrainersList = () => {
           }}></div>
         </div>
 
-        <div className="container mx-auto px-4 py-16 md:py-24 relative z-10">
-          <div className="max-w-4xl mx-auto text-center">
-            {/* Quality Badge */}
-            <div className="inline-flex items-center px-5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-sm font-semibold mb-6 shadow-xl">
-              <svg className="w-5 h-5 mr-2 text-yellow-300" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" />
-              </svg>
-              Formateurs experts certifiés
-            </div>
+        <div className="container mx-auto px-4 py-16 md:py-24 relative z-10 text-center">
+          <div className="inline-flex items-center px-5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-sm font-semibold mb-6 shadow-xl">
+            🚀 {t('nav.trainers', 'Formateurs')} & Experts
+          </div>
+          <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
+            {t('trainers.hero_title', 'Trouver des')} 
+            <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-blue-200 to-indigo-200">
+              {t('trainers.hero_title_accent', 'Formateurs Experts')}
+            </span>
+          </h1>
+          <p className="text-xl md:text-2xl text-blue-100 font-light leading-relaxed mb-10 max-w-3xl mx-auto">
+            {t('trainers.hero_subtitle', 'Connectez-vous avec des experts qualifiés et développez les compétences de vos équipes')}
+          </p>
 
-            <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
-              Trouver des
-              <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-blue-200 to-indigo-200">
-                Formateurs
-              </span>
-            </h1>
+          <div className="flex justify-center flex-wrap gap-6 items-center">
+            {isTrainer && (
+              <button 
+                onClick={() => navigate('/profile?tab=personal')}
+                className="bg-white text-indigo-900 px-10 py-4 rounded-2xl font-black text-lg hover:scale-105 transition-all shadow-2xl flex items-center gap-2 group"
+              >
+                <span className="group-hover:rotate-12 transition-transform">🎯</span>
+                <span>Optimiser mon profil</span>
+              </button>
+            )}
 
-            <p className="text-xl md:text-2xl text-blue-100 font-light leading-relaxed mb-10 max-w-3xl mx-auto">
-              Connectez-vous avec des experts qualifiés et développez les compétences de vos équipes
-            </p>
-
-            {/* Stats */}
-            <div className="flex flex-wrap justify-center gap-8 md:gap-12">
-              <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md px-6 py-4 rounded-2xl border border-white/20 shadow-xl">
-                <div className="w-14 h-14 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-xl flex items-center justify-center shadow-lg">
-                  <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                  </svg>
-                </div>
-                <div className="text-left">
-                  <div className="text-3xl font-black text-white">{trainers.length}+</div>
-                  <div className="text-sm font-medium text-blue-200">Formateurs</div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md px-6 py-4 rounded-2xl border border-white/20 shadow-xl">
-                <div className="w-14 h-14 bg-gradient-to-br from-indigo-400 to-purple-500 rounded-xl flex items-center justify-center shadow-lg">
-                  <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                  </svg>
-                </div>
-                <div className="text-left">
-                  <div className="text-3xl font-black text-white">Vérifié</div>
-                  <div className="text-sm font-medium text-blue-200">Qualité</div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md px-6 py-4 rounded-2xl border border-white/20 shadow-xl">
-                <div className="w-14 h-14 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-xl flex items-center justify-center shadow-lg">
-                  <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-                  </svg>
-                </div>
-                <div className="text-left">
-                  <div className="text-3xl font-black text-white">5★</div>
-                  <div className="text-sm font-medium text-blue-200">Évaluation</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Credits Stat - Premium Modern Design (for Company and Trainer) */}
-            {(user?.role === 'company' || user?.role === 'trainer') && (
+            {isCompany && (
+                <button 
+                  onClick={() => navigate('/missions')}
+                  className="bg-white text-indigo-900 px-10 py-4 rounded-2xl font-black text-lg hover:scale-105 transition-all shadow-2xl flex items-center gap-2 group"
+                >
+                  <span className="group-hover:rotate-12 transition-transform">🚀</span>
+                  <span>Publier une mission</span>
+                </button>
+            )}
+            
+            {(isCompany || isTrainer || isAdmin || isModerator) && (
               <div
-                className="mt-8 group relative flex items-center gap-4 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-yellow-400/20 backdrop-blur-xl px-6 py-4 rounded-2xl border border-amber-300/40 shadow-2xl cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-amber-500/30 hover:border-amber-400/60"
+                className="group relative flex items-center gap-4 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-yellow-400/20 backdrop-blur-xl px-6 py-4 rounded-2xl border border-amber-300/40 shadow-2xl cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-amber-500/30"
                 onClick={() => setShowBuyCreditsModal(true)}
               >
-                {/* Animated Background Glow */}
-                <div className="absolute inset-0 bg-gradient-to-r from-amber-400/10 via-orange-500/10 to-yellow-400/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-
-                {/* Sparkle Effect */}
-                <div className="absolute -top-2 -right-2 w-8 h-8 bg-yellow-300/50 rounded-full blur-lg animate-pulse" />
-                <div className="absolute -bottom-1 -left-1 w-6 h-6 bg-amber-400/40 rounded-full blur-md animate-pulse delay-75" />
-
-                {/* Coin Icon with Animation */}
-                <div className="relative z-10 w-14 h-14 bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-500 rounded-2xl flex items-center justify-center shadow-lg shadow-amber-500/40 group-hover:rotate-12 transition-transform duration-300">
-                  <span className="text-3xl drop-shadow-md">💰</span>
+                <div className="absolute inset-0 bg-gradient-to-r from-amber-400/10 via-orange-500/10 to-yellow-400/10 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="relative z-10 w-12 h-12 bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl flex items-center justify-center shadow-lg group-hover:rotate-12 transition-transform">
+                  <span className="text-2xl">💰</span>
                 </div>
-
-                {/* Credits Info */}
-                <div className="relative z-10 text-left flex-1">
-                  <div className="flex items-baseline gap-2">
-                    <div className="text-3xl font-black text-white drop-shadow-md">{credits}</div>
-                    <div className="text-sm font-semibold text-amber-200">pts</div>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm font-semibold text-amber-100/90">
-                    <span>Crédits</span>
-                    <span className="flex items-center gap-1 px-2 py-0.5 bg-white/20 rounded-full text-xs font-bold text-yellow-200 group-hover:bg-white/30 transition-colors">
-                      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                      </svg>
-                      Recharger
-                    </span>
-                  </div>
-                </div>
-
-                {/* Arrow Icon */}
-                <div className="relative z-10 w-8 h-8 bg-white/10 rounded-full flex items-center justify-center group-hover:bg-white/20 transition-colors">
-                  <svg className="w-4 h-4 text-white group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
+                <div className="relative z-10 text-left">
+                  <div className="text-2xl font-black text-white">{credits} pts</div>
+                  <div className="text-xs font-bold text-amber-200 uppercase tracking-widest">Mon Solde</div>
                 </div>
               </div>
             )}
           </div>
         </div>
 
-        {/* Wave */}
+        {/* Wave Decoration */}
         <div className="absolute bottom-0 left-0 right-0">
-          <svg className="w-full h-20 md:h-32" viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
-            <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient2)" />
+          <svg className="w-full h-20" viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+            <path d="M0,64L48,69.3C96,75,192,85,288,80C384,75,480,53,576,48C672,43,768,53,864,64C960,75,1056,85,1152,80C1248,75,1344,53,1392,42.7L1440,32L1440,120L1392,120C1344,120,1248,120,1152,120C1056,120,960,120,864,120C768,120,672,120,576,120C480,120,384,120,288,120C192,120,96,120,48,120L0,120Z" fill="url(#wave-gradient-trainers)" />
             <defs>
-              <linearGradient id="wave-gradient2" x1="720" y1="0" x2="720" y2="120" gradientUnits="userSpaceOnUse">
+              <linearGradient id="wave-gradient-trainers" x1="720" y1="0" x2="720" y2="120" gradientUnits="userSpaceOnUse">
                 <stop offset="0" stopColor="rgb(248 250 252)" stopOpacity="0.1" />
                 <stop offset="1" stopColor="rgb(248 250 252)" />
               </linearGradient>
@@ -537,6 +599,51 @@ const TrainersList = () => {
 
       {/* Main Content */}
       <div className="container mx-auto px-4 py-12 relative z-10">
+        {/* Premium Results Header */}
+        <div className="mb-10">
+          <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border border-blue-100/50 p-6">
+            <div className="flex items-center justify-between flex-wrap gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-14 h-14 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl flex items-center justify-center shadow-lg">
+                  <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                  </svg>
+                </div>
+                <div>
+                  <h2 className="text-2xl font-black text-gray-900">Nos Formateurs</h2>
+                  <p className="text-gray-600 font-medium">
+                    <span className="text-blue-600 font-black text-lg">{trainers.length}</span> {trainers.length > 1 ? 'experts disponibles' : 'expert disponible'}
+                  </p>
+                </div>
+              </div>
+              
+              {/* View Mode Toggle - Desktop */}
+              <div className="hidden md:flex bg-gray-100 p-2 rounded-2xl gap-1 shadow-inner">
+                <button
+                  onClick={() => setViewMode('grid')}
+                  className={`px-6 py-3 rounded-xl transition-all font-semibold flex items-center gap-2 ${viewMode === 'grid' ? 'bg-white text-blue-600 shadow-lg scale-105' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+                  title="Vue grille"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                  </svg>
+                  <span>Grille</span>
+                </button>
+                <button
+                  onClick={() => setViewMode('list')}
+                  className={`px-6 py-3 rounded-xl transition-all font-semibold flex items-center gap-2 ${viewMode === 'list' ? 'bg-white text-blue-600 shadow-lg scale-105' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+                  title="Vue liste"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h16" />
+                  </svg>
+                  <span>Liste</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* Quick Filter Buttons */}
         <div className="flex flex-wrap gap-3 mb-8">
           <button
@@ -793,9 +900,9 @@ const TrainersList = () => {
 
           {/* Main Content */}
           <div className="flex-1">
-            {/* Search Bar & View Toggle */}
-            <div className="bg-white/80 backdrop-blur-xl p-5 rounded-3xl shadow-xl border border-blue-100/50 mb-8 flex flex-col sm:flex-row gap-4 items-center relative z-30">
-              <form onSubmit={(e) => e.preventDefault()} className="flex-1 w-full relative">
+            {/* Search Bar */}
+            <div className="bg-white/80 backdrop-blur-xl p-5 rounded-3xl shadow-xl border border-blue-100/50 mb-8 relative z-30">
+              <form onSubmit={(e) => e.preventDefault()} className="relative">
                 <AutocompleteInput
                   value={filters.search}
                   onChange={(value) => handleFilterChange('search', value)}
@@ -809,32 +916,7 @@ const TrainersList = () => {
                   }
                 />
               </form>
-              <div className="flex bg-gray-100 p-2 rounded-2xl gap-1 shadow-inner">
-                <button
-                  onClick={() => setViewMode('grid')}
-                  className={`p-3 rounded-xl transition-all font-semibold ${viewMode === 'grid' ? 'bg-white text-blue-600 shadow-lg scale-105' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
-                  title="Vue grille"
-                >
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                  </svg>
-                </button>
-                <button
-                  onClick={() => setViewMode('list')}
-                  className={`p-3 rounded-xl transition-all font-semibold ${viewMode === 'list' ? 'bg-white text-blue-600 shadow-lg scale-105' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
-                  title="Vue liste"
-                >
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h16" />
-                  </svg>
-                </button>
-              </div>
             </div>
-
-            {/* Results Count */}
-            <p className="text-gray-600 font-semibold mb-6 text-lg">
-              <span className="text-blue-600">{trainers.length}</span> formateurs trouvés
-            </p>
 
             {loading ? (
               <div className="flex flex-col justify-center items-center h-96 bg-white/60 backdrop-blur-xl rounded-3xl shadow-xl border border-blue-100/50">
