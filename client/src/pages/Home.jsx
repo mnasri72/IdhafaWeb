@@ -31,6 +31,36 @@ const Home = () => {
     }
   };
 
+  // Auto-unmute on first user interaction
+  useEffect(() => {
+    let hasInteracted = false;
+
+    const handleFirstInteraction = () => {
+      if (!hasInteracted && videoRef.current && videoRef.current.muted) {
+        hasInteracted = true;
+        videoRef.current.muted = false;
+        setIsMuted(false);
+        
+        // Remove event listeners after first interaction
+        document.removeEventListener('click', handleFirstInteraction);
+        document.removeEventListener('scroll', handleFirstInteraction);
+        document.removeEventListener('touchstart', handleFirstInteraction);
+      }
+    };
+
+    // Add event listeners for first user interaction
+    document.addEventListener('click', handleFirstInteraction);
+    document.addEventListener('scroll', handleFirstInteraction);
+    document.addEventListener('touchstart', handleFirstInteraction);
+
+    return () => {
+      // Cleanup event listeners
+      document.removeEventListener('click', handleFirstInteraction);
+      document.removeEventListener('scroll', handleFirstInteraction);
+      document.removeEventListener('touchstart', handleFirstInteraction);
+    };
+  }, []);
+
   useEffect(() => {
     trainingsAPI.getAll({ limit: 3 }).then(res => setFormations(res.data.trainings || [])).catch(err => console.error('Failed to fetch trainings:', err));
     trainersAPI.getAll({ limit: 3 }).then(res => setFormateurs(res.data.trainers || [])).catch(err => console.error('Failed to fetch trainers:', err));
