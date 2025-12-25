@@ -4,6 +4,7 @@ import api, { missionsAPI } from '../services/api';
 import { useToast } from '../components/ToastContext';
 import { useTranslation } from 'react-i18next';
 import BuyCreditsModal from '../components/BuyCreditsModal';
+import Pagination from '../components/Pagination';
 
 const Missions = () => {
     const { user } = useAuth();
@@ -11,6 +12,12 @@ const Missions = () => {
     const toast = useToast();
     const [activeTab, setActiveTab] = useState('opportunities'); // 'opportunities' or 'talents' or 'my-missions'
     const [missions, setMissions] = useState([]);
+    const [pagination, setPagination] = useState({
+        page: 1,
+        limit: 12,
+        totalPages: 1,
+        totalCount: 0
+    });
     const [loading, setLoading] = useState(true);
     const [selectedMission, setSelectedMission] = useState(null);
     const [showPublishModal, setShowPublishModal] = useState(false);
@@ -31,14 +38,25 @@ const Missions = () => {
             fetchMissions();
             fetchCredits();
         }
-    }, [activeTab, user, hasFullAccess]);
+    }, [activeTab, user, hasFullAccess, pagination.page]);
 
     const fetchMissions = async () => {
         try {
             setLoading(true);
             const source = activeTab === 'talents' ? 'trainer' : 'company';
-            const res = await missionsAPI.getAll({ source });
+            const res = await missionsAPI.getAll({ 
+                source,
+                page: pagination.page,
+                limit: pagination.limit
+            });
             setMissions(res.data.missions || []);
+            if (res.data.pagination) {
+                setPagination(prev => ({
+                    ...prev,
+                    totalPages: res.data.pagination.totalPages,
+                    totalCount: res.data.pagination.totalCount
+                }));
+            }
         } catch (err) {
             console.error('Failed to fetch missions:', err);
             toast.show('Erreur lors du chargement des missions', 'error');
@@ -241,7 +259,10 @@ const Missions = () => {
                                 return (
                                     <button 
                                         key={tab.id}
-                                        onClick={() => setActiveTab(tab.id)}
+                                        onClick={() => {
+                                            setActiveTab(tab.id);
+                                            setPagination(prev => ({ ...prev, page: 1 }));
+                                        }}
                                         className={`px-8 py-4 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-3 border-2 ${activeTab === tab.id 
                                             ? 'bg-gradient-to-r from-indigo-600 to-blue-700 text-white shadow-xl shadow-indigo-500/20 border-transparent' 
                                             : 'bg-white text-slate-600 border-slate-100 hover:border-indigo-200 shadow-sm'}`}
@@ -265,55 +286,65 @@ const Missions = () => {
                                 <p className="text-slate-500 mt-2 font-medium text-lg">Soyez le premier à publier une opportunité !</p>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                                {missions.map(mission => (
-                                    <div key={mission.id} className="bg-white rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-2xl transition-all group overflow-hidden flex flex-col hover:-translate-y-2 duration-300">
-                                        <div className="p-6 flex-1">
-                                            <div className="flex justify-between items-start mb-4">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-xl overflow-hidden">
-                                                        {mission.logo_url || mission.trainer_avatar ? (
-                                                            <img src={mission.logo_url || mission.trainer_avatar} alt="Logo" className="w-full h-full object-cover" />
-                                                        ) : (
-                                                            <span>{mission.source === 'trainer' ? '👨‍🏫' : '🏢'}</span>
-                                                        )}
+                            <>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                                    {missions.map(mission => (
+                                        <div key={mission.id} className="bg-white rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-2xl transition-all group overflow-hidden flex flex-col hover:-translate-y-2 duration-300">
+                                            <div className="p-6 flex-1">
+                                                <div className="flex justify-between items-start mb-4">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-xl overflow-hidden">
+                                                            {mission.logo_url || mission.trainer_avatar ? (
+                                                                <img src={mission.logo_url || mission.trainer_avatar} alt="Logo" className="w-full h-full object-cover" />
+                                                            ) : (
+                                                                <span>{mission.source === 'trainer' ? '👨‍🏫' : '🏢'}</span>
+                                                            )}
+                                                        </div>
+                                                        <div>
+                                                            <h4 className="font-bold text-slate-900 line-clamp-1">{mission.source === 'trainer' ? `${mission.trainer_first_name} ${mission.trainer_last_name}` : (mission.company_name || 'Entreprise')}</h4>
+                                                            <p className="text-xs text-slate-500">{new Date(mission.created_at).toLocaleDateString()}</p>
+                                                        </div>
                                                     </div>
-                                                    <div>
-                                                        <h4 className="font-bold text-slate-900 line-clamp-1">{mission.source === 'trainer' ? `${mission.trainer_first_name} ${mission.trainer_last_name}` : (mission.company_name || 'Entreprise')}</h4>
-                                                        <p className="text-xs text-slate-500">{new Date(mission.created_at).toLocaleDateString()}</p>
+                                                    <div className={`px-3 py-1 rounded-full text-xs font-bold ${mission.source === 'trainer' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                                                        {mission.source === 'trainer' ? 'TALENT' : 'MISSION'}
                                                     </div>
                                                 </div>
-                                                <div className={`px-3 py-1 rounded-full text-xs font-bold ${mission.source === 'trainer' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                                                    {mission.source === 'trainer' ? 'TALENT' : 'MISSION'}
+                                                
+                                                <h3 className="text-xl font-bold text-slate-800 mb-2 group-hover:text-indigo-600 transition-colors">{mission.title}</h3>
+                                                <p className="text-slate-600 text-sm line-clamp-3 mb-4">{mission.description}</p>
+                                                
+                                                <div className="flex flex-wrap gap-2 mb-4">
+                                                    {mission.tags && mission.tags.slice(0, 3).map((tag, i) => (
+                                                        <span key={i} className="px-2 py-1 bg-slate-50 text-slate-500 rounded-md text-[10px] uppercase font-bold tracking-wider">
+                                                            #{tag}
+                                                        </span>
+                                                    ))}
                                                 </div>
                                             </div>
-                                            
-                                            <h3 className="text-xl font-bold text-slate-800 mb-2 group-hover:text-indigo-600 transition-colors">{mission.title}</h3>
-                                            <p className="text-slate-600 text-sm line-clamp-3 mb-4">{mission.description}</p>
-                                            
-                                            <div className="flex flex-wrap gap-2 mb-4">
-                                                {mission.tags && mission.tags.slice(0, 3).map((tag, i) => (
-                                                    <span key={i} className="px-2 py-1 bg-slate-50 text-slate-500 rounded-md text-[10px] uppercase font-bold tracking-wider">
-                                                        #{tag}
-                                                    </span>
-                                                ))}
+                                            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+                                                <div className="flex items-center gap-2 text-slate-500 text-sm">
+                                                    <span className="text-base">📍</span>
+                                                    <span>{mission.location || 'Remote'}</span>
+                                                </div>
+                                                <button 
+                                                    onClick={() => setSelectedMission(mission)}
+                                                    className="text-indigo-600 font-bold text-sm hover:underline"
+                                                >
+                                                    Voir détails →
+                                                </button>
                                             </div>
                                         </div>
-                                        <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-                                            <div className="flex items-center gap-2 text-slate-500 text-sm">
-                                                <span className="text-base">📍</span>
-                                                <span>{mission.location || 'Remote'}</span>
-                                            </div>
-                                            <button 
-                                                onClick={() => setSelectedMission(mission)}
-                                                className="text-indigo-600 font-bold text-sm hover:underline"
-                                            >
-                                                Voir détails →
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                                    ))}
+                                </div>
+                                <Pagination
+                                    currentPage={pagination.page}
+                                    totalPages={pagination.totalPages}
+                                    totalCount={pagination.totalCount}
+                                    onPageChange={(page) => setPagination(prev => ({ ...prev, page }))}
+                                    colorScheme="blue"
+                                    itemLabel={activeTab === 'talents' ? 'talent' : 'mission'}
+                                />
+                            </>
                         )}
                     </>
                 )}

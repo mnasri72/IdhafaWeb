@@ -6,6 +6,7 @@ import AutocompleteInput from '../components/AutocompleteInput';
 import { mockTrainings, mockCategories } from '../data/mockData';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
+import Pagination from '../components/Pagination';
 import { useTrainings } from '../context/TrainingsContext';
 
 const TrainingCatalog = () => {
@@ -653,124 +654,14 @@ const TrainingCatalog = () => {
                     ))}
                 </div>
 
-                {/* Modern Pagination with Page Numbers */}
-                {trainings.length > 0 && (
-                  <div className="mt-16 flex flex-col items-center gap-8">
-                    {/* Page Navigation */}
-                    <div className="flex items-center gap-2 flex-wrap justify-center">
-                      {/* Previous Button */}
-                      <button
-                        onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
-                        disabled={pagination.page === 1}
-                        className="px-6 py-3 bg-white/80 backdrop-blur-xl text-gray-700 font-bold rounded-xl shadow-lg hover:shadow-xl disabled:opacity-30 disabled:cursor-not-allowed transition-all border-2 border-purple-100 hover:border-purple-300 disabled:hover:border-purple-100 flex items-center gap-2 hover:-translate-x-1 active:scale-95"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
-                        </svg>
-                        <span className="hidden sm:inline">Précédent</span>
-                      </button>
-
-                      {/* Page Numbers */}
-                      <div className="flex items-center gap-2">
-                        {(() => {
-                          const pages = [];
-                          const totalPages = pagination.totalPages;
-                          const currentPage = pagination.page;
-
-                          // Always show first page
-                          pages.push(
-                            <button
-                              key={1}
-                              onClick={() => setPagination(prev => ({ ...prev, page: 1 }))}
-                              className={`min-w-[44px] h-11 rounded-xl font-bold text-base transition-all transform ${currentPage === 1
-                                ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-300 scale-110'
-                                : 'bg-white/80 backdrop-blur-xl text-gray-700 hover:bg-purple-50 border-2 border-purple-100 hover:border-purple-300 hover:scale-105 shadow-md'
-                                }`}
-                            >
-                              1
-                            </button>
-                          );
-
-                          // Show ellipsis after first page if needed
-                          if (currentPage > 3) {
-                            pages.push(
-                              <span key="ellipsis-1" className="px-2 text-gray-400 font-bold">
-                                ...
-                              </span>
-                            );
-                          }
-
-                          // Show pages around current page
-                          const startPage = Math.max(2, currentPage - 1);
-                          const endPage = Math.min(totalPages - 1, currentPage + 1);
-
-                          for (let i = startPage; i <= endPage; i++) {
-                            pages.push(
-                              <button
-                                key={i}
-                                onClick={() => setPagination(prev => ({ ...prev, page: i }))}
-                                className={`min-w-[44px] h-11 rounded-xl font-bold text-base transition-all transform ${currentPage === i
-                                  ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-300 scale-110'
-                                  : 'bg-white/80 backdrop-blur-xl text-gray-700 hover:bg-purple-50 border-2 border-purple-100 hover:border-purple-300 hover:scale-105 shadow-md'
-                                  }`}
-                              >
-                                {i}
-                              </button>
-                            );
-                          }
-
-                          // Show ellipsis before last page if needed
-                          if (currentPage < totalPages - 2) {
-                            pages.push(
-                              <span key="ellipsis-2" className="px-2 text-gray-400 font-bold">
-                                ...
-                              </span>
-                            );
-                          }
-
-                          // Always show last page if more than 1 page
-                          if (totalPages > 1) {
-                            pages.push(
-                              <button
-                                key={totalPages}
-                                onClick={() => setPagination(prev => ({ ...prev, page: totalPages }))}
-                                className={`min-w-[44px] h-11 rounded-xl font-bold text-base transition-all transform ${currentPage === totalPages
-                                  ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg shadow-purple-300 scale-110'
-                                  : 'bg-white/80 backdrop-blur-xl text-gray-700 hover:bg-purple-50 border-2 border-purple-100 hover:border-purple-300 hover:scale-105 shadow-md'
-                                  }`}
-                              >
-                                {totalPages}
-                              </button>
-                            );
-                          }
-
-                          return pages;
-                        })()}
-                      </div>
-
-                      {/* Next Button */}
-                      <button
-                        onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
-                        disabled={pagination.page === pagination.totalPages}
-                        className="px-6 py-3 bg-white/80 backdrop-blur-xl text-gray-700 font-bold rounded-xl shadow-lg hover:shadow-xl disabled:opacity-30 disabled:cursor-not-allowed transition-all border-2 border-purple-100 hover:border-purple-300 disabled:hover:border-purple-100 flex items-center gap-2 hover:translate-x-1 active:scale-95"
-                      >
-                        <span className="hidden sm:inline">Suivant</span>
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-                        </svg>
-                      </button>
-                    </div>
-
-                    {/* Page Info */}
-                    <div className="text-center">
-                      <p className="text-gray-600 font-semibold">
-                        Page <span className="text-purple-600 font-black">{pagination.page}</span> sur <span className="text-purple-600 font-black">{pagination.totalPages}</span>
-                        <span className="text-gray-400 mx-2">•</span>
-                        <span className="text-gray-500">{pagination.totalCount} formation{pagination.totalCount > 1 ? 's' : ''} au total</span>
-                      </p>
-                    </div>
-                  </div>
-                )}
+                <Pagination
+                  currentPage={pagination.page}
+                  totalPages={pagination.totalPages}
+                  totalCount={pagination.totalCount}
+                  onPageChange={(page) => setPagination(prev => ({ ...prev, page }))}
+                  colorScheme="purple"
+                  itemLabel="formation"
+                />
 
                 {trainings.length === 0 && (
                   <div className="flex flex-col items-center justify-center py-32 bg-white/60 backdrop-blur-xl rounded-3xl border-2 border-dashed border-purple-200 shadow-xl">

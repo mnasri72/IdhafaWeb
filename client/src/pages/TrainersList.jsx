@@ -10,6 +10,7 @@ import { useToast } from '../components/ToastContext';
 import AutocompleteInput from '../components/AutocompleteInput';
 
 import BuyCreditsModal from '../components/BuyCreditsModal';
+import Pagination from '../components/Pagination';
 
 const TrainersList = () => {
   const { user } = useAuth();
@@ -218,7 +219,8 @@ const TrainersList = () => {
 
       setPagination(prev => ({
         ...prev,
-        totalPages: response.data.pagination.totalPages
+        totalPages: response.data.pagination.totalPages,
+        totalCount: response.data.pagination.totalCount || 0
       }));
     } catch (error) {
       console.error('Failed to fetch trainers:', error);
@@ -1120,28 +1122,15 @@ const TrainersList = () => {
                   </div>
                 )}
 
-                {/* Pagination */}
-                {pagination.totalPages > 1 && (
-                  <div className="flex justify-center gap-3 mt-12">
-                    <button
-                      onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
-                      disabled={pagination.page === 1}
-                      className="px-6 py-3 bg-white/80 backdrop-blur-xl text-gray-700 font-bold rounded-xl shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all border-2 border-blue-100 hover:border-blue-300"
-                    >
-                      Précédent
-                    </button>
-                    <span className="px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black rounded-xl shadow-xl">
-                      Page {pagination.page} sur {pagination.totalPages}
-                    </span>
-                    <button
-                      onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
-                      disabled={pagination.page === pagination.totalPages}
-                      className="px-6 py-3 bg-white/80 backdrop-blur-xl text-gray-700 font-bold rounded-xl shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all border-2 border-blue-100 hover:border-blue-300"
-                    >
-                      Suivant
-                    </button>
-                  </div>
-                )}
+                {/* Pagination Component */}
+                <Pagination
+                  currentPage={pagination.page}
+                  totalPages={pagination.totalPages}
+                  totalCount={pagination.totalCount}
+                  onPageChange={(page) => setPagination(prev => ({ ...prev, page }))}
+                  colorScheme="blue"
+                  itemLabel="formateur"
+                />
 
                 {/* Empty State */}
                 {trainers.length === 0 && (

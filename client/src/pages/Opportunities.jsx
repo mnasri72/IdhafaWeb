@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import api, { opportunitiesAPI } from '../services/api';
 import BuyCreditsModal from '../components/BuyCreditsModal';
 import { useToast } from '../components/ToastContext';
+import Pagination from '../components/Pagination';
 
 const Opportunities = () => {
     const navigate = useNavigate();
@@ -27,6 +28,13 @@ const Opportunities = () => {
         contract_type: '',
         experience_level: '',
         remote_type: ''
+    });
+
+    const [pagination, setPagination] = useState({
+        page: 1,
+        limit: 12,
+        totalPages: 1,
+        totalCount: 0
     });
 
     const [formData, setFormData] = useState({
@@ -67,13 +75,24 @@ const Opportunities = () => {
         if (user) {
             fetchUserCredits();
         }
-    }, [user, filters]);
+    }, [user, filters, pagination.page]);
 
     const fetchOpportunities = async () => {
         try {
             setLoading(true);
-            const res = await opportunitiesAPI.getAll(filters);
+            const res = await opportunitiesAPI.getAll({
+                ...filters,
+                page: pagination.page,
+                limit: pagination.limit
+            });
             setOpportunities(res.data.opportunities || []);
+            if (res.data.pagination) {
+                setPagination(prev => ({
+                    ...prev,
+                    totalPages: res.data.pagination.totalPages,
+                    totalCount: res.data.pagination.totalCount
+                }));
+            }
         } catch (err) {
             console.error('Failed to fetch opportunities:', err);
             toast.show('Erreur lors du chargement des opportunités', 'error');
@@ -179,6 +198,7 @@ const Opportunities = () => {
             experience_level: '',
             remote_type: ''
         });
+        setPagination(prev => ({ ...prev, page: 1 }));
     };
 
     return (
@@ -405,6 +425,16 @@ const Opportunities = () => {
                                 ))}
                             </div>
                         )}
+
+                        {/* Pagination Component */}
+                        <Pagination
+                            currentPage={pagination.page}
+                            totalPages={pagination.totalPages}
+                            totalCount={pagination.totalCount}
+                            onPageChange={(page) => setPagination(prev => ({ ...prev, page }))}
+                            colorScheme="indigo"
+                            itemLabel="opportunité"
+                        />
                     </main>
                 </div>
             </div>
