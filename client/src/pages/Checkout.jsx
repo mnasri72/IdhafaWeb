@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
-import api from '../services/api';
+import api, { formationOrdersAPI } from '../services/api';
 
 const Checkout = () => {
   const navigate = useNavigate();
@@ -115,26 +115,42 @@ const Checkout = () => {
     if (!validateForm()) return;
     setLoading(true);
     try {
-      if (paymentMethod === 'transfer') {
-        // Send order to backend for transfer payment
-        // Process offline payment (bank transfer)
-        // For now, we simulate success for transfer as we don't have the order API definition here
-         await new Promise(resolve => setTimeout(resolve, 1000));
-        toast.show('Commande enregistrée, instructions envoyées par email.', 'success');
+      // Prepare order data
+      const orderData = {
+        items: cart.map(item => ({
+          id: item.id,
+          title: item.title,
+          price: item.price,
+          quantity: quantities[item.id] || (item.mode === 'intra' ? 5 : 1),
+          mode: item.mode || 'single',
+          duration_days: item.duration_days || 1
+        })),
+        paymentMethod: paymentMethod === 'transfer' ? 'transfer' : 'card',
+        billingAddress: formData.billingAddress,
+        billingCity: formData.billingCity,
+        billingZip: formData.billingZip
+      };
+
+      // Call API to create formation orders
+      const response = await formationOrdersAPI.create(orderData);
+
+      if (response.data.success) {
         localStorage.removeItem('cart');
-        navigate('/profile');
-      } else {
-        // Simulate card payment
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        toast.show('Paiement réussi!', 'success');
-        localStorage.removeItem('cart');
+
+        if (paymentMethod === 'transfer') {
+          toast.show('Commande enregistrée ! Instructions de virement envoyées par email.', 'success');
+        } else {
+          toast.show('Paiement réussi ! Vos formations sont accessibles.', 'success');
+        }
+
         setTimeout(() => {
           navigate('/profile');
         }, 2000);
       }
     } catch (error) {
-      console.error(error);
-      toast.show('Erreur lors du paiement', 'error');
+      console.error('Payment error:', error);
+      const errorMsg = error.response?.data?.error || 'Erreur lors du paiement';
+      toast.show(errorMsg, 'error');
     } finally {
       setLoading(false);
     }
@@ -238,9 +254,9 @@ const Checkout = () => {
             <div className="card p-6 bg-blue-50 border border-blue-200">
               <h2 className="text-2xl font-bold mb-4">Détails du virement</h2>
               <div className="space-y-2 text-gray-700">
-                <p><strong>Bénéficiaire:</strong> AL-IDHAFA Training Platform</p>
-                <p><strong>IBAN:</strong> TN59 1234 5678 9012 3456 7890</p>
-                <p><strong>BIC:</strong> DTUNTNTT</p>
+                <p><strong>Bénéficiaire:</strong> Société AL-IDHAFA</p>
+                <p><strong>RIB:</strong> 08 066 0220210005811 60</p>
+                <p><strong>Banque:</strong> BIAT</p>
                 <p><strong>Montant:</strong> {total.toFixed(2)} DT</p>
                 <p className="text-sm text-gray-600 mt-4">
                   Après votre virement, veuillez nous envoyer une preuve pour confirmer votre paiement.
@@ -298,43 +314,43 @@ const Checkout = () => {
             <h3 className="text-lg font-bold mb-4">Résumé de la commande</h3>
 
             <div className="space-y-3 max-h-64 overflow-y-auto mb-4">
-                {cart.map(item => (
-                  <div key={item.id} className="border-b last:border-0 pb-3 mb-3">
-                    <div className="flex justify-between text-sm mb-2">
-                      <span className="font-semibold">{item.title}</span>
-                      <span className="font-medium">
-                        {item.mode === 'intra'
-                          ? `${item.price} DT / jour`
-                          : `${item.price} DT${item.mode === 'single' ? '' : ' / pers'}`}
-                      </span>
+              {cart.map(item => (
+                <div key={item.id} className="border-b last:border-0 pb-3 mb-3">
+                  <div className="flex justify-between text-sm mb-2">
+                    <span className="font-semibold">{item.title}</span>
+                    <span className="font-medium">
+                      {item.mode === 'intra'
+                        ? `${item.price} DT / jour`
+                        : `${item.price} DT${item.mode === 'single' ? '' : ' / pers'}`}
+                    </span>
+                  </div>
+
+                  <div className="flex justify-between items-center text-xs text-gray-600">
+                    <div className="flex items-center gap-2">
+                      <label>Participants:</label>
+                      <input
+                        type="number"
+                        min={item.mode === 'intra' ? 5 : 1}
+                        max={item.mode === 'inter' ? 4 : undefined}
+                        value={quantities[item.id] || (item.mode === 'intra' ? 5 : 1)}
+                        onChange={(e) => updateQuantity(item.id, e.target.value)}
+                        className="w-16 p-1 border rounded text-center"
+                      />
+                      {item.mode === 'intra' && <span className="text-gray-400">(Min. 5)</span>}
+                      {item.mode === 'inter' && <span className="text-gray-400">(Max 4)</span>}
                     </div>
 
-                    <div className="flex justify-between items-center text-xs text-gray-600">
-                      <div className="flex items-center gap-2">
-                        <label>Participants:</label>
-                        <input
-                          type="number"
-                          min={item.mode === 'intra' ? 5 : 1}
-                          max={item.mode === 'inter' ? 4 : undefined}
-                          value={quantities[item.id] || (item.mode === 'intra' ? 5 : 1)}
-                          onChange={(e) => updateQuantity(item.id, e.target.value)}
-                          className="w-16 p-1 border rounded text-center"
-                        />
-                        {item.mode === 'intra' && <span className="text-gray-400">(Min. 5)</span>}
-                        {item.mode === 'inter' && <span className="text-gray-400">(Max 4)</span>}
-                      </div>
-
-                      <div className="font-bold">
-                        {item.mode === 'intra'
-                          ? `${(item.price * (item.duration_days || 1)).toFixed(2)} DT`
-                          : `${(item.price * (quantities[item.id] || 1)).toFixed(2)} DT`}
-                      </div>
-                    </div>
-                    <div className="text-xs text-gray-500 mt-1">
-                      Type: {item.type === 'a_la_carte' ? 'À la carte' : 'Continue'} • Mode: {item.mode === 'intra' ? 'Intra-entreprise' : (item.mode === 'single' ? 'Standard' : 'Inter-entreprise')}
+                    <div className="font-bold">
+                      {item.mode === 'intra'
+                        ? `${(item.price * (item.duration_days || 1)).toFixed(2)} DT`
+                        : `${(item.price * (quantities[item.id] || 1)).toFixed(2)} DT`}
                     </div>
                   </div>
-                ))}
+                  <div className="text-xs text-gray-500 mt-1">
+                    Type: {item.type === 'a_la_carte' ? 'À la carte' : 'Continue'} • Mode: {item.mode === 'intra' ? 'Intra-entreprise' : (item.mode === 'single' ? 'Standard' : 'Inter-entreprise')}
+                  </div>
+                </div>
+              ))}
             </div>
 
             <div className="border-t pt-4 space-y-2 mb-6">

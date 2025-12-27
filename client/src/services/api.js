@@ -101,7 +101,19 @@ export const adminAPI = {
   getAllMessages: (params) => api.get('/admin/messages', { params }),
   listPayments: (params) => api.get('/admin/payments', { params }),
   listCompanyMatricules: () => api.get('/admin/companies/matricules'),
-  listStudents: (params) => api.get('/admin/students', { params })
+  listStudents: (params) => api.get('/admin/students', { params }),
+
+  // Formation Orders
+  listFormationOrders: (params) => api.get('/admin/formation-orders', { params }),
+  getFormationOrderStats: () => api.get('/admin/formation-orders/stats'),
+  activateFormationOrder: (id) => api.put(`/admin/formation-orders/${id}/activate`),
+  cancelFormationOrder: (id) => api.put(`/admin/formation-orders/${id}/cancel`)
+};
+
+// Formation Orders API (User-facing)
+export const formationOrdersAPI = {
+  create: (data) => api.post('/formation-orders', data),
+  getMyOrders: (params) => api.get('/formation-orders/my-orders', { params })
 };
 
 // Collaboration API

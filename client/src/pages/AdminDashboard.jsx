@@ -70,6 +70,15 @@ const AdminDashboard = () => {
   const [contentSections, setContentSections] = useState([]);
   const [editingSection, setEditingSection] = useState(null);
 
+  // Formation Orders state
+  const [formationOrders, setFormationOrders] = useState([]);
+  const [formationOrdersPage, setFormationOrdersPage] = useState(1);
+  const [formationOrdersLimit] = useState(20);
+  const [formationOrdersTotalPages, setFormationOrdersTotalPages] = useState(1);
+  const [formationOrdersSearch, setFormationOrdersSearch] = useState('');
+  const [formationOrdersStatus, setFormationOrdersStatus] = useState('');
+  const [formationOrdersStats, setFormationOrdersStats] = useState(null);
+
   // per-row loading for users actions
   const [rowLoadingId, setRowLoadingId] = useState(null);
 
@@ -84,6 +93,7 @@ const AdminDashboard = () => {
     else if (activeTab === 'settings') fetchSettings();
     else if (activeTab === 'rne') fetchRneCompanies();
     else if (activeTab === 'students') fetchStudents();
+    else if (activeTab === 'formation-orders') fetchFormationOrders();
 
     // Always fetch all trainers for the dropdown
     fetchAllTrainers();
@@ -658,6 +668,69 @@ const AdminDashboard = () => {
     }
   };
 
+  /* -------------------- FORMATION ORDERS -------------------- */
+  const fetchFormationOrders = async (page = 1, search = '', status = '') => {
+    setLoading(true);
+    try {
+      const params = { page, limit: formationOrdersLimit };
+      if (search) params.search = search;
+      if (status) params.status = status;
+
+      const { data } = await adminAPI.listFormationOrders(params);
+      setFormationOrders(data.orders || []);
+      const pagination = data.pagination || { page: 1, totalPages: 1 };
+      setFormationOrdersPage(pagination.page || 1);
+      setFormationOrdersTotalPages(pagination.totalPages || 1);
+
+      // Fetch stats
+      const statsData = await adminAPI.getFormationOrderStats();
+      setFormationOrdersStats(statsData.data);
+    } catch (error) {
+      console.error('Failed to fetch formation orders:', error);
+      toast.show('Échec du chargement des commandes formations', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onActivateFormationOrder = async (orderId) => {
+    if (!confirm('Confirmer le paiement et activer cette formation ?')) return;
+    try {
+      setRowLoadingId(orderId);
+      await adminAPI.activateFormationOrder(orderId);
+      toast.show('Formation activée avec succès', 'success');
+      await fetchFormationOrders(formationOrdersPage, formationOrdersSearch, formationOrdersStatus);
+    } catch (err) {
+      console.error('Activate formation order error:', err);
+      toast.show(err.response?.data?.error || 'Erreur lors de l\'activation', 'error');
+    } finally {
+      setRowLoadingId(null);
+    }
+  };
+
+  const onCancelFormationOrder = async (orderId) => {
+    if (!confirm('Êtes-vous sûr de vouloir annuler cette commande ?')) return;
+    try {
+      setRowLoadingId(orderId);
+      await adminAPI.cancelFormationOrder(orderId);
+      toast.show('Commande annulée', 'success');
+      await fetchFormationOrders(formationOrdersPage, formationOrdersSearch, formationOrdersStatus);
+    } catch (err) {
+      console.error('Cancel formation order error:', err);
+      toast.show(err.response?.data?.error || 'Erreur lors de l\'annulation', 'error');
+    } finally {
+      setRowLoadingId(null);
+    }
+  };
+
+  // Debounce search for formation orders
+  useEffect(() => {
+    if (activeTab === 'formation-orders') {
+      const t = setTimeout(() => fetchFormationOrders(1, formationOrdersSearch, formationOrdersStatus), 350);
+      return () => clearTimeout(t);
+    }
+  }, [formationOrdersSearch, formationOrdersStatus, activeTab]);
+
   const allTabs = [
     { id: 'users', label: 'Utilisateurs', icon: '👥', desc: 'Gérer les utilisateurs' },
     { id: 'messages', label: 'Messages', icon: '💬', desc: 'Suivi des discussions' },
@@ -668,6 +741,7 @@ const AdminDashboard = () => {
     { id: 'tenders', label: "Appels d'Offres", icon: '📋', desc: 'Gérer les appels', adminOnly: true },
     { id: 'payments', label: 'Paiements', icon: '💳', desc: 'Suivi des paiements', adminOnly: true },
     { id: 'orders', label: 'Commandes', icon: '🧾', desc: 'Commandes virement', adminOnly: true },
+    { id: 'formation-orders', label: 'Formations Paiement', icon: '🎓', desc: 'Paiements formations', adminOnly: true },
     { id: 'quotation-requests', label: 'Demandes de Devis', icon: '📄', desc: 'Suivi des demandes de devis', adminOnly: true },
     { id: 'stats', label: 'Statistiques', icon: '📊', desc: 'Vue d\'ensemble', adminOnly: true },
     { id: 'content', label: 'Contenu', icon: '🖼️', desc: 'Page d\'accueil', adminOnly: true },
@@ -1916,6 +1990,158 @@ const AdminDashboard = () => {
                   </div>
                 )
               }
+
+              {/* Formation Orders Tab */}
+              {activeTab === 'formation-orders' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">Formations Paiement</h2>
+                    <button className="btn-secondary" onClick={() => fetchFormationOrders(formationOrdersPage, formationOrdersSearch, formationOrdersStatus)}>Actualiser</button>
+                  </div>
+
+                  {/* Stats Cards */}
+                  {formationOrdersStats && (
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                      <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
+                        <p className="text-yellow-600 text-sm font-medium">En attente</p>
+                        <p className="text-2xl font-bold text-yellow-700">{formationOrdersStats.pending_count || 0}</p>
+                      </div>
+                      <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+                        <p className="text-green-600 text-sm font-medium">Payées</p>
+                        <p className="text-2xl font-bold text-green-700">{formationOrdersStats.paid_count || 0}</p>
+                      </div>
+                      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                        <p className="text-blue-600 text-sm font-medium">Revenu Total</p>
+                        <p className="text-2xl font-bold text-blue-700">{parseFloat(formationOrdersStats.total_revenue || 0).toFixed(2)} DT</p>
+                      </div>
+                      <div className="bg-purple-50 border border-purple-200 rounded-xl p-4">
+                        <p className="text-purple-600 text-sm font-medium">Virements</p>
+                        <p className="text-2xl font-bold text-purple-700">{formationOrdersStats.transfer_payments || 0}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Filters */}
+                  <div className="mb-4 flex gap-4">
+                    <input
+                      type="text"
+                      placeholder="Rechercher (email, nom, référence, formation)..."
+                      className="input-field flex-1"
+                      value={formationOrdersSearch}
+                      onChange={(e) => setFormationOrdersSearch(e.target.value)}
+                    />
+                    <select
+                      className="input-field w-48"
+                      value={formationOrdersStatus}
+                      onChange={(e) => setFormationOrdersStatus(e.target.value)}
+                    >
+                      <option value="">Tous les statuts</option>
+                      <option value="pending">En attente</option>
+                      <option value="paid">Payé</option>
+                      <option value="cancelled">Annulé</option>
+                    </select>
+                  </div>
+
+                  {/* Table */}
+                  {loading ? (
+                    <div className="text-center py-12">Chargement...</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Référence</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Client</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Formation</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Montant</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Méthode</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Date</th>
+                            <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {formationOrders.length === 0 ? (
+                            <tr>
+                              <td colSpan="8" className="px-4 py-8 text-center text-gray-500">
+                                Aucune commande trouvée
+                              </td>
+                            </tr>
+                          ) : (
+                            formationOrders.map(order => (
+                              <tr key={order.id} className="hover:bg-gray-50">
+                                <td className="px-4 py-3 text-sm font-mono text-blue-600">{order.order_reference}</td>
+                                <td className="px-4 py-3 text-sm">
+                                  <div>{order.user_first_name} {order.user_last_name}</div>
+                                  <div className="text-xs text-gray-500">{order.user_email}</div>
+                                </td>
+                                <td className="px-4 py-3 text-sm">
+                                  <div className="max-w-xs truncate">{order.training_title}</div>
+                                </td>
+                                <td className="px-4 py-3 text-sm font-semibold">{parseFloat(order.total_amount).toFixed(2)} DT</td>
+                                <td className="px-4 py-3 text-sm">
+                                  <span className={`px-2 py-1 rounded text-xs ${order.payment_method === 'card' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'}`}>
+                                    {order.payment_method === 'card' ? 'Carte' : 'Virement'}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-sm">
+                                  <span className={`px-2 py-1 rounded text-xs font-medium ${order.status === 'paid' ? 'bg-green-100 text-green-700' :
+                                      order.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
+                                        'bg-red-100 text-red-700'
+                                    }`}>
+                                    {order.status === 'paid' ? 'Payé' : order.status === 'pending' ? 'En attente' : 'Annulé'}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-sm text-gray-500">
+                                  {new Date(order.created_at).toLocaleDateString('fr-FR')}
+                                </td>
+                                <td className="px-4 py-3 text-sm">
+                                  {order.status === 'pending' && (
+                                    <div className="flex gap-2">
+                                      <button
+                                        onClick={() => onActivateFormationOrder(order.id)}
+                                        disabled={rowLoadingId === order.id}
+                                        className="px-3 py-1 bg-green-600 text-white rounded text-xs hover:bg-green-700 disabled:opacity-50"
+                                      >
+                                        {rowLoadingId === order.id ? '...' : 'Activer'}
+                                      </button>
+                                      <button
+                                        onClick={() => onCancelFormationOrder(order.id)}
+                                        disabled={rowLoadingId === order.id}
+                                        className="px-3 py-1 bg-red-100 text-red-700 rounded text-xs hover:bg-red-200 disabled:opacity-50"
+                                      >
+                                        Annuler
+                                      </button>
+                                    </div>
+                                  )}
+                                  {order.status === 'paid' && (
+                                    <span className="text-green-600 text-xs">✓ Activé</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+
+                      {/* Pagination */}
+                      {formationOrdersTotalPages > 1 && (
+                        <div className="flex justify-center gap-2 mt-4">
+                          {Array.from({ length: formationOrdersTotalPages }, (_, i) => i + 1).map(page => (
+                            <button
+                              key={page}
+                              onClick={() => fetchFormationOrders(page, formationOrdersSearch, formationOrdersStatus)}
+                              className={`px-3 py-1 rounded ${formationOrdersPage === page ? 'bg-blue-600 text-white' : 'bg-gray-200'}`}
+                            >
+                              {page}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Settings Tab */}
               {activeTab === 'settings' && (

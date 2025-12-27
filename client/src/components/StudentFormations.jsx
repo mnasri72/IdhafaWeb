@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Award, Calendar, MapPin, CheckCircle, Clock, Play, Eye } from 'lucide-react';
+import { BookOpen, Award, Calendar, MapPin, CheckCircle, Clock, Play, Eye, User } from 'lucide-react';
 import api from '../services/api';
 import { useToast } from './ToastContext';
+import TrainingModal from './TrainingModal';
 
 const StudentFormations = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const [loading, setLoading] = useState(true);
+  const [selectedTraining, setSelectedTraining] = useState(null);
   const [formations, setFormations] = useState({
     ongoing: [],
     completed: [],
@@ -119,59 +121,48 @@ const StudentFormations = () => {
               {formations.ongoing.map((formation) => (
                 <div
                   key={formation.id}
-                  className="bg-gradient-to-br from-white to-gray-50 border border-gray-200 rounded-xl overflow-hidden hover:shadow-lg transition-all group"
+                  onClick={() => setSelectedTraining(formation)}
+                  className="bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-lg transition-all group cursor-pointer"
                 >
                   {/* Image */}
-                  {formation.image_url && (
-                    <div className="relative h-48 overflow-hidden">
+                  <div className="relative h-48 overflow-hidden bg-gradient-to-br from-blue-100 to-blue-50">
+                    {formation.image_url ? (
                       <img
                         src={formation.image_url}
                         alt={formation.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      <div className="absolute top-3 right-3">
-                        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getTypeBadgeColor(formation.type)}`}>
-                          {getTypeLabel(formation.type)}
-                        </span>
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <BookOpen className="w-16 h-16 text-blue-300" />
                       </div>
+                    )}
+                    <div className="absolute top-3 right-3">
+                      <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getTypeBadgeColor(formation.type)}`}>
+                        {getTypeLabel(formation.type)}
+                      </span>
                     </div>
-                  )}
+                  </div>
 
                   <div className="p-5">
                     <h3 className="text-lg font-bold text-gray-900 mb-3 line-clamp-2 group-hover:text-blue-600 transition-colors">
                       {formation.title}
                     </h3>
 
-                    {/* Progress Bar */}
-                    <div className="mb-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium text-gray-700">Progression</span>
-                        <span className="text-sm font-bold text-blue-600">{formation.progress || 0}%</span>
-                      </div>
-                      <div className="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden">
-                        <div
-                          className="bg-gradient-to-r from-blue-500 to-blue-600 h-2.5 rounded-full transition-all duration-500"
-                          style={{ width: `${formation.progress || 0}%` }}
-                        ></div>
-                      </div>
-                    </div>
-
-                    {/* Metadata */}
-                    {formation.instructor && (
-                      <p className="text-sm text-gray-600 mb-4 flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
-                        Formateur: {formation.instructor}
+                    {/* Trainer */}
+                    {formation.trainer_name && (
+                      <p className="text-sm text-gray-600 mb-3 flex items-center gap-2">
+                        <User className="w-4 h-4 text-blue-500" />
+                        <span>Formateur: <strong>{formation.trainer_name}</strong></span>
                       </p>
                     )}
 
-                    {/* Action Button */}
-                    <button
-                      onClick={() => navigate(`/formations/${formation.id}`)}
-                      className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg font-medium transition-all flex items-center justify-center gap-2 shadow-sm hover:shadow"
-                    >
-                      <Play className="w-4 h-4" />
-                      Continuer la formation
-                    </button>
+                    {/* Price */}
+                    {formation.price && (
+                      <p className="text-sm text-gray-500">
+                        <span className="font-semibold text-blue-600">{parseFloat(formation.price).toFixed(2)} DT</span>
+                      </p>
+                    )}
                   </div>
                 </div>
               ))}
@@ -340,6 +331,14 @@ const StudentFormations = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Training Modal */}
+      {selectedTraining && (
+        <TrainingModal
+          training={selectedTraining}
+          onClose={() => setSelectedTraining(null)}
+        />
       )}
     </div>
   );

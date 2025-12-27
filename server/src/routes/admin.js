@@ -1152,3 +1152,236 @@ router.get('/messages', authenticate, requireAdminOrModerator, async (req, res) 
   }
 });
 
+/* -------------------- FORMATION ORDERS (Admin) -------------------- */
+// Ensure formation_orders table exists
+const ensureFormationOrdersTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS formation_orders (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        training_id INTEGER REFERENCES trainings(id) ON DELETE SET NULL,
+        order_reference VARCHAR(32) UNIQUE NOT NULL,
+        training_title VARCHAR(255),
+        quantity INTEGER DEFAULT 1,
+        unit_price NUMERIC(10,2),
+        total_amount NUMERIC(10,2) NOT NULL,
+        payment_method VARCHAR(20) CHECK (payment_method IN ('card', 'transfer')),
+        status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'cancelled')),
+        billing_address TEXT,
+        billing_city VARCHAR(100),
+        billing_zip VARCHAR(20),
+        mode VARCHAR(20),
+        duration_days INTEGER,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        activated_at TIMESTAMP,
+        activated_by INTEGER REFERENCES users(id)
+      )
+    `);
+  } catch (err) {
+    console.warn('ensureFormationOrdersTable error:', err.message);
+  }
+};
+
+// GET /api/admin/formation-orders - List all formation orders
+router.get('/formation-orders', authenticate, requireAdmin, async (req, res) => {
+  try {
+    await ensureFormationOrdersTable();
+    const { page = 1, limit = 20, status = '', search = '' } = req.query;
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
+    const offset = (pageNum - 1) * limitNum;
+
+    let query = `
+      SELECT 
+        fo.*,
+        u.email as user_email,
+        u.first_name as user_first_name,
+        u.last_name as user_last_name,
+        u.phone as user_phone,
+        t.image_url as training_image,
+        COUNT(*) OVER() as total_count
+      FROM formation_orders fo
+      LEFT JOIN users u ON fo.user_id = u.id
+      LEFT JOIN trainings t ON fo.training_id = t.id
+      WHERE 1=1
+    `;
+    const params = [];
+    let paramIdx = 1;
+
+    if (status && status !== 'all') {
+      query += ` AND fo.status = $${paramIdx}`;
+      params.push(status);
+      paramIdx++;
+    }
+
+    if (search && search.trim()) {
+      query += ` AND (
+        fo.order_reference ILIKE $${paramIdx} OR
+        fo.training_title ILIKE $${paramIdx} OR
+        u.email ILIKE $${paramIdx} OR
+        u.first_name ILIKE $${paramIdx} OR
+        u.last_name ILIKE $${paramIdx}
+      )`;
+      params.push(`%${search.trim()}%`);
+      paramIdx++;
+    }
+
+    query += ` ORDER BY fo.created_at DESC LIMIT $${paramIdx} OFFSET $${paramIdx + 1}`;
+    params.push(limitNum, offset);
+
+    const result = await pool.query(query, params);
+    const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
+
+    res.json({
+      orders: result.rows,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        totalCount,
+        totalPages: Math.ceil(totalCount / limitNum)
+      }
+    });
+  } catch (err) {
+    console.error('Admin formation orders list error:', err);
+    res.status(500).json({ error: 'Failed to fetch formation orders' });
+  }
+});
+
+// GET /api/admin/formation-orders/stats - Get statistics
+router.get('/formation-orders/stats', authenticate, requireAdmin, async (req, res) => {
+  try {
+    await ensureFormationOrdersTable();
+    const result = await pool.query(`
+      SELECT
+        COUNT(*) as total_orders,
+        COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_count,
+        COUNT(CASE WHEN status = 'paid' THEN 1 END) as paid_count,
+        COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_count,
+        COALESCE(SUM(CASE WHEN status = 'paid' THEN total_amount ELSE 0 END), 0) as total_revenue,
+        COUNT(CASE WHEN payment_method = 'card' THEN 1 END) as card_payments,
+        COUNT(CASE WHEN payment_method = 'transfer' THEN 1 END) as transfer_payments
+      FROM formation_orders
+    `);
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('Admin formation orders stats error:', err);
+    res.status(500).json({ error: 'Failed to fetch stats' });
+  }
+});
+
+// PUT /api/admin/formation-orders/:id/activate - Activate a formation order
+router.put('/formation-orders/:id/activate', authenticate, requireAdmin, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    await client.query('BEGIN');
+
+    // Get order details
+    const orderRes = await client.query(
+      `SELECT fo.*, u.email, u.first_name, u.last_name
+       FROM formation_orders fo
+       JOIN users u ON fo.user_id = u.id
+       WHERE fo.id = $1 FOR UPDATE`,
+      [id]
+    );
+
+    if (orderRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    const order = orderRes.rows[0];
+
+    if (order.status === 'paid') {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Order already activated' });
+    }
+
+    if (order.status === 'cancelled') {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Cannot activate cancelled order' });
+    }
+
+    // Update order status
+    await client.query(
+      `UPDATE formation_orders 
+       SET status = 'paid', activated_at = NOW(), activated_by = $1 
+       WHERE id = $2`,
+      [req.user.id, id]
+    );
+
+    await client.query('COMMIT');
+
+    // Send activation confirmation email
+    try {
+      await sendMail({
+        to: order.email,
+        subject: 'Formation Activée - AL-IDHAFA',
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <div style="background: linear-gradient(135deg, #16A34A 0%, #15803D 100%); padding: 20px; text-align: center; color: white; border-radius: 8px 8px 0 0;">
+              <h1 style="margin: 0;">AL-IDHAFA</h1>
+              <p style="margin: 5px 0 0 0;">Formation Activée !</p>
+            </div>
+            <div style="background: #f5f5f5; padding: 30px; border-radius: 0 0 8px 8px;">
+              <p style="color: #333; font-size: 16px;">Bonjour ${order.first_name} ${order.last_name},</p>
+              <p style="color: #666; font-size: 14px;">
+                Excellente nouvelle ! Votre paiement a été confirmé et votre formation est maintenant active.
+              </p>
+              <div style="background: white; border: 2px solid #16A34A; padding: 20px; margin: 20px 0; border-radius: 8px;">
+                <h3 style="color: #16A34A; margin: 0 0 15px 0;">✓ Formation activée</h3>
+                <p style="color: #333; margin: 5px 0;"><strong>${order.training_title}</strong></p>
+                <p style="color: #666; margin: 5px 0;">Référence: ${order.order_reference}</p>
+                <p style="color: #333; margin: 10px 0 0 0; font-weight: bold;">
+                  Montant: ${parseFloat(order.total_amount).toFixed(2)} DT
+                </p>
+              </div>
+              <p style="color: #666; font-size: 14px;">
+                Vous pouvez accéder à votre formation depuis la section "Mes Formations" de votre profil.
+              </p>
+              <hr style="border: none; border-top: 1px solid #ddd; margin: 20px 0;">
+              <p style="color: #999; font-size: 11px; text-align: center;">
+                © 2025 AL-IDHAFA. Tous droits réservés.
+              </p>
+            </div>
+          </div>
+        `
+      });
+    } catch (emailErr) {
+      console.error('Failed to send activation email:', emailErr);
+      // Don't fail the request if email fails
+    }
+
+    res.json({ success: true, message: 'Formation order activated' });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Admin activate formation order error:', err);
+    res.status(500).json({ error: 'Failed to activate order' });
+  } finally {
+    client.release();
+  }
+});
+
+// PUT /api/admin/formation-orders/:id/cancel - Cancel a formation order
+router.put('/formation-orders/:id/cancel', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await pool.query(
+      `UPDATE formation_orders SET status = 'cancelled' WHERE id = $1 AND status = 'pending' RETURNING *`,
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Order not found or cannot be cancelled' });
+    }
+
+    res.json({ success: true, message: 'Order cancelled' });
+  } catch (err) {
+    console.error('Admin cancel formation order error:', err);
+    res.status(500).json({ error: 'Failed to cancel order' });
+  }
+});
+

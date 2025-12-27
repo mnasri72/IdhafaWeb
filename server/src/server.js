@@ -1,4 +1,4 @@
-import express from 'express'; // Restart trigger 2
+import express from 'express'; // Restart trigger 5 - trainer_name join
 import cors from 'cors';
 import dotenv from 'dotenv';
 import http from 'http';
@@ -21,6 +21,7 @@ import chatRoutes from './routes/chat.js';
 import studentsRoutes from './routes/students.js';
 import certificatesRoutes from './routes/certificates.js';
 import opportunitiesRoutes from './routes/opportunities.js';
+import formationOrdersRoutes from './routes/formation-orders.js';
 import runMigrations from './config/migrate.js';
 
 dotenv.config();
@@ -121,6 +122,7 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/students', studentsRoutes);
 app.use('/api/certificates', certificatesRoutes);
 app.use('/api/opportunities', opportunitiesRoutes);
+app.use('/api/formation-orders', formationOrdersRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
