@@ -256,34 +256,34 @@ const Layout = () => {
                 <span className="text-xl">👨‍🏫</span>
                 {t('nav.trainers')}
               </Link>
+              <Link
+                to="/opportunites"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
+              >
+                <span className="text-xl">🚀</span>
+                {t('nav.opportunities')}
+              </Link>
+              {(isAdmin(user) || user?.role === 'trainer' || user?.role === 'formateur' || user?.role === 'company' || user?.role === 'entreprise') && (
                 <Link
-                  to="/opportunites"
+                  to="/missions"
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
                 >
-                  <span className="text-xl">🚀</span>
-                  {t('nav.opportunities')}
+                  <span className="text-xl">🎯</span>
+                  {t('nav.missions')}
                 </Link>
-                {(isAdmin(user) || user?.role === 'trainer' || user?.role === 'formateur' || user?.role === 'company' || user?.role === 'entreprise') && (
-                  <Link
-                    to="/missions"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
-                  >
-                    <span className="text-xl">🎯</span>
-                    {t('nav.missions')}
-                  </Link>
-                )}
-                {(isAdmin(user) || user?.role === 'trainer' || user?.role === 'formateur' || user?.role === 'company' || user?.role === 'entreprise') && (
-                  <Link
-                    to="/missions"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
-                  >
-                    <span className="text-xl">🎯</span>
-                    {t('nav.missions')}
-                  </Link>
-                )}
+              )}
+              {(isAdmin(user) || user?.role === 'trainer' || user?.role === 'formateur' || user?.role === 'company' || user?.role === 'entreprise') && (
+                <Link
+                  to="/missions"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
+                >
+                  <span className="text-xl">🎯</span>
+                  {t('nav.missions')}
+                </Link>
+              )}
 
               {isAdminOrModerator(user) && (
                 <Link
@@ -367,6 +367,8 @@ const Layout = () => {
                 <li><Link to="/formations" className="text-gray-400 hover:text-white">{t('nav.trainings')}</Link></li>
                 <li><Link to="/appels-offres" className="text-gray-400 hover:text-white">{t('nav.tenders')}</Link></li>
                 <li><Link to="/formateurs" className="text-gray-400 hover:text-white">{t('nav.trainers')}</Link></li>
+                <li><Link to="/qui-sommes-nous" className="text-gray-400 hover:text-white">Qui sommes-nous</Link></li>
+                <li><Link to="/conditions-generales" className="text-gray-400 hover:text-white">Conditions Générales</Link></li>
               </ul>
             </div>
           </div>

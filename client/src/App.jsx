@@ -19,6 +19,8 @@ import Checkout from './pages/Checkout';
 import LeaveReview from './pages/LeaveReview';
 import DeposerAppelOffre from './pages/DeposerAppelOffre';
 import Missions from './pages/Missions';
+import AboutUs from './pages/AboutUs';
+import TermsOfService from './pages/TermsOfService';
 
 import AdminDashboard from './pages/AdminDashboard';
 import AdminMessages from './pages/AdminMessages';
@@ -44,6 +46,8 @@ const routes = [
       { path: 'formateurs', element: <TrainersList /> },
       { path: 'opportunites', element: <Opportunities /> },
       { path: 'missions', element: <Missions /> },
+      { path: 'qui-sommes-nous', element: <AboutUs /> },
+      { path: 'conditions-generales', element: <TermsOfService /> },
       {
         path: 'cart',
         element: (

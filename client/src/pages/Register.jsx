@@ -1245,7 +1245,7 @@ const Register = () => {
                         className={`w-5 h-5 mt-1 rounded ${errors.terms ? 'border-red-300' : 'border-gray-300'}`}
                       />
                       <label htmlFor="terms" className="text-gray-700">
-                        J'accepte les <span className="font-semibold">Conditions Générales d'Utilisation</span> *
+                        J'accepte les <Link to="/conditions-generales" target="_blank" className="font-semibold text-teal-600 hover:underline">Conditions Générales d'Utilisation</Link> *
                       </label>
                     </div>
                     {errors.terms && <p className="text-red-600 text-sm">{errors.terms}</p>}
@@ -1563,7 +1563,7 @@ const Register = () => {
                     className={`w-5 h-5 mt-1 rounded ${errors.terms ? 'border-red-300' : 'border-gray-300'}`}
                   />
                   <label htmlFor="terms3" className="text-gray-700">
-                    J'accepte les <span className="font-semibold">Conditions Générales d'Utilisation</span> *
+                    J'accepte les <Link to="/conditions-generales" target="_blank" className="font-semibold text-teal-600 hover:underline">Conditions Générales d'Utilisation</Link> *
                   </label>
                 </div>
                 {errors.terms && <p className="text-red-600 text-sm">{errors.terms}</p>}
