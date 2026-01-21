@@ -7,12 +7,11 @@ import { useTranslation } from 'react-i18next';
 import api, { BASE_URL } from '../services/api';
 
 const Layout = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, logo } = useAuth();
   const { unreadMessages } = useSocket() || { unreadMessages: {} };
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const [cartCount, setCartCount] = useState(0);
-  const [logo, setLogo] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -24,16 +23,6 @@ const Layout = () => {
     }
   }, [i18n.language, mobileMenuOpen]);
 
-  const fetchLogo = async () => {
-    try {
-      const res = await api.get('/content/logo');
-      if (res.data.url) {
-        setLogo(res.data.url);
-      }
-    } catch (error) {
-      console.error('Error fetching logo:', error);
-    }
-  };
 
   const updateCartCount = () => {
     const cart = JSON.parse(localStorage.getItem('cart') || '[]');
@@ -264,26 +253,14 @@ const Layout = () => {
                 <span className="text-xl">🚀</span>
                 {t('nav.opportunities')}
               </Link>
-              {(isAdmin(user) || user?.role === 'trainer' || user?.role === 'formateur' || user?.role === 'company' || user?.role === 'entreprise') && (
-                <Link
-                  to="/missions"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
-                >
-                  <span className="text-xl">🎯</span>
-                  {t('nav.missions')}
-                </Link>
-              )}
-              {(isAdmin(user) || user?.role === 'trainer' || user?.role === 'formateur' || user?.role === 'company' || user?.role === 'entreprise') && (
-                <Link
-                  to="/missions"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
-                >
-                  <span className="text-xl">🎯</span>
-                  {t('nav.missions')}
-                </Link>
-              )}
+              <Link
+                to="/missions"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
+              >
+                <span className="text-xl">🎯</span>
+                {t('nav.missions')}
+              </Link>
 
               {isAdminOrModerator(user) && (
                 <Link
@@ -357,7 +334,6 @@ const Layout = () => {
             </div>
             <div>
               <h3 className="text-lg font-bold mb-4">Contact</h3>
-              <p className="text-gray-400">Avenue Habib Bourguiba, Kasserine 1200</p>
               <p className="text-gray-400">idhafa@idhafa.com</p>
               <p className="text-gray-400">+216 40 40 99 66</p>
             </div>
