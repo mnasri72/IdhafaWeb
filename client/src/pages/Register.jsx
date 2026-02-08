@@ -89,6 +89,12 @@ const Register = () => {
       title: 'Entreprise',
       description: 'Publiez vos appels d\'offres et trouvez les meilleurs talents',
       icon: '🏢'
+    },
+    {
+      id: 'organisme',
+      title: 'Organisme de Formation',
+      description: 'Gérez vos formations et trouvez les meilleurs formateurs',
+      icon: '🏛️'
     }
   ];
 
@@ -141,15 +147,11 @@ const Register = () => {
     if (!formData.photo) newErrors.photo = 'Photo requise';
     if (!formData.firstName.trim()) newErrors.firstName = 'Prénom requis';
     if (!formData.lastName.trim()) newErrors.lastName = 'Nom requis';
-    if (!formData.cin.trim()) {
-      newErrors.cin = selectedRole === 'company' ? 'Matricule Fiscale requise' : 'CIN requis';
-    } else if (selectedRole === 'company' && !/^\d{7}[A-Za-z]$/.test(formData.cin.trim())) {
+    if (formData.cin.trim() && (selectedRole === 'company' || selectedRole === 'organisme') && !/^\d{7}[A-Za-z]$/.test(formData.cin.trim())) {
       newErrors.cin = 'Format invalide. Utilisez: 7 chiffres + 1 lettre (ex: 1234567R)';
     }
-    if (selectedRole === 'company') {
-      if (!formData.fiscalId.trim()) {
-        newErrors.fiscalId = 'Matricule Fiscale requise';
-      } else if (!/^\d{7}[A-Za-z]$/.test(formData.fiscalId.trim())) {
+    if (selectedRole === 'company' || selectedRole === 'organisme') {
+      if (formData.fiscalId.trim() && !/^\d{7}[A-Za-z]$/.test(formData.fiscalId.trim())) {
         newErrors.fiscalId = 'Format invalide. Utilisez: 7 chiffres + 1 lettre (ex: 1234567R)';
       }
     }
@@ -169,12 +171,18 @@ const Register = () => {
   };
 
   const checkCINUniqueness = async () => {
+    const cinToCheck = (selectedRole === 'company' || selectedRole === 'organisme')
+      ? formData.fiscalId
+      : formData.cin;
+
+    if (!cinToCheck) return true;
+
     try {
       const response = await fetch(`${BASE_URL}/api/auth/check-cin`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          cin: formData.cin,
+          cin: cinToCheck,
           role: selectedRole
         })
       });
@@ -182,18 +190,20 @@ const Register = () => {
       const data = await response.json();
 
       if (!response.ok) {
+        const errorKey = (selectedRole === 'company' || selectedRole === 'organisme') ? 'fiscalId' : 'cin';
         setErrors((prev) => ({
           ...prev,
-          cin: data.error || 'Ce CIN/Matricule est déjà utilisé. Vous ne pouvez vous inscrire qu\'une seule fois.'
+          [errorKey]: data.error || 'Ce CIN/Matricule est déjà utilisé. Vous ne pouvez vous inscrire qu\'une seule fois.'
         }));
         return false;
       }
 
       return true;
     } catch (err) {
+      const errorKey = (selectedRole === 'company' || selectedRole === 'organisme') ? 'fiscalId' : 'cin';
       setErrors((prev) => ({
         ...prev,
-        cin: 'Erreur lors de la vérification. Veuillez réessayer.'
+        [errorKey]: 'Erreur lors de la vérification. Veuillez réessayer.'
       }));
       return false;
     }
@@ -205,8 +215,12 @@ const Register = () => {
     if (!formData.statutSocial2) newErrors.statutSocial2 = 'Statut social requis';
     if (!formData.email2.trim()) newErrors.email2 = 'Email requis';
     if (formData.email2 && !formData.email2.includes('@')) newErrors.email2 = 'Email invalide';
-    if (!formData.phone2.trim()) newErrors.phone2 = 'Téléphone requis';
-    if (!formData.vehicule2) newErrors.vehicule2 = 'Veuillez indiquer si vous êtes véhiculé';
+    if (selectedRole !== 'company' && selectedRole !== 'organisme' && !formData.phone2.trim()) {
+      newErrors.phone2 = 'Téléphone requis';
+    }
+    if (selectedRole !== 'company' && selectedRole !== 'organisme' && !formData.vehicule2) {
+      newErrors.vehicule2 = 'Veuillez indiquer si vous êtes véhiculé';
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -259,14 +273,10 @@ const Register = () => {
   const handleNext = async () => {
     let isValid = false;
 
-    // Step 1: OTP Verification - require both email and WhatsApp verified
+    // Step 1: OTP Verification - Email required, Phone optional
     if (currentStep === 1) {
       if (!codeVerified) {
         setSubmitError('Veuillez vérifier votre email');
-        return;
-      }
-      if (!whatsappVerified) {
-        setSubmitError('Veuillez vérifier votre numéro de téléphone');
         return;
       }
       setSubmitError('');
@@ -530,16 +540,14 @@ const Register = () => {
     console.log('handleSubmit called for role:', selectedRole);
 
     // Both email and WhatsApp must be verified for ALL roles
+    // Email verification mandatory
     if (!codeVerified) {
       console.log('Email not verified');
       setSubmitError('Veuillez vérifier votre email avant de continuer');
       return;
     }
-    if (!whatsappVerified) {
-      console.log('WhatsApp not verified');
-      setSubmitError('Veuillez vérifier votre numéro de téléphone avant de continuer');
-      return;
-    }
+    console.log('Email verified, proceeding (Phone is optional)');
+
     console.log('Email and WhatsApp verified');
 
     // Validate step 2 (personal info) for all roles
@@ -585,7 +593,15 @@ const Register = () => {
         }),
         ...(selectedRole === 'company' && {
           companyName: formData.lastName,
-          fiscalId: formData.fiscalId
+          fiscalId: formData.fiscalId,
+          domain: customDomain || formData.domaine
+        }),
+        ...(selectedRole === 'organisme' && {
+          organismeName: formData.lastName,
+          fiscalId: formData.fiscalId,
+          domain: customDomain || formData.domaine,
+          address: formData.adresse,
+          website: formData.siteInternet
         }),
         nationality: formData.nationality
       };
@@ -770,7 +786,7 @@ const Register = () => {
 
                   {/* Phone Input */}
                   <div className="mb-4">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone Mobile *</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone Mobile (Optionnel)</label>
                     <div className="flex gap-2">
                       <input
                         type="tel"
@@ -863,7 +879,7 @@ const Register = () => {
                 {/* Photo Upload */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-3">
-                    Photo {selectedRole === 'company' ? '(Logo)' : ''} *
+                    Photo {(selectedRole === 'company' || selectedRole === 'organisme') ? '(Logo)' : ''} *
                   </label>
                   <div className="flex items-center gap-4">
                     {formData.photo && (
@@ -918,33 +934,34 @@ const Register = () => {
                   </div>
                 </div>
 
-                {/* CIN / Matricule Fiscale */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {selectedRole === 'company' ? 'Matricule Fiscale' : 'CIN (Carte Nationale)'} *
-                  </label>
-                  <input
-                    type="text"
-                    maxLength="8"
-                    value={formData.cin.toUpperCase()}
-                    onChange={(e) => {
-                      const value = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
-                      if (value.length <= 8) {
-                        setFormData({ ...formData, cin: value });
-                      }
-                    }}
-                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.cin ? 'border-red-300' : 'border-gray-300'
-                      }`}
-                    placeholder={selectedRole === 'company' ? '1234567R' : 'Numéro CIN'}
-                  />
-                  {selectedRole === 'company' && <p className="text-xs text-gray-500 mt-1">Format: 7 chiffres + 1 lettre (ex: 1234567R)</p>}
-                  {errors.cin && <p className="text-red-600 text-sm mt-1">{errors.cin}</p>}
-                </div>
-
-                {/* Company Fiscal ID */}
-                {selectedRole === 'company' && (
+                {/* CIN / Matricule Fiscale - Only for regular users, not company/organisme who use fiscalId block below */}
+                {(selectedRole !== 'company' && selectedRole !== 'organisme') && (
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Matricule Fiscale *</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      CIN (Carte Nationale) (Optionnel)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength="8"
+                      value={formData.cin.toUpperCase()}
+                      onChange={(e) => {
+                        const value = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+                        if (value.length <= 8) {
+                          setFormData({ ...formData, cin: value });
+                        }
+                      }}
+                      className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.cin ? 'border-red-300' : 'border-gray-300'
+                        }`}
+                      placeholder="Numéro CIN"
+                    />
+                    {errors.cin && <p className="text-red-600 text-sm mt-1">{errors.cin}</p>}
+                  </div>
+                )}
+
+                {/* Company/Organisme Fiscal ID */}
+                {(selectedRole === 'company' || selectedRole === 'organisme') && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Matricule Fiscale (Optionnel)</label>
                     <input
                       type="text"
                       maxLength="8"
@@ -987,30 +1004,37 @@ const Register = () => {
 
                 {/* Address */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Adresse personnelle</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    {(selectedRole === 'company' || selectedRole === 'organisme') ? "L'adresse du siège social" : "Adresse personnelle"}
+                  </label>
                   <input
                     type="text"
                     value={formData.adresse}
                     onChange={(e) => setFormData({ ...formData, adresse: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
-                    placeholder="Votre adresse"
+                    placeholder={selectedRole === 'company' ? "Adresse du siège social" : "Votre adresse"}
                   />
                 </div>
 
                 {/* Date of Birth */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Date de naissance</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    {selectedRole === 'company' ? "Année de fondation" : "Date de naissance"}
+                  </label>
                   <input
-                    type="date"
+                    type={selectedRole === 'company' ? "text" : "date"}
                     value={formData.dateNaissance}
                     onChange={(e) => setFormData({ ...formData, dateNaissance: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    placeholder={(selectedRole === 'company' || selectedRole === 'organisme') ? "Ex: 2020" : ""}
                   />
                 </div>
 
                 {/* City */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Ville de résidence *</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    {(selectedRole === 'company' || selectedRole === 'organisme') ? "Gouvernorat" : "Ville de résidence"} *
+                  </label>
                   <select
                     value={formData.ville}
                     onChange={(e) => setFormData({ ...formData, ville: e.target.value })}
@@ -1082,7 +1106,7 @@ const Register = () => {
 
                     {/* Phone */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone WhatsApp *</label>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone WhatsApp (Optionnel)</label>
                       <div className="flex gap-2">
                         <input
                           type="tel"
@@ -1260,7 +1284,7 @@ const Register = () => {
                 {/* Statut Social / Statut Juridique */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {selectedRole === 'trainer' ? 'Statut Social *' : 'Statut Juridique *'}
+                    {selectedRole === 'trainer' ? 'Statut Social *' : (selectedRole === 'company' || selectedRole === 'organisme') ? 'Statut Juridique *' : 'Statut *'}
                   </label>
                   <select
                     value={formData.statutSocial2}
@@ -1311,7 +1335,7 @@ const Register = () => {
 
                 {/* Phone */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone WhatsApp *</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Téléphone WhatsApp (Optionnel)</label>
                   <div className="flex gap-2">
                     <input
                       type="tel"
@@ -1380,21 +1404,23 @@ const Register = () => {
                   />
                 </div>
 
-                {/* Véhiculé */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Véhiculé *</label>
-                  <select
-                    value={formData.vehicule2}
-                    onChange={(e) => setFormData({ ...formData, vehicule2: e.target.value })}
-                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.vehicule2 ? 'border-red-300' : 'border-gray-300'
-                      }`}
-                  >
-                    <option value="">Sélectionner</option>
-                    <option value="oui">Oui</option>
-                    <option value="non">Non</option>
-                  </select>
-                  {errors.vehicule2 && <p className="text-red-600 text-sm mt-1">{errors.vehicule2}</p>}
-                </div>
+                {/* Véhiculé - Hidden for companies and organismes */}
+                {(selectedRole !== 'company' && selectedRole !== 'organisme') && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Véhiculé *</label>
+                    <select
+                      value={formData.vehicule2}
+                      onChange={(e) => setFormData({ ...formData, vehicule2: e.target.value })}
+                      className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 ${errors.vehicule2 ? 'border-red-300' : 'border-gray-300'
+                        }`}
+                    >
+                      <option value="">Sélectionner</option>
+                      <option value="oui">Oui</option>
+                      <option value="non">Non</option>
+                    </select>
+                    {errors.vehicule2 && <p className="text-red-600 text-sm mt-1">{errors.vehicule2}</p>}
+                  </div>
+                )}
               </>
             )}
 

@@ -22,6 +22,7 @@ import studentsRoutes from './routes/students.js';
 import certificatesRoutes from './routes/certificates.js';
 import opportunitiesRoutes from './routes/opportunities.js';
 import formationOrdersRoutes from './routes/formation-orders.js';
+import organismesRoutes from './routes/organismes.js';
 import runMigrations from './config/migrate.js';
 
 dotenv.config();
@@ -51,6 +52,9 @@ const allowedOrigins = (process.env.CLIENT_URL || defaultClientUrls).split(',').
 
 app.use(cors({
   origin: function (origin, callback) {
+    console.log('Request Origin:', origin);
+    console.log('Allowed Origins:', allowedOrigins);
+
     // allow non-browser requests like curl/postman (no origin)
     if (!origin) return callback(null, true);
 
@@ -123,6 +127,7 @@ app.use('/api/students', studentsRoutes);
 app.use('/api/certificates', certificatesRoutes);
 app.use('/api/opportunities', opportunitiesRoutes);
 app.use('/api/formation-orders', formationOrdersRoutes);
+app.use('/api/organismes', organismesRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -131,8 +136,12 @@ app.get('/api/health', (req, res) => {
 
 // Error handling
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).json({ error: 'Something went wrong!' });
+  console.error('GLOBAL ERROR:', err.stack);
+  res.status(500).json({
+    error: 'Something went wrong!',
+    details: err.message,
+    stack: err.stack
+  });
 });
 
 // 404 handler

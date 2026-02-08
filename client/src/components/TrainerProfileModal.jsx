@@ -119,27 +119,27 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
     console.log('[Frontend] Trainer Name:', trainer.first_name, trainer.last_name);
     console.log('[Frontend] Message:', inviteMessage);
     console.log('[Frontend] Message length:', inviteMessage?.length || 0);
-    
+
     if (!inviteMessage || !inviteMessage.trim()) {
       console.warn('[Frontend] ⚠️  Empty message detected!');
       toast.show('Veuillez écrire un message', 'error');
       return;
     }
-    
+
     setLoading(true);
     try {
       console.log('[Frontend] 🚀 Calling trainersAPI.invite()...');
       console.log('[Frontend] API Call: POST /trainers/' + trainer.id + '/invite');
-      
+
       const response = await trainersAPI.invite(trainer.id, inviteMessage);
-      
+
       console.log('[Frontend] ✅ API Response received:', response);
       console.log('[Frontend] Response data:', response.data);
-      
+
       const successMessage = response.data.message || 'Invitation envoyée avec succès!';
       console.log('[Frontend] Success message:', successMessage);
       console.log('═══════════════════════════════════════════════════════\n');
-      
+
       toast.show(successMessage, 'success');
       setShowInviteForm(false);
       setInviteMessage('');
@@ -148,14 +148,14 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
       console.error('[Frontend] Error object:', error);
       console.error('[Frontend] Error response:', error.response);
       console.error('[Frontend] Error message:', error.message);
-      
+
       if (error.response) {
         console.error('[Frontend] Status code:', error.response.status);
         console.error('[Frontend] Error data:', error.response.data);
         console.error('[Frontend] Error text:', error.response.data?.error);
       }
       console.log('═══════════════════════════════════════════════════════\n');
-      
+
       toast.show(error.response?.data?.error || 'Échec de l\'envoi de l\'invitation', 'error');
     } finally {
       setLoading(false);
@@ -221,6 +221,8 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
       setLoading(false);
     }
   };
+
+  if (!trainerData) return null;
 
   return (
     <>
@@ -302,12 +304,12 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                     )}
                     {(privacySettings.showAvailability !== false && trainerData.availability_status) && (
                       <span className={`px-3 py-1 rounded-full border ${trainerData.availability_status === 'Disponible' || trainerData.availability_status === 'available'
-                          ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-100'
-                          : trainerData.availability_status === 'Indéfini' || trainerData.availability_status === 'undefined'
-                            ? 'bg-slate-500/20 border-slate-400/30 text-slate-100'
-                            : trainerData.availability_status === 'Partiellement défini' || trainerData.availability_status === 'busy'
-                              ? 'bg-amber-500/20 border-amber-400/30 text-amber-100'
-                              : 'bg-rose-500/20 border-rose-400/30 text-rose-100'
+                        ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-100'
+                        : trainerData.availability_status === 'Indéfini' || trainerData.availability_status === 'undefined'
+                          ? 'bg-slate-500/20 border-slate-400/30 text-slate-100'
+                          : trainerData.availability_status === 'Partiellement défini' || trainerData.availability_status === 'busy'
+                            ? 'bg-amber-500/20 border-amber-400/30 text-amber-100'
+                            : 'bg-rose-500/20 border-rose-400/30 text-rose-100'
                         }`}>
                         {
                           trainerData.availability_status === 'Disponible' || trainerData.availability_status === 'available' ? '● Disponible' :
@@ -765,11 +767,10 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                       <button
                         onClick={() => setShowInviteForm(!showInviteForm)}
                         disabled={!!invitationStatus}
-                        className={`w-full py-3.5 px-4 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center gap-2 ${
-                          invitationStatus 
-                            ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
+                        className={`w-full py-3.5 px-4 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center gap-2 ${invitationStatus
+                            ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                             : 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:shadow-lg hover:shadow-indigo-200 transform hover:-translate-y-0.5'
-                        }`}
+                          }`}
                       >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
                         {invitationStatus === 'accepted' ? 'Déjà connecté' : invitationStatus ? 'Invitation envoyée' : 'Envoyer une invitation'}

@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { body, validationResult } from 'express-validator';
 import pool from '../config/database.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, optionalAuthenticate } from '../middleware/auth.js';
 import { sendVerificationCode, verifyCode, clearVerification } from '../utils/emailService.js';
 import { resizeBase64Image } from '../utils/imageResizer.js';
 import { sendWhatsAppOTP, verifyWhatsAppOTP, clearWhatsAppOTP } from '../utils/whatsappService.js';
@@ -11,11 +11,11 @@ import { sendWhatsAppOTP, verifyWhatsAppOTP, clearWhatsAppOTP } from '../utils/w
 const router = express.Router();
 
 // Register
-router.post('/register',
+router.post('/register', optionalAuthenticate,
   [
     body('email').isEmail().normalizeEmail(),
     body('password').isLength({ min: 6 }),
-    body('role').isIn(['student', 'company', 'trainer']),
+    body('role').isIn(['student', 'company', 'trainer', 'organisme']),
     body('firstName').trim().notEmpty().isLength({ max: 100 }).withMessage('First name must be at most 100 characters'),
     body('lastName').trim().notEmpty().isLength({ max: 100 }).withMessage('Last name must be at most 100 characters'),
     body('phone').optional().isLength({ max: 20 }).withMessage('Phone must be at most 20 characters'),
@@ -39,10 +39,16 @@ router.post('/register',
       console.log('Extracted data:', { email, role, firstName, lastName, phone, cin, emailVerified });
 
       // Email verification required for trainers and companies, optional for students
-      if (role !== 'student' && !emailVerified) {
-        console.log('Email not verified for non-student role');
+      // EXCEPT when created by an admin
+      const isAdminCreating = req.user?.role === 'admin';
+
+      if (!emailVerified && !isAdminCreating) {
+        console.log('Email not verified and not created by admin');
         return res.status(400).json({ error: 'Email must be verified before registration' });
       }
+
+      const isActuallyVerified = emailVerified || isAdminCreating;
+      console.log('Verification status:', { provided: emailVerified, isAdminCreating, final: isActuallyVerified });
       console.log('Email verified');
 
       // Check if user exists
@@ -85,29 +91,38 @@ router.post('/register',
         }
       }
 
+      // Update users table role constraint to include 'organisme' (must be before INSERT)
+      try {
+        await pool.query('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check');
+        await pool.query("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('student', 'company', 'trainer', 'admin', 'organisme'))");
+      } catch (constraintError) {
+        console.warn('Users table constraint update error:', constraintError.message);
+      }
+
       // Hash password
       const hashedPassword = await bcrypt.hash(password, 10);
 
       // Handle Referral Logic
       const { referralCode } = req.body;
-      let referredByCompanyId = null;
+      let referrerUserId = null;
       let referredByTrainerId = null;
 
-      if (referralCode && role === 'trainer') {
+      if (referralCode) {
         // Check if it's a company referral code (REF-XXXX)
         if (referralCode.startsWith('REF-')) {
-          const referrerRes = await pool.query('SELECT id FROM companies WHERE referral_code = $1', [referralCode]);
+          const referrerRes = await pool.query('SELECT user_id FROM companies WHERE referral_code = $1', [referralCode]);
           if (referrerRes.rows.length > 0) {
-            referredByCompanyId = referrerRes.rows[0].id;
-            console.log(`Trainer invited by company ${referredByCompanyId}`);
+            referrerUserId = referrerRes.rows[0].user_id;
+            console.log(`User invited by company user ${referrerUserId}`);
           }
         }
         // Check if it's a trainer referral code (TRN-XXXX)
         else if (referralCode.startsWith('TRN-')) {
-          const referrerRes = await pool.query('SELECT id FROM trainers WHERE referral_code = $1', [referralCode]);
+          const referrerRes = await pool.query('SELECT id, user_id FROM trainers WHERE referral_code = $1', [referralCode]);
           if (referrerRes.rows.length > 0) {
+            referrerUserId = referrerRes.rows[0].user_id;
             referredByTrainerId = referrerRes.rows[0].id;
-            console.log(`Trainer invited by trainer ${referredByTrainerId}`);
+            console.log(`User invited by trainer ${referredByTrainerId} (user ${referrerUserId})`);
           }
         }
       }
@@ -120,24 +135,69 @@ router.post('/register',
         `INSERT INTO users (email, password, role, first_name, last_name, phone, cin, is_verified, is_approved, referred_by, nationality)
          VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, $8, $9, $10)
          RETURNING id, email, role, first_name, last_name`,
-        [email, hashedPassword, role, firstName, lastName, phone, cin, isAutoApproved, referredByCompanyId, nationality]
+        [email, hashedPassword, role, firstName, lastName, phone, cin, isActuallyVerified, referredByTrainerId || referrerUserId, nationality]
       );
 
       const user = result.rows[0];
 
       // Award Referral Credits if applicable
-      if (referredByCompanyId) {
+      if (referrerUserId) {
         try {
-          await pool.query('UPDATE companies SET credits = COALESCE(credits, 0) + 10 WHERE id = $1', [referredByCompanyId]);
-          await pool.query(
-            `INSERT INTO credit_transactions (company_id, amount, description) 
-             VALUES ($1, 10, $2)`,
-            [referredByCompanyId, `Parrainage: ${user.first_name} ${user.last_name}`]
-          );
-          console.log('Referral credits awarded');
+          // Find referrer details
+          const referrerUserRes = await pool.query('SELECT role FROM users WHERE id = $1', [referrerUserId]);
+          if (referrerUserRes.rows.length > 0) {
+            const referrerRole = referrerUserRes.rows[0].role;
+            if (referrerRole === 'company') {
+              const compRes = await pool.query('SELECT id FROM companies WHERE user_id = $1', [referrerUserId]);
+              if (compRes.rows.length > 0) {
+                const compId = compRes.rows[0].id;
+                await pool.query('UPDATE companies SET credits = COALESCE(credits, 0) + 10 WHERE id = $1', [compId]);
+                await pool.query(
+                  `INSERT INTO credit_transactions (company_id, amount, description) 
+                   VALUES ($1, 10, $2)`,
+                  [compId, `Parrainage: ${user.first_name} ${user.last_name}`]
+                );
+                console.log('Company referral credits awarded');
+              }
+            } else if (referrerRole === 'trainer') {
+              const trainRes = await pool.query('SELECT id FROM trainers WHERE user_id = $1', [referrerUserId]);
+              if (trainRes.rows.length > 0) {
+                const trainId = trainRes.rows[0].id;
+                await pool.query('UPDATE trainers SET credits = COALESCE(credits, 0) + 10 WHERE id = $1', [trainId]);
+                await pool.query(
+                  `INSERT INTO credit_transactions (trainer_id, amount, description) 
+                   VALUES ($1, 10, $2)`,
+                  [trainId, `Parrainage: ${user.first_name} ${user.last_name}`]
+                );
+                console.log('Trainer referral credits awarded');
+              }
+            }
+          }
         } catch (e) {
           console.error('Failed to award referral credits:', e);
         }
+      }
+
+      // Ensure organismes table exists
+      try {
+        await pool.query(`
+          CREATE TABLE IF NOT EXISTS organismes (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            organisme_name VARCHAR(255) NOT NULL,
+            fiscal_id VARCHAR(50),
+            logo_url VARCHAR(500),
+            domain VARCHAR(255),
+            address VARCHAR(500),
+            phone VARCHAR(20),
+            email VARCHAR(255),
+            website VARCHAR(255),
+            referral_code VARCHAR(50) UNIQUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          )
+        `);
+      } catch (tableError) {
+        console.warn('Organismes table creation error:', tableError.message);
       }
 
       console.log('User created with ID:', user.id);
@@ -216,6 +276,18 @@ router.post('/register',
           [user.id, companyName, fiscalId, domain || null, referralCode]
         );
         console.log('Company profile created with referral code:', referralCode);
+      } else if (role === 'organisme') {
+        console.log('Creating organisme profile...');
+        const { organismeName, fiscalId, domain, address, website } = req.body;
+
+        const referralCode = 'ORG-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+
+        await pool.query(
+          `INSERT INTO organismes (user_id, organisme_name, fiscal_id, domain, address, website, referral_code) 
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [user.id, organismeName, fiscalId, domain || null, address || null, website || null, referralCode]
+        );
+        console.log('Organisme profile created with referral code:', referralCode);
       }
 
       // Clear verification code from database
@@ -427,8 +499,12 @@ router.post('/check-cin', async (req, res) => {
   try {
     const { cin, role } = req.body;
 
-    if (!cin || !role) {
-      return res.status(400).json({ error: 'CIN and role are required' });
+    if (!role) {
+      return res.status(400).json({ error: 'Le rôle est requis' });
+    }
+
+    if (!cin) {
+      return res.json({ available: true });
     }
 
     let query;
@@ -437,6 +513,32 @@ router.post('/check-cin', async (req, res) => {
     if (role === 'company') {
       // Check in companies table for fiscal_id
       query = 'SELECT id FROM companies WHERE fiscal_id = $1';
+      params = [cin];
+    } else if (role === 'organisme') {
+      // Ensure organismes table exists before checking
+      try {
+        await pool.query(`
+          CREATE TABLE IF NOT EXISTS organismes (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            organisme_name VARCHAR(255) NOT NULL,
+            fiscal_id VARCHAR(50),
+            logo_url VARCHAR(500),
+            domain VARCHAR(255),
+            address VARCHAR(500),
+            phone VARCHAR(20),
+            email VARCHAR(255),
+            website VARCHAR(255),
+            referral_code VARCHAR(50) UNIQUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          )
+        `);
+      } catch (tableError) {
+        console.warn('Organismes table creation error in check-cin:', tableError.message);
+      }
+
+      // Check in organismes table for fiscal_id
+      query = 'SELECT id FROM organismes WHERE fiscal_id = $1';
       params = [cin];
     } else {
       // Check in users table for cin

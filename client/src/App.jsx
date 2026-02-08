@@ -25,6 +25,7 @@ import TermsOfService from './pages/TermsOfService';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminMessages from './pages/AdminMessages';
 import CompanyProfile from './pages/CompanyProfile';
+import OrganismeProfile from './pages/OrganismeProfile';
 import TrainerProfile from './pages/TrainerProfile';
 import Interactions from './pages/Interactions';
 import ReviewsPage from './components/ReviewsCard';
@@ -99,6 +100,16 @@ const routes = [
           </PrivateRoute>
         ),
       },
+
+      // Organisme Routes
+      {
+        path: 'profile/organisme',
+        element: (
+          <PrivateRoute roles={['organisme']}>
+            <OrganismeProfile />
+          </PrivateRoute>
+        ),
+      },
       // Trainer Routes
       {
         path: 'profile/trainer',
@@ -149,7 +160,7 @@ const routes = [
       {
         path: 'chat',
         element: (
-          <PrivateRoute roles={['company', 'trainer']}>
+          <PrivateRoute roles={['company', 'trainer', 'organisme']}>
             <Chat />
           </PrivateRoute>
         ),

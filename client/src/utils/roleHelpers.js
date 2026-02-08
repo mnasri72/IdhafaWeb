@@ -57,6 +57,15 @@ export const isStudent = (user) => {
 };
 
 /**
+ * Check if user is an organization (Organisme de Formation)
+ * @param {Object} user - User object from auth context
+ * @returns {boolean} - True if user is organisme
+ */
+export const isOrganisme = (user) => {
+  return user && user.role === 'organisme';
+};
+
+/**
  * Check if user has access to a resource
  * Admin has access to everything, otherwise check specific role
  * @param {Object} user - User object from auth context
@@ -79,6 +88,7 @@ export const getProfilePath = (user) => {
   if (isAdminOrModerator(user)) return '/admin';
   if (isTrainer(user)) return '/profile/trainer';
   if (isCompany(user)) return '/profile/company';
+  if (isOrganisme(user)) return '/profile/organisme';
   return '/profile';
 };
 
