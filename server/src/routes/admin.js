@@ -606,8 +606,14 @@ router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
 
     await client.query('BEGIN');
 
-    // Clean related rows (adjust if your FKs are ON DELETE CASCADE)
-    // 1. Clean up references that might block Company/Trainer deletion
+    // 0. Pre-check: Clear self-referencing foreign keys (e.g. referrals)
+    try {
+      await client.query('UPDATE users SET referred_by = NULL WHERE referred_by = $1', [id]);
+    } catch (e) {
+      console.log('Note: referred_by cleanup skipped or failed (column might not exist)');
+    }
+
+    // 1. Clean up references that might block Company/Trainer/Organisme deletion
     await client.query('DELETE FROM tenders WHERE company_id IN (SELECT id FROM companies WHERE user_id = $1)', [id]);
     await client.query('DELETE FROM opportunities WHERE user_id = $1', [id]);
     await client.query('DELETE FROM consultation_requests WHERE user_id = $1 OR trainer_id IN (SELECT id FROM trainers WHERE user_id = $1)', [id]);
@@ -621,6 +627,11 @@ router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
     // 3. Clean up Company specific data
     await client.query('DELETE FROM company_orders WHERE user_id = $1', [id]);
     await client.query('DELETE FROM company_trainer_views WHERE company_id IN (SELECT id FROM companies WHERE user_id = $1)', [id]);
+    try {
+      await client.query('DELETE FROM credit_transactions WHERE company_id IN (SELECT id FROM companies WHERE user_id = $1)', [id]);
+    } catch (e) {
+      console.log('Note: credit_transactions cleanup skipped');
+    }
 
     // 4. Clean up detailed user data
     await client.query('DELETE FROM invitations WHERE sender_id = $1 OR receiver_id = $1', [id]);
@@ -655,6 +666,7 @@ router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
     await client.query('DELETE FROM trainers WHERE user_id = $1', [id]);
     await client.query('DELETE FROM companies WHERE user_id = $1', [id]);
     await client.query('DELETE FROM students WHERE user_id = $1', [id]);
+    await client.query('DELETE FROM organismes WHERE user_id = $1', [id]); // Fix: Delete organisme profile
 
     const result = await client.query('DELETE FROM users WHERE id = $1 RETURNING id', [id]);
 
@@ -667,7 +679,8 @@ router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Admin delete user error:', err);
-    res.status(500).json({ error: 'Failed to delete user' });
+    // Return the specific SQL error message to the client for debugging
+    res.status(500).json({ error: 'Failed to delete user', details: err.message, table: err.table, constraint: err.constraint });
   } finally {
     client.release();
   }
