@@ -607,17 +607,51 @@ router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
     await client.query('BEGIN');
 
     // Clean related rows (adjust if your FKs are ON DELETE CASCADE)
+    // 1. Clean up references that might block Company/Trainer deletion
+    await client.query('DELETE FROM tenders WHERE company_id IN (SELECT id FROM companies WHERE user_id = $1)', [id]);
+    await client.query('DELETE FROM opportunities WHERE user_id = $1', [id]);
+    await client.query('DELETE FROM consultation_requests WHERE user_id = $1 OR trainer_id IN (SELECT id FROM trainers WHERE user_id = $1)', [id]);
+    await client.query('DELETE FROM collaboration_requests WHERE company_id IN (SELECT id FROM companies WHERE user_id = $1) OR trainer_id IN (SELECT id FROM trainers WHERE user_id = $1)', [id]);
+
+    // 2. Clean up Trainer specific data
+    await client.query('DELETE FROM trainer_availabilities WHERE trainer_id = (SELECT id FROM users WHERE id = $1)', [id]);
+    await client.query('DELETE FROM trainer_documents WHERE trainer_id = $1', [id]);
+    await client.query('DELETE FROM domain_suggestions WHERE trainer_id IN (SELECT id FROM trainers WHERE user_id = $1)', [id]);
+
+    // 3. Clean up Company specific data
+    await client.query('DELETE FROM company_orders WHERE user_id = $1', [id]);
+    await client.query('DELETE FROM company_trainer_views WHERE company_id IN (SELECT id FROM companies WHERE user_id = $1)', [id]);
+
+    // 4. Clean up detailed user data
     await client.query('DELETE FROM invitations WHERE sender_id = $1 OR receiver_id = $1', [id]);
+    await client.query('DELETE FROM notifications WHERE user_id = $1', [id]);
+    await client.query('DELETE FROM favorites WHERE user_id = $1 OR favorited_user_id = $1', [id]);
+
+    // 5. Clean up Chat (Conversations and Messages)
+    // Delete messages sent by user
+    await client.query('DELETE FROM messages WHERE sender_id = $1', [id]);
+    // Delete conversations where user (as trainer or company) is a participant
+    await client.query(`
+      DELETE FROM conversations 
+      WHERE company_id IN (SELECT id FROM companies WHERE user_id = $1) 
+      OR trainer_id IN (SELECT id FROM trainers WHERE user_id = $1)
+    `, [id]);
+
+    // 6. Clean up Reviews (Fixed query for mismatched IDs)
     await client.query(`
       DELETE FROM reviews 
       WHERE user_id = $1 
-      OR trainer_id IN (SELECT id FROM trainers WHERE user_id = $1) 
+      OR trainer_id = $1 -- In new schema trainer_id references users(id)
       OR company_id IN (SELECT id FROM companies WHERE user_id = $1)
     `, [id]);
-    await client.query('DELETE FROM training_reviews WHERE reviewer_id = $1', [id]); // Fix: Delete training reviews
-    await client.query('DELETE FROM student_enrollments WHERE user_id = $1', [id]); // Fix: Delete enrollments
-    await client.query('DELETE FROM certificates WHERE user_id = $1', [id]); // Fix: Delete certificates
+
+    // 7. Clean up previously identified tables
+    await client.query('DELETE FROM training_reviews WHERE reviewer_id = $1', [id]);
+    await client.query('DELETE FROM student_enrollments WHERE user_id = $1', [id]);
+    await client.query('DELETE FROM certificates WHERE user_id = $1', [id]);
     await client.query('DELETE FROM profile_views WHERE viewer_id = $1 OR viewed_id = $1', [id]);
+
+    // 8. Finally delete from main role tables
     await client.query('DELETE FROM trainers WHERE user_id = $1', [id]);
     await client.query('DELETE FROM companies WHERE user_id = $1', [id]);
     await client.query('DELETE FROM students WHERE user_id = $1', [id]);
