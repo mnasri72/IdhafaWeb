@@ -616,17 +616,21 @@ router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
     // 1. Clean up references that might block Company/Trainer/Organisme deletion
     await client.query('DELETE FROM tenders WHERE company_id IN (SELECT id FROM companies WHERE user_id = $1)', [id]);
     await client.query('DELETE FROM opportunities WHERE user_id = $1', [id]);
+    await client.query('DELETE FROM opportunity_unlocks WHERE user_id = $1', [id]);
     await client.query('DELETE FROM consultation_requests WHERE user_id = $1 OR trainer_id IN (SELECT id FROM trainers WHERE user_id = $1)', [id]);
     await client.query('DELETE FROM collaboration_requests WHERE company_id IN (SELECT id FROM companies WHERE user_id = $1) OR trainer_id IN (SELECT id FROM trainers WHERE user_id = $1)', [id]);
+    await client.query('DELETE FROM training_collaborations WHERE trainer_id IN (SELECT id FROM trainers WHERE user_id = $1) OR organisme_id IN (SELECT id FROM organismes WHERE user_id = $1)', [id]);
 
     // 2. Clean up Trainer specific data
-    await client.query('DELETE FROM trainer_availabilities WHERE trainer_id = (SELECT id FROM users WHERE id = $1)', [id]);
-    await client.query('DELETE FROM trainer_documents WHERE trainer_id = $1', [id]);
+    await client.query('DELETE FROM trainer_availabilities WHERE trainer_id IN (SELECT id FROM trainers WHERE user_id = $1)', [id]);
+    await client.query('DELETE FROM trainer_documents WHERE trainer_id IN (SELECT id FROM trainers WHERE user_id = $1)', [id]);
     await client.query('DELETE FROM domain_suggestions WHERE trainer_id IN (SELECT id FROM trainers WHERE user_id = $1)', [id]);
+    await client.query('DELETE FROM cv_downloads WHERE trainer_id IN (SELECT id FROM trainers WHERE user_id = $1) OR company_id IN (SELECT id FROM companies WHERE user_id = $1)', [id]);
+    await client.query('DELETE FROM trainer_privacy_settings WHERE trainer_id = $1', [id]);
 
     // 3. Clean up Company specific data
     await client.query('DELETE FROM company_orders WHERE user_id = $1', [id]);
-    await client.query('DELETE FROM company_trainer_views WHERE company_id IN (SELECT id FROM companies WHERE user_id = $1)', [id]);
+    await client.query('DELETE FROM company_trainer_views WHERE company_id IN (SELECT id FROM companies WHERE user_id = $1) OR trainer_id IN (SELECT id FROM trainers WHERE user_id = $1)', [id]);
     try {
       await client.query('DELETE FROM credit_transactions WHERE company_id IN (SELECT id FROM companies WHERE user_id = $1)', [id]);
     } catch (e) {
@@ -637,9 +641,12 @@ router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
     await client.query('DELETE FROM invitations WHERE sender_id = $1 OR receiver_id = $1', [id]);
     await client.query('DELETE FROM notifications WHERE user_id = $1', [id]);
     await client.query('DELETE FROM favorites WHERE user_id = $1 OR favorited_user_id = $1', [id]);
+    await client.query('DELETE FROM formation_orders WHERE user_id = $1', [id]);
+    await client.query('DELETE FROM quotation_requests WHERE user_id = $1', [id]);
+    await client.query('DELETE FROM email_verifications WHERE email = (SELECT email FROM users WHERE id = $1)', [id]);
 
     // 5. Clean up Chat (Conversations and Messages)
-    // Delete messages sent by user
+    // Delete messages sent by user or referencing conversations that will be deleted
     await client.query('DELETE FROM messages WHERE sender_id = $1', [id]);
     // Delete conversations where user (as trainer or company) is a participant
     await client.query(`
@@ -648,25 +655,26 @@ router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
       OR trainer_id IN (SELECT id FROM trainers WHERE user_id = $1)
     `, [id]);
 
-    // 6. Clean up Reviews (Fixed query for mismatched IDs)
+    // 6. Clean up Reviews
     await client.query(`
       DELETE FROM reviews 
       WHERE user_id = $1 
-      OR trainer_id = $1 -- In new schema trainer_id references users(id)
+      OR trainer_id = $1 
       OR company_id IN (SELECT id FROM companies WHERE user_id = $1)
+      OR reviewer_id = $1 OR reviewee_id = $1
     `, [id]);
 
     // 7. Clean up previously identified tables
     await client.query('DELETE FROM training_reviews WHERE reviewer_id = $1', [id]);
     await client.query('DELETE FROM student_enrollments WHERE user_id = $1', [id]);
-    await client.query('DELETE FROM certificates WHERE user_id = $1', [id]);
+    await client.query('DELETE FROM certificates WHERE user_id = $1 OR trainer_id = $1', [id]);
     await client.query('DELETE FROM profile_views WHERE viewer_id = $1 OR viewed_id = $1', [id]);
 
     // 8. Finally delete from main role tables
     await client.query('DELETE FROM trainers WHERE user_id = $1', [id]);
     await client.query('DELETE FROM companies WHERE user_id = $1', [id]);
     await client.query('DELETE FROM students WHERE user_id = $1', [id]);
-    await client.query('DELETE FROM organismes WHERE user_id = $1', [id]); // Fix: Delete organisme profile
+    await client.query('DELETE FROM organismes WHERE user_id = $1', [id]);
 
     const result = await client.query('DELETE FROM users WHERE id = $1 RETURNING id', [id]);
 
