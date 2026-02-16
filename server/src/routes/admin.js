@@ -357,13 +357,21 @@ router.put('/users/:id', authenticate, requireAdminOrModerator, async (req, res)
     );
 
     // Validate role if provided
-    if (role && !['student', 'trainer', 'company', 'admin'].includes(role)) {
+    if (role && !['student', 'trainer', 'company', 'admin', 'organisme'].includes(role)) {
       return res.status(400).json({ error: 'Invalid role' });
     }
 
     // If changing to company, fiscal_id is required
     if (role === 'company' && !fiscal_id) {
       return res.status(400).json({ error: 'Fiscal ID is required for company role' });
+    }
+
+    // Ensure role constraint is updated (must be before UPDATE)
+    try {
+      await client.query('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check');
+      await client.query("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('student', 'trainer', 'company', 'admin', 'organisme'))");
+    } catch (constraintError) {
+      console.warn('Users table constraint update error in admin.js:', constraintError.message);
     }
 
     await client.query('BEGIN');
@@ -453,6 +461,28 @@ router.put('/users/:id', authenticate, requireAdminOrModerator, async (req, res)
         await client.query(
           `INSERT INTO students (user_id) VALUES ($1)`,
           [id]
+        );
+      }
+    }
+
+    // If role changed to organisme, create or update organisme profile
+    if (role === 'organisme') {
+      const existingOrg = await client.query(
+        'SELECT id FROM organismes WHERE user_id = $1',
+        [id]
+      );
+
+      if (existingOrg.rows.length === 0) {
+        const referralCode = 'ORG-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+        await client.query(
+          `INSERT INTO organismes (user_id, organisme_name, fiscal_id, referral_code) 
+           VALUES ($1, $2, $3, $4)`,
+          [id, user.first_name + ' ' + user.last_name, fiscal_id, referralCode]
+        );
+      } else {
+        await client.query(
+          `UPDATE organismes SET fiscal_id = $1 WHERE user_id = $2`,
+          [fiscal_id, id]
         );
       }
     }
@@ -578,7 +608,15 @@ router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
 
     // Clean related rows (adjust if your FKs are ON DELETE CASCADE)
     await client.query('DELETE FROM invitations WHERE sender_id = $1 OR receiver_id = $1', [id]);
-    await client.query('DELETE FROM reviews WHERE reviewer_id = $1 OR reviewee_id = $1', [id]);
+    await client.query(`
+      DELETE FROM reviews 
+      WHERE user_id = $1 
+      OR trainer_id IN (SELECT id FROM trainers WHERE user_id = $1) 
+      OR company_id IN (SELECT id FROM companies WHERE user_id = $1)
+    `, [id]);
+    await client.query('DELETE FROM training_reviews WHERE reviewer_id = $1', [id]); // Fix: Delete training reviews
+    await client.query('DELETE FROM student_enrollments WHERE user_id = $1', [id]); // Fix: Delete enrollments
+    await client.query('DELETE FROM certificates WHERE user_id = $1', [id]); // Fix: Delete certificates
     await client.query('DELETE FROM profile_views WHERE viewer_id = $1 OR viewed_id = $1', [id]);
     await client.query('DELETE FROM trainers WHERE user_id = $1', [id]);
     await client.query('DELETE FROM companies WHERE user_id = $1', [id]);
@@ -862,7 +900,7 @@ router.put('/quotation-requests/:id/status', authenticate, requireAdmin, async (
   }
 });
 
-export default router;
+
 
 /* -------------------- TRAINER PERMISSIONS -------------------- */
 // PUT /api/admin/trainers/:id/permissions
@@ -1384,4 +1422,116 @@ router.put('/formation-orders/:id/cancel', authenticate, requireAdmin, async (re
     res.status(500).json({ error: 'Failed to cancel order' });
   }
 });
+
+/* -------------------- CATEGORIES (Admin) -------------------- */
+
+// ✅ POST /api/admin/categories/training
+router.post('/categories/training', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { name } = req.body;
+    if (!name) return res.status(400).json({ error: 'Nom requis' });
+    const slug = name.toLowerCase().trim()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9-]/g, '');
+
+    const result = await pool.query(
+      'INSERT INTO training_categories (name, slug) VALUES ($1, $2) ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING *',
+      [name, slug]
+    );
+    res.json({ category: result.rows[0] });
+  } catch (error) {
+    console.error('Create training category error:', error);
+    res.status(500).json({ error: 'Échec de la création' });
+  }
+});
+
+// ✅ PUT /api/admin/categories/training/:id
+router.put('/categories/training/:id', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name } = req.body;
+    if (!name) return res.status(400).json({ error: 'Nom requis' });
+    const slug = name.toLowerCase().trim()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9-]/g, '');
+
+    const result = await pool.query(
+      'UPDATE training_categories SET name = $1, slug = $2 WHERE id = $3 RETURNING *',
+      [name, slug, id]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Catégorie non trouvée' });
+    res.json({ category: result.rows[0] });
+  } catch (error) {
+    console.error('Update training category error:', error);
+    res.status(500).json({ error: 'Échec de la mise à jour' });
+  }
+});
+
+// ✅ DELETE /api/admin/categories/training/:id
+router.delete('/categories/training/:id', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    await pool.query('DELETE FROM training_categories WHERE id = $1', [id]);
+    res.json({ success: true, message: 'Catégorie supprimée' });
+  } catch (error) {
+    console.error('Delete training category error:', error);
+    res.status(500).json({ error: 'Échec de la suppression' });
+  }
+});
+
+// ✅ POST /api/admin/categories/tender
+router.post('/categories/tender', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { name } = req.body;
+    if (!name) return res.status(400).json({ error: 'Nom requis' });
+    const slug = name.toLowerCase().trim()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9-]/g, '');
+
+    const result = await pool.query(
+      'INSERT INTO tender_categories (name, slug) VALUES ($1, $2) ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING *',
+      [name, slug]
+    );
+    res.json({ category: result.rows[0] });
+  } catch (error) {
+    console.error('Create tender category error:', error);
+    res.status(500).json({ error: 'Échec de la création' });
+  }
+});
+
+// ✅ PUT /api/admin/categories/tender/:id
+router.put('/categories/tender/:id', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name } = req.body;
+    if (!name) return res.status(400).json({ error: 'Nom requis' });
+    const slug = name.toLowerCase().trim()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9-]/g, '');
+
+    const result = await pool.query(
+      'UPDATE tender_categories SET name = $1, slug = $2 WHERE id = $3 RETURNING *',
+      [name, slug, id]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Catégorie non trouvée' });
+    res.json({ category: result.rows[0] });
+  } catch (error) {
+    console.error('Update tender category error:', error);
+    res.status(500).json({ error: 'Échec de la mise à jour' });
+  }
+});
+
+// ✅ DELETE /api/admin/categories/tender/:id
+router.delete('/categories/tender/:id', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    await pool.query('DELETE FROM tender_categories WHERE id = $1', [id]);
+    res.json({ success: true, message: 'Catégorie supprimée' });
+  } catch (error) {
+    console.error('Delete tender category error:', error);
+    res.status(500).json({ error: 'Échec de la suppression' });
+  }
+});
+
+export default router;
 
