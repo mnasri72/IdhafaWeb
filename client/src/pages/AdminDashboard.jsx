@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
 import SearchableSelect from '../components/SearchableSelect';
 import PaymentsTab from '../components/PaymentsTab';
+import CategoriesTab from '../components/CategoriesTab';
 import LogoManager from '../components/LogoManager';
 import AdminMessages from './AdminMessages';
 import PasswordInput from '../components/PasswordInput';
@@ -256,9 +257,13 @@ const AdminDashboard = () => {
       setRowLoadingId(id);
       await adminAPI.deleteUser(id);
       await refreshUsers();
+      toast.show('Utilisateur supprimé avec succès', 'success');
     } catch (e) {
       console.error(e);
-      toast.show('Échec de la suppression', 'error');
+      const errorMsg = e.response?.data?.details || e.response?.data?.error || 'Échec de la suppression';
+      const technicalDetails = e.response?.data?.table ? ` (Table: ${e.response.data.table})` : '';
+      alert(`Erreur: ${errorMsg}${technicalDetails}`); // Use alert for critical errors to ensure visibility
+      toast.show(errorMsg, 'error');
     } finally {
       setRowLoadingId(null);
     }
@@ -743,6 +748,7 @@ const AdminDashboard = () => {
     { id: 'orders', label: 'Commandes', icon: '🧾', desc: 'Commandes virement', adminOnly: true },
     { id: 'formation-orders', label: 'Formations Paiement', icon: '🎓', desc: 'Paiements formations', adminOnly: true },
     { id: 'quotation-requests', label: 'Demandes de Devis', icon: '📄', desc: 'Suivi des demandes de devis', adminOnly: true },
+    { id: 'categories', label: 'Catégories', icon: '🏷️', desc: 'Gérer les catégories', adminOnly: true },
     { id: 'stats', label: 'Statistiques', icon: '📊', desc: 'Vue d\'ensemble', adminOnly: true },
     { id: 'content', label: 'Contenu', icon: '🖼️', desc: 'Page d\'accueil', adminOnly: true },
     { id: 'settings', label: 'Paramètres', icon: '⚙️', desc: 'Configuration', adminOnly: true }
@@ -1530,6 +1536,11 @@ const AdminDashboard = () => {
                 </div>
               )}
 
+              {/* Categories Tab */}
+              {activeTab === 'categories' && (
+                <CategoriesTab />
+              )}
+
               {/* Payments Tab */}
               {
                 activeTab === 'payments' && (
@@ -2086,8 +2097,8 @@ const AdminDashboard = () => {
                                 </td>
                                 <td className="px-4 py-3 text-sm">
                                   <span className={`px-2 py-1 rounded text-xs font-medium ${order.status === 'paid' ? 'bg-green-100 text-green-700' :
-                                      order.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
-                                        'bg-red-100 text-red-700'
+                                    order.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
+                                      'bg-red-100 text-red-700'
                                     }`}>
                                     {order.status === 'paid' ? 'Payé' : order.status === 'pending' ? 'En attente' : 'Annulé'}
                                   </span>
@@ -2553,8 +2564,14 @@ const AddUserModal = ({ onClose, onSuccess }) => {
         password: form.password,
         role: form.role,
         firstName: form.firstName,
-        lastName: form.lastName
+        lastName: form.lastName,
+        emailVerified: true
       };
+
+      // If trainer, attach trainer fields
+      if (form.role === 'trainer') {
+        payload.domaine = form.domain;
+      }
 
       // If company, attach company fields
       if (form.role === 'company') {
@@ -2598,6 +2615,10 @@ const AddUserModal = ({ onClose, onSuccess }) => {
             <option value="company">Entreprise</option>
             <option value="trainer">Formateur</option>
           </select>
+
+          {form.role === 'trainer' && (
+            <input className="input-field" placeholder="Domaine (ex: Informatique)" value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })} />
+          )}
 
           {form.role === 'company' && (
             <div className="space-y-2">
