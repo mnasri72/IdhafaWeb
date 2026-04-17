@@ -7,6 +7,11 @@ const EditTrainingModal = ({ training, onClose, onSave }) => {
     const toast = useToast();
     const [loading, setLoading] = useState(false);
     const [categories, setCategories] = useState([]);
+    const [aiGenerating, setAiGenerating] = useState(false);
+    const [aiError, setAiError] = useState('');
+    const [aiAutoFilling, setAiAutoFilling] = useState(false);
+    const [isAddingCategory, setIsAddingCategory] = useState(false);
+    const [newCategoryName, setNewCategoryName] = useState('');
 
     const [formData, setFormData] = useState({
         title: '',
@@ -67,10 +72,46 @@ const EditTrainingModal = ({ training, onClose, onSave }) => {
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
+        if (name === 'category_id' && value === '__add_new__') {
+            setIsAddingCategory(true);
+            return;
+        }
         setFormData(prev => ({
             ...prev,
             [name]: value
         }));
+    };
+
+    const handleAddCustomCategory = async () => {
+        if (!newCategoryName.trim()) {
+            toast.show('Veuillez entrer un nom de catégorie', 'error');
+            return;
+        }
+        // Check if category already exists locally
+        const existing = categories.find(c => c.name.toLowerCase() === newCategoryName.trim().toLowerCase());
+        if (existing) {
+            setFormData(prev => ({ ...prev, category_id: existing.id }));
+            setNewCategoryName('');
+            setIsAddingCategory(false);
+            toast.show('Cette catégorie existe déjà, elle a été sélectionnée', 'info');
+            return;
+        }
+        try {
+            const response = await api.post('/trainings/categories', { name: newCategoryName.trim() });
+            const newCat = response.data.category;
+            // Deduplicate by id before adding
+            setCategories(prev => {
+                const filtered = prev.filter(c => c.id !== newCat.id);
+                return [...filtered, newCat].sort((a, b) => a.name.localeCompare(b.name));
+            });
+            setFormData(prev => ({ ...prev, category_id: newCat.id }));
+            setNewCategoryName('');
+            setIsAddingCategory(false);
+            toast.show('Catégorie ajoutée avec succès !', 'success');
+        } catch (error) {
+            console.error('Error adding category:', error);
+            toast.show(error.response?.data?.error || 'Erreur lors de l\'ajout', 'error');
+        }
     };
 
     const handleImageChange = (e) => {
@@ -84,6 +125,82 @@ const EditTrainingModal = ({ training, onClose, onSave }) => {
                 }));
             };
             reader.readAsDataURL(file);
+        }
+    };
+
+    const handleAiGenerate = async () => {
+        if (!formData.title) return;
+        setAiGenerating(true);
+        setAiError('');
+
+        try {
+            const selectedCategory = categories.find(c => String(c.id) === String(formData.category_id));
+            
+            const response = await api.post('/trainings/generate-image', {
+                title: formData.title,
+                description: formData.description || '',
+                category: selectedCategory?.name || '',
+                level: formData.level || '',
+            });
+
+            if (response.data?.image_data) {
+                setFormData(prev => ({
+                    ...prev,
+                    image_data: response.data.image_data
+                }));
+                toast.show('🎨 Image générée avec succès par IA !', 'success');
+            } else {
+                setAiError("L'IA n'a pas retourné d'image. Réessayez.");
+            }
+        } catch (error) {
+            console.error('AI generation error:', error);
+            const msg = error.response?.data?.error || "Erreur lors de la génération.";
+            setAiError(msg);
+        } finally {
+            setAiGenerating(false);
+        }
+    };
+
+    const handleAiAutoFill = async () => {
+        if (!formData.title) return;
+        setAiAutoFilling(true);
+        setAiError('');
+
+        try {
+            const response = await api.post('/trainings/ai-autofill', {
+                title: formData.title,
+                categories: categories,
+            });
+
+            if (response.data?.data) {
+                const ai = response.data.data;
+                const matchedCategory = categories.find(c => 
+                    c.name.toLowerCase() === (ai.category_name || '').toLowerCase()
+                );
+
+                setFormData(prev => ({
+                    ...prev,
+                    title: ai.improved_title || prev.title,
+                    description: ai.description || prev.description,
+                    category_id: matchedCategory ? matchedCategory.id : prev.category_id,
+                    level: ai.level || prev.level,
+                    duration_days: ai.duration_days || prev.duration_days,
+                    duration_hours: ai.duration_hours || prev.duration_hours,
+                    price: ai.price || prev.price,
+                    price_per_day: ai.price_per_day || prev.price_per_day,
+                    objectives: ai.objectives || prev.objectives,
+                    methodology: ai.methodology || prev.methodology,
+                }));
+                toast.show('🤖 Formulaire rempli automatiquement par IA !', 'success');
+            } else {
+                setAiError("L'IA n'a pas pu remplir le formulaire. Réessayez.");
+            }
+        } catch (error) {
+            console.error('AI auto-fill error:', error);
+            const msg = error.response?.data?.error || "Erreur lors du remplissage automatique.";
+            setAiError(msg);
+        } finally {
+            setAiAutoFilling(false);
         }
     };
 
@@ -136,31 +253,79 @@ const EditTrainingModal = ({ training, onClose, onSave }) => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="md:col-span-2">
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Titre de la formation *</label>
-                                <input
-                                    type="text"
-                                    name="title"
-                                    value={formData.title}
-                                    onChange={handleInputChange}
-                                    required
-                                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
-                                    placeholder="Ex: Maîtriser React.js en 30 jours"
-                                />
+                                <div className="flex gap-2">
+                                    <input
+                                        type="text"
+                                        name="title"
+                                        value={formData.title}
+                                        onChange={handleInputChange}
+                                        required
+                                        className="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+                                        placeholder="Ex: Maîtriser React.js en 30 jours"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={handleAiAutoFill}
+                                        disabled={!formData.title || aiAutoFilling}
+                                        className="px-4 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl font-medium text-sm hover:from-emerald-600 hover:to-teal-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow-md flex items-center gap-2 whitespace-nowrap"
+                                        title="Remplir automatiquement tous les champs avec l'IA"
+                                    >
+                                        {aiAutoFilling ? (
+                                            <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> Remplissage...</>
+                                        ) : (
+                                            <>🤖 Remplir avec l'IA</>
+                                        )}
+                                    </button>
+                                </div>
+                                {formData.title && !aiAutoFilling && (
+                                    <p className="text-[10px] text-teal-600 mt-1 italic">💡 Cliquez sur "Remplir avec l'IA" pour auto-compléter tous les champs</p>
+                                )}
                             </div>
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Catégorie *</label>
-                                <select
-                                    name="category_id"
-                                    value={formData.category_id}
-                                    onChange={handleInputChange}
-                                    required
-                                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white"
-                                >
-                                    <option value="">Sélectionner une catégorie</option>
-                                    {categories.map(cat => (
-                                        <option key={cat.id} value={cat.id}>{cat.name}</option>
-                                    ))}
-                                </select>
+                                {!isAddingCategory ? (
+                                    <select
+                                        name="category_id"
+                                        value={formData.category_id}
+                                        onChange={handleInputChange}
+                                        required
+                                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white"
+                                    >
+                                        <option value="">Sélectionner une catégorie</option>
+                                        {categories.map(cat => (
+                                            <option key={cat.id} value={cat.id}>{cat.name}</option>
+                                        ))}
+                                        <option value="__add_new__" className="font-semibold text-purple-600">+ Autre (Ajouter une catégorie)</option>
+                                    </select>
+                                ) : (
+                                    <div className="flex gap-2">
+                                        <input
+                                            type="text"
+                                            value={newCategoryName}
+                                            onChange={(e) => setNewCategoryName(e.target.value)}
+                                            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddCustomCategory())}
+                                            placeholder="Nom de la nouvelle catégorie"
+                                            autoFocus
+                                            className="flex-1 px-4 py-3 border border-purple-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={handleAddCustomCategory}
+                                            disabled={!newCategoryName.trim()}
+                                            className="px-4 py-2 bg-purple-600 text-white rounded-xl hover:bg-purple-700 disabled:opacity-50 text-sm font-semibold transition-colors"
+                                        >
+                                            ✓ Ajouter
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => { setIsAddingCategory(false); setNewCategoryName(''); }}
+                                            className="px-4 py-2 bg-gray-100 text-gray-600 rounded-xl hover:bg-gray-200 text-sm font-medium transition-colors"
+                                        >
+                                            Annuler
+                                        </button>
+                                    </div>
+                                )}
                             </div>
 
                             <div>
@@ -309,39 +474,92 @@ const EditTrainingModal = ({ training, onClose, onSave }) => {
                         </div>
                     </div>
 
-                    {/* Image Upload */}
+                    {/* Image Upload + AI Generation */}
                     <div className="space-y-6">
                         <h3 className="text-lg font-semibold text-purple-900 border-b border-purple-100 pb-2">
                             Média
                         </h3>
 
-                        <div className="flex items-center gap-6">
-                            <div className="w-32 h-32 bg-gray-100 rounded-xl overflow-hidden border-2 border-dashed border-gray-300 flex items-center justify-center relative group">
+                        <div className="flex items-start gap-6">
+                            <div className="w-40 h-32 bg-gray-100 rounded-xl overflow-hidden border-2 border-dashed border-gray-300 flex items-center justify-center relative group flex-shrink-0">
                                 {formData.image_data ? (
                                     <img src={formData.image_data} alt="Preview" className="w-full h-full object-cover" />
                                 ) : (
                                     <span className="text-gray-400 text-2xl">📷</span>
                                 )}
-                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                    <span className="text-white text-xs font-medium">Changer</span>
-                                </div>
+                                {aiGenerating && (
+                                    <div className="absolute inset-0 bg-gradient-to-br from-purple-600/80 to-indigo-600/80 flex flex-col items-center justify-center">
+                                        <div className="relative">
+                                            <div className="w-8 h-8 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                            <span className="absolute inset-0 flex items-center justify-center text-white text-sm">✨</span>
+                                        </div>
+                                        <span className="text-white text-[10px] font-medium mt-1.5">Génération...</span>
+                                    </div>
+                                )}
+                                {!aiGenerating && formData.image_data && (
+                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                        <span className="text-white text-xs font-medium">Changer</span>
+                                    </div>
+                                )}
                             </div>
 
-                            <div className="flex-1">
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Image de couverture</label>
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={handleImageChange}
-                                    className="block w-full text-sm text-gray-500
+                            <div className="flex-1 space-y-3">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Image de couverture</label>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleImageChange}
+                                        className="block w-full text-sm text-gray-500
                     file:mr-4 file:py-2 file:px-4
                     file:rounded-full file:border-0
                     file:text-sm file:font-semibold
                     file:bg-purple-50 file:text-purple-700
                     hover:file:bg-purple-100
                   "
-                                />
-                                <p className="mt-1 text-xs text-gray-500">PNG, JPG jusqu'à 5MB</p>
+                                    />
+                                    <p className="mt-1 text-xs text-gray-500">PNG, JPG jusqu'à 5MB — Dimensions recommandées : <strong>1024 × 576 px</strong> (16:9)</p>
+                                </div>
+
+                                {/* AI Generation */}
+                                <div className="pt-2 border-t border-gray-100">
+                                    <p className="text-xs text-gray-400 mb-2 flex items-center gap-1">
+                                        <span>✨</span> Ou générer automatiquement avec l'IA
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={handleAiGenerate}
+                                        disabled={aiGenerating || !formData.title}
+                                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${
+                                            aiGenerating
+                                                ? 'bg-purple-100 text-purple-400 cursor-wait'
+                                                : !formData.title
+                                                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                                                : 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white hover:from-purple-700 hover:to-indigo-700 shadow-md hover:shadow-lg hover:-translate-y-0.5'
+                                        }`}
+                                    >
+                                        {aiGenerating ? (
+                                            <>
+                                                <div className="w-4 h-4 border-2 border-purple-300 border-t-purple-600 rounded-full animate-spin"></div>
+                                                Génération en cours...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                                                </svg>
+                                                🎨 Générer avec l'IA
+                                            </>
+                                        )}
+                                    </button>
+                                    {!formData.title && (
+                                        <p className="text-[10px] text-amber-500 mt-1.5">⚠️ Veuillez d'abord saisir le titre de la formation</p>
+                                    )}
+                                    {aiError && (
+                                        <p className="text-xs text-red-500 mt-1.5 bg-red-50 px-3 py-1.5 rounded-lg">❌ {aiError}</p>
+                                    )}
+                                    <p className="text-[11px] text-gray-400 mt-2 italic leading-relaxed">💡 Note : L'IA ne donne pas toujours un résultat optimal. N'hésitez pas à utiliser votre propre design si possible.</p>
+                                </div>
                             </div>
                         </div>
                     </div>

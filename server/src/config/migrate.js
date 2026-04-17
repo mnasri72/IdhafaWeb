@@ -143,6 +143,37 @@ const runMigrations = async () => {
       console.log('Note: landing_page_sections table check:', err.message.substring(0, 100));
     }
 
+    // Migration: Create missions table if it doesn't exist
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS missions (
+          id SERIAL PRIMARY KEY,
+          company_id INTEGER REFERENCES companies(id) ON DELETE CASCADE,
+          trainer_id INTEGER REFERENCES trainers(id) ON DELETE CASCADE,
+          title VARCHAR(500) NOT NULL,
+          description TEXT NOT NULL,
+          location VARCHAR(255),
+          tags TEXT[],
+          requirements TEXT,
+          compensation VARCHAR(255),
+          is_remote BOOLEAN DEFAULT FALSE,
+          status VARCHAR(50) DEFAULT 'active' CHECK (status IN ('active', 'closed', 'draft')),
+          source VARCHAR(20) DEFAULT 'company',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('✓ Created missions table');
+
+      // Add indexes for performance
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_missions_company_id ON missions(company_id)');
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_missions_trainer_id ON missions(trainer_id)');
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_missions_status ON missions(status)');
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_missions_created_at ON missions(created_at DESC)');
+    } catch (err) {
+      console.log('Note: missions table setup:', err.message.substring(0, 100));
+    }
+
     // Migration 8: Create invitations table if it doesn't exist
     try {
       await pool.query(`
@@ -159,6 +190,18 @@ const runMigrations = async () => {
       console.log('✓ Created invitations table');
     } catch (err) {
       console.log('Note: invitations table check:', err.message.substring(0, 100));
+    }
+
+    // Migration: Add missing columns to invitations
+    try {
+      await pool.query(`
+        ALTER TABLE invitations 
+        ADD COLUMN IF NOT EXISTS is_seen BOOLEAN DEFAULT FALSE,
+        ADD COLUMN IF NOT EXISTS seen_at TIMESTAMP
+      `);
+      console.log('✓ Added is_seen and seen_at columns to invitations table');
+    } catch (err) {
+      console.log('Note: invitations column addition:', err.message.substring(0, 100));
     }
 
     // Migration 9: Create profile_views table if it doesn't exist
@@ -440,7 +483,8 @@ const runMigrations = async () => {
       ADD COLUMN IF NOT EXISTS hourly_rate DECIMAL(10, 2),
       ADD COLUMN IF NOT EXISTS custom_offers TEXT,
       ADD COLUMN IF NOT EXISTS show_pricing_publicly BOOLEAN DEFAULT false,
-      ADD COLUMN IF NOT EXISTS cv_downloads INTEGER DEFAULT 0
+      ADD COLUMN IF NOT EXISTS cv_downloads INTEGER DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS can_create_trainings BOOLEAN DEFAULT true
     `);
       console.log('✓ Added pricing and metrics columns to trainers table');
     } catch (err) {
@@ -583,7 +627,11 @@ const runMigrations = async () => {
     try {
       await pool.query(`
       ALTER TABLE trainings
-      ADD COLUMN IF NOT EXISTS price_per_day DECIMAL(10, 2) DEFAULT 0
+      ADD COLUMN IF NOT EXISTS price_per_day DECIMAL(10, 2) DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT false,
+      ADD COLUMN IF NOT EXISTS sales_count INTEGER DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS hours_per_day INTEGER DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS format VARCHAR(50) DEFAULT 'online'
     `);
       console.log('✓ Added price_per_day column to trainings table');
     } catch (err) {
@@ -673,13 +721,16 @@ const runMigrations = async () => {
       console.log('Note: Migration 18 check:', err.message.substring(0, 100));
     }
 
-    // Migration 19: Add user_id to company_orders for student credit purchase support
+    // Migration 19: Add user_id and pack_name to company_orders
     try {
       await pool.query(`
         ALTER TABLE company_orders
-        ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE CASCADE
+        ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        ADD COLUMN IF NOT EXISTS user_role VARCHAR(20),
+        ADD COLUMN IF NOT EXISTS trainer_id INTEGER REFERENCES trainers(id) ON DELETE CASCADE,
+        ADD COLUMN IF NOT EXISTS pack_name VARCHAR(255)
       `);
-      console.log('✓ Added user_id column to company_orders table');
+      console.log('✓ Updated company_orders table schema');
     } catch (err) {
       console.log('Note: Migration 19 check:', err.message.substring(0, 100));
     }
@@ -697,6 +748,19 @@ const runMigrations = async () => {
       console.log('✓ Added filtering columns to opportunities table');
     } catch (err) {
       console.log('Note: Migration 20 check:', err.message.substring(0, 100));
+    }
+
+    // Migration 6: Add can_create_trainings and more training fields
+    try {
+      await pool.query('ALTER TABLE trainers ADD COLUMN IF NOT EXISTS can_create_trainings BOOLEAN DEFAULT TRUE');
+      console.log('✓ Added can_create_trainings to trainers table');
+
+      // Add profile management fields
+      await pool.query('ALTER TABLE trainers ADD COLUMN IF NOT EXISTS specialties_details JSONB');
+      await pool.query('ALTER TABLE trainers ADD COLUMN IF NOT EXISTS professional_status VARCHAR(100)');
+      console.log('✓ Added specialties_details and professional_status to trainers table');
+    } catch (err) {
+      console.log('Note: Migration 21 check:', err.message.substring(0, 100));
     }
 
     // Migration 21: Add nationality to users table
@@ -742,6 +806,128 @@ const runMigrations = async () => {
       console.log('✓ Migration 23: Added video_url and hero section to landing_page_sections');
     } catch (err) {
       console.log('Note: Migration 23 check:', err.message.substring(0, 100));
+    }
+
+    // Migration 23b: Ensure 'formation' section exists in landing_page_sections
+    try {
+      const formationCheck = await pool.query("SELECT 1 FROM landing_page_sections WHERE section_key = 'formation'");
+      if (formationCheck.rows.length === 0) {
+        await pool.query(`
+          INSERT INTO landing_page_sections (section_key, title, description, button_text, button_link)
+          VALUES ('formation', 'Catalogue de Formations', 'Accédez à un large catalogue de formations continues et à la carte', 'Explorer les formations', '/formations')
+        `);
+      }
+      console.log('✓ Migration 23b: Ensured formation section in landing_page_sections');
+    } catch (err) {
+      console.log('Note: Migration 23b check:', err.message.substring(0, 100));
+    }
+
+    // Migration 24: Standardize trainer_portfolio_projects table
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS trainer_portfolio_projects (
+          id SERIAL PRIMARY KEY,
+          trainer_id INTEGER REFERENCES trainers(id) ON DELETE CASCADE,
+          title VARCHAR(255) NOT NULL,
+          description TEXT,
+          image_url VARCHAR(500),
+          readme_url VARCHAR(500),
+          video_url VARCHAR(500),
+          project_url VARCHAR(500),
+          tags TEXT[] DEFAULT '{}',
+          year INTEGER,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+
+      // Add missing columns if table already existed
+      await pool.query(`
+        ALTER TABLE trainer_portfolio_projects 
+        ADD COLUMN IF NOT EXISTS readme_url VARCHAR(500),
+        ADD COLUMN IF NOT EXISTS video_url VARCHAR(500),
+        ADD COLUMN IF NOT EXISTS tags TEXT[] DEFAULT '{}',
+        ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      `);
+
+      console.log('✓ Migration 24: Standardized trainer_portfolio_projects table');
+    } catch (err) {
+      console.log('Note: Migration 24 check:', err.message.substring(0, 100));
+    }
+
+    // Migration 25: Referral system improvements
+    try {
+      await pool.query('ALTER TABLE credit_transactions ADD COLUMN IF NOT EXISTS trainer_id INTEGER REFERENCES trainers(id) ON DELETE SET NULL');
+      await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
+      await pool.query('ALTER TABLE trainers ADD COLUMN IF NOT EXISTS referred_by_trainer_id INTEGER REFERENCES trainers(id) ON DELETE SET NULL');
+      console.log('✓ Migration 25: Referral system schema updated');
+    } catch (err) {
+      console.log('Note: Migration 25 check:', err.message.substring(0, 100));
+    }
+
+    // Migration 26: Create hero_banners table for Simple Layout carousel
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS hero_banners (
+          id SERIAL PRIMARY KEY,
+          image_url TEXT NOT NULL,
+          title VARCHAR(255),
+          subtitle TEXT,
+          button_text VARCHAR(100),
+          button_link VARCHAR(255),
+          sort_order INTEGER DEFAULT 0,
+          is_active BOOLEAN DEFAULT TRUE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+
+      // Seed 3 default banners if table is empty
+      const bannerCount = await pool.query('SELECT COUNT(*) FROM hero_banners');
+      if (parseInt(bannerCount.rows[0].count) === 0) {
+        await pool.query(`
+          INSERT INTO hero_banners (image_url, title, subtitle, button_text, button_link, sort_order)
+          VALUES
+            ('', 'L''annuaire intelligent des formateurs professionnels', 'Connectez-vous aux meilleurs experts et développez vos compétences', 'Explorer les formations', '/formations', 0),
+            ('', 'Trouvez des formateurs certifiés CNFCPP', 'Un réseau national de formateurs qualifiés à votre disposition', 'Découvrir les formateurs', '/formateurs', 1),
+            ('', 'Publiez vos appels d''offres gratuitement', 'Accédez à un large éventail d''opportunités de formation', 'Voir les appels d''offres', '/appels-offres', 2)
+        `);
+      }
+
+      console.log('✓ Migration 26: Created hero_banners table');
+    } catch (err) {
+      console.log('Note: Migration 26 check:', err.message.substring(0, 100));
+    }
+
+    // Migration 27: Ensure 'missions' section exists in landing_page_sections
+    try {
+      const missionsCheck = await pool.query("SELECT 1 FROM landing_page_sections WHERE section_key = 'missions'");
+      if (missionsCheck.rows.length === 0) {
+        await pool.query(`
+          INSERT INTO landing_page_sections (section_key, title, description, button_text, button_link)
+          VALUES ('missions', 'Missions de Formation', 'Trouvez ou proposez des missions de formation adaptées à vos compétences', 'Explorer les missions', '/missions')
+        `);
+      }
+      console.log('✓ Migration 27: Ensured missions section in landing_page_sections');
+    } catch (err) {
+      console.log('Note: Migration 27 check:', err.message.substring(0, 100));
+    }
+
+    // Migration 28: Create email_reminders_log table for scheduled email reminders
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS email_reminders_log (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          reminder_type VARCHAR(50) NOT NULL,
+          sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_email_reminders_user_type ON email_reminders_log(user_id, reminder_type)');
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_email_reminders_sent_at ON email_reminders_log(sent_at DESC)');
+      console.log('✓ Migration 28: Created email_reminders_log table');
+    } catch (err) {
+      console.log('Note: Migration 28 check:', err.message.substring(0, 100));
     }
 
     console.log('✓ Database migrations completed!');

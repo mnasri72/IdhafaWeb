@@ -250,26 +250,9 @@ router.get('/', optionalAuthenticate, async (req, res) => {
 });
 
 
-// Ensure portfolio table exists
-const ensurePortfolioTable = async () => {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS trainer_portfolio_projects (
-      id SERIAL PRIMARY KEY,
-      trainer_id INTEGER REFERENCES trainers(id) ON DELETE CASCADE,
-      title VARCHAR(255) NOT NULL,
-      description TEXT,
-      image_url VARCHAR(500),
-      project_url VARCHAR(500),
-      year INTEGER,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-  `);
-};
-
 // Get trainer's portfolio (public)
 router.get('/:id/portfolio', optionalAuthenticate, async (req, res) => {
   try {
-    await ensurePortfolioTable();
     const { id } = req.params;
 
     // Fetch projects linked to this trainer ID
@@ -350,42 +333,42 @@ router.post('/:id/invite', authenticate, async (req, res) => {
 
     console.log(`[Invite] No existing invitation found, creating new one...`);
 
-      console.log(`[Invite] 🏢 Sender is a company, checking credits...`);
-      try {
-        const comp = await pool.query('SELECT credits FROM companies WHERE user_id = $1', [req.user.id]);
-        if (comp.rows.length > 0) {
-          const c = comp.rows[0];
-          const credits = c.credits || 0;
-          const cost = 5; // Cost per invitation
+    console.log(`[Invite] 🏢 Sender is a company, checking credits...`);
+    try {
+      const comp = await pool.query('SELECT credits FROM companies WHERE user_id = $1', [req.user.id]);
+      if (comp.rows.length > 0) {
+        const c = comp.rows[0];
+        const credits = c.credits || 0;
+        const cost = 5; // Cost per invitation
 
-          console.log(`[Invite] Company credits: ${credits}, Cost: ${cost}`);
+        console.log(`[Invite] Company credits: ${credits}, Cost: ${cost}`);
 
-          if (credits < cost) {
-            console.log(`[Invite] ❌ Insufficient credits! Rejecting invitation.`);
-            console.log('═══════════════════════════════════════════════════════\n');
-            return res.status(403).json({ error: 'Solde insuffisant. Veuillez recharger vos crédits pour envoyer des invitations.' });
-          }
-
-          // Deduct credits
-          console.log(`[Invite] Deducting ${cost} credits...`);
-          await pool.query('UPDATE companies SET credits = credits - $1 WHERE user_id = $2', [cost, req.user.id]);
-          
-           // Log transaction
-           const companyIdRes = await pool.query('SELECT id FROM companies WHERE user_id = $1', [req.user.id]);
-           if (companyIdRes.rows.length > 0) {
-              await pool.query(
-                'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, $2, $3)',
-                [companyIdRes.rows[0].id, -cost, `Invitation envoyée au formateur #${id}`]
-              );
-           }
-
-          console.log(`[Invite] ✅ Credits deducted. New balance: ${credits - cost}`);
-        } else {
-          console.log(`[Invite] ⚠️  No company record found for this user`);
+        if (credits < cost) {
+          console.log(`[Invite] ❌ Insufficient credits! Rejecting invitation.`);
+          console.log('═══════════════════════════════════════════════════════\n');
+          return res.status(403).json({ error: 'Solde insuffisant. Veuillez recharger vos crédits pour envoyer des invitations.' });
         }
-      } catch (err) {
-        console.error(`[Invite] ⚠️  Error checking communication counter:`, err.message);
+
+        // Deduct credits
+        console.log(`[Invite] Deducting ${cost} credits...`);
+        await pool.query('UPDATE companies SET credits = credits - $1 WHERE user_id = $2', [cost, req.user.id]);
+
+        // Log transaction
+        const companyIdRes = await pool.query('SELECT id FROM companies WHERE user_id = $1', [req.user.id]);
+        if (companyIdRes.rows.length > 0) {
+          await pool.query(
+            'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, $2, $3)',
+            [companyIdRes.rows[0].id, -cost, `Invitation envoyée au formateur #${id}`]
+          );
+        }
+
+        console.log(`[Invite] ✅ Credits deducted. New balance: ${credits - cost}`);
+      } else {
+        console.log(`[Invite] ⚠️  No company record found for this user`);
       }
+    } catch (err) {
+      console.error(`[Invite] ⚠️  Error checking communication counter:`, err.message);
+    }
 
 
     console.log(`[Invite] 💾 Creating invitation in database...`);
@@ -1552,6 +1535,75 @@ const ensureTrainerDetailTables = async () => {
   }
 };
 
+// ============================================
+// TRAINER REFERRAL SYSTEM
+// ============================================
+
+// Get trainer referral stats
+router.get('/referral-stats', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Only trainers or admins can check referral stats' });
+    }
+
+    const trainerRes = await pool.query('SELECT id, referral_code FROM trainers WHERE user_id = $1', [req.user.id]);
+    if (trainerRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Trainer not found' });
+    }
+    const trainer = trainerRes.rows[0];
+
+    // Generate referral code if not exists
+    if (!trainer.referral_code) {
+      const newCode = 'TRN-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+      await pool.query('UPDATE trainers SET referral_code = $1 WHERE id = $2', [newCode, trainer.id]);
+      trainer.referral_code = newCode;
+    }
+
+    // Count trainers referred by this trainer
+    const statsRes = await pool.query(
+      `SELECT COUNT(*) as referral_count
+       FROM trainers
+       WHERE referred_by_trainer_id = $1`,
+      [trainer.id]
+    );
+
+    // Get list of referred trainers
+    const referredTrainersRes = await pool.query(
+      `SELECT t.id, u.first_name, u.last_name, u.email, u.created_at
+       FROM trainers t
+       JOIN users u ON t.user_id = u.id
+       WHERE t.referred_by_trainer_id = $1
+       ORDER BY u.created_at DESC`,
+      [trainer.id]
+    );
+
+    // Count total referrals via users table (includes companies and students)
+    const totalReferralsRes = await pool.query(
+      `SELECT COUNT(*) as total_count FROM users WHERE referred_by = $1`,
+      [req.user.id]
+    );
+
+    // Calculate total earned credits from referrals
+    const earningsRes = await pool.query(
+      `SELECT COALESCE(SUM(amount), 0) as total FROM credit_transactions 
+       WHERE trainer_id = $1 AND description LIKE 'Parrainage%'`,
+      [trainer.id]
+    );
+
+    res.json({
+      referral_code: trainer.referral_code,
+      referral_count: parseInt(statsRes.rows[0].referral_count), // Compatibility with frontend
+      trainer_referrals: parseInt(statsRes.rows[0].referral_count),
+      total_referrals: parseInt(totalReferralsRes.rows[0].total_count),
+      earned_credits: parseInt(earningsRes.rows[0].total),
+      referred_trainers: referredTrainersRes.rows
+    });
+  } catch (error) {
+    console.error('Error fetching trainer referral stats:', error);
+    res.status(500).json({ error: 'Failed to fetch referral stats' });
+  }
+});
+
 router.get('/:id', optionalAuthenticate, async (req, res) => {
   try {
     const { id } = req.params;
@@ -1570,6 +1622,54 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
     let accessDeniedReason = '';
     let isUnlocked = false;
 
+    // ─── Helper: Check active subscription plan ───
+    const checkPlanAccess = async (userId) => {
+      try {
+        const planRes = await pool.query(
+          'SELECT subscription_plan, plan_expires_at, daily_views_used, daily_views_reset_date FROM users WHERE id = $1',
+          [userId]
+        );
+        const u = planRes.rows[0];
+        if (!u || !u.subscription_plan || !u.plan_expires_at) return { hasPlan: false };
+        if (new Date(u.plan_expires_at) <= new Date()) return { hasPlan: false }; // expired
+
+        if (u.subscription_plan === 'premium') {
+          return { hasPlan: true, planType: 'premium', unlimited: true };
+        }
+
+        if (u.subscription_plan === 'basic') {
+          const today = new Date().toISOString().split('T')[0];
+          let viewsUsed = u.daily_views_used || 0;
+          const resetDate = u.daily_views_reset_date ? u.daily_views_reset_date.toISOString().split('T')[0] : null;
+
+          // Reset counter if it's a new day
+          if (resetDate !== today) {
+            viewsUsed = 0;
+            await pool.query(
+              'UPDATE users SET daily_views_used = 0, daily_views_reset_date = $1 WHERE id = $2',
+              [today, userId]
+            );
+          }
+
+          if (viewsUsed < 20) {
+            // Increment daily views counter
+            await pool.query(
+              'UPDATE users SET daily_views_used = daily_views_used + 1 WHERE id = $1',
+              [userId]
+            );
+            return { hasPlan: true, planType: 'basic', viewsUsed: viewsUsed + 1, viewsRemaining: 19 - viewsUsed };
+          } else {
+            return { hasPlan: true, planType: 'basic', limitReached: true, viewsUsed };
+          }
+        }
+
+        return { hasPlan: false };
+      } catch (err) {
+        console.error('[PLAN-CHECK] Error:', err);
+        return { hasPlan: false };
+      }
+    };
+
     if (isGuest) {
       return res.status(403).json({
         error: 'Access denied',
@@ -1583,40 +1683,50 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
       hasActivePaidSubscription = true;
     } else if (req.user.role === 'company') {
       try {
-        const compRow = await pool.query(
-          `SELECT id, free_profile_views_used, credits 
-           FROM companies WHERE user_id = $1`,
-          [req.user.id]
-        );
+        // ── Check plan first ──
+        const planResult = await checkPlanAccess(req.user.id);
+        if (planResult.hasPlan && !planResult.limitReached) {
+          console.log(`[PLAN] Company user ${req.user.id} has active ${planResult.planType} plan. Access granted.`);
+          hasAccess = true;
+          hasActivePaidSubscription = true;
+          isUnlocked = true;
+        } else {
+          // ── Fall back to credits ──
+          const compRow = await pool.query(
+            `SELECT id, free_profile_views_used, credits 
+             FROM companies WHERE user_id = $1`,
+            [req.user.id]
+          );
 
-        if (compRow.rows.length > 0) {
-          const company = compRow.rows[0];
-          const companyId = company.id;
-          const credits = company.credits || 0;
+          if (compRow.rows.length > 0) {
+            const company = compRow.rows[0];
+            const companyId = company.id;
+            const credits = company.credits || 0;
 
-          console.log(`[CREDIT-DEBUG] Company ${companyId} viewing trainer ${trainerId}. Credits: ${credits}`);
+            console.log(`[CREDIT-DEBUG] Company ${companyId} viewing trainer ${trainerId}. Credits: ${credits}`);
 
-          // ALWAYS deduct 5 credits for companies (Pay-Per-View model)
-          if (credits >= 5) {
-            console.log(`[CREDIT-DEBUG] Deducting 5 credits from Company ${companyId}...`);
-            const updateResult = await pool.query(
-              'UPDATE companies SET credits = credits - 5 WHERE id = $1 RETURNING credits',
-              [companyId]
-            );
-            console.log(`[CREDIT-DEBUG] Company ${companyId} NEW credits: ${updateResult.rows[0]?.credits}`);
+            if (credits >= 5) {
+              console.log(`[CREDIT-DEBUG] Deducting 5 credits from Company ${companyId}...`);
+              const updateResult = await pool.query(
+                'UPDATE companies SET credits = credits - 5 WHERE id = $1 RETURNING credits',
+                [companyId]
+              );
+              console.log(`[CREDIT-DEBUG] Company ${companyId} NEW credits: ${updateResult.rows[0]?.credits}`);
 
-            // Log transaction
-            await pool.query(
-              'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, -5, $2)',
-              [companyId, `Consultation profil formateur #${trainerId}`]
-            );
+              await pool.query(
+                'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, -5, $2)',
+                [companyId, `Consultation profil formateur #${trainerId}`]
+              );
 
-            hasAccess = true;
-            isUnlocked = true;
-          } else {
-            hasAccess = false;
-            accessDeniedReason = 'Solde insuffisant. Rechargez vos crédits pour voir ce profil (5 crédits par vue).';
-            console.log(`[CREDIT-DEBUG] Company ${companyId} has insufficient credits (${credits}). Access denied.`);
+              hasAccess = true;
+              isUnlocked = true;
+            } else {
+              hasAccess = false;
+              accessDeniedReason = planResult.limitReached
+                ? 'Vous avez atteint votre limite de 20 consultations/jour (Plan Basic). Passez au Premium pour un accès illimité.'
+                : 'Solde insuffisant. Rechargez vos crédits ou souscrivez à un abonnement.';
+              console.log(`[CREDIT-DEBUG] Company ${companyId} access denied. Credits: ${credits}, PlanLimit: ${planResult.limitReached}`);
+            }
           }
         }
       } catch (err) {
@@ -1624,7 +1734,6 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
         return res.status(500).json({ error: 'Failed to check access permissions' });
       }
     } else if (req.user.role === 'trainer') {
-      // Trainers viewing other trainers pay 5 credits
       try {
         const trainerRow = await pool.query(
           `SELECT id, credits FROM trainers WHERE user_id = $1`,
@@ -1634,30 +1743,40 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
         if (trainerRow.rows.length > 0) {
           const viewerTrainer = trainerRow.rows[0];
           const viewerTrainerId = viewerTrainer.id;
-          const credits = viewerTrainer.credits || 0;
 
           // Check if viewing own profile (free)
           if (viewerTrainerId === trainerId) {
             console.log(`[CREDIT-DEBUG] Trainer ${viewerTrainerId} viewing own profile. FREE.`);
             hasAccess = true;
           } else {
-            console.log(`[CREDIT-DEBUG] Trainer ${viewerTrainerId} viewing trainer ${trainerId}. Credits: ${credits}`);
-
-            // Deduct 5 credits for viewing another trainer
-            if (credits >= 5) {
-              console.log(`[CREDIT-DEBUG] Deducting 5 credits from Trainer ${viewerTrainerId}...`);
-              const updateResult = await pool.query(
-                'UPDATE trainers SET credits = credits - 5 WHERE id = $1 RETURNING credits',
-                [viewerTrainerId]
-              );
-              console.log(`[CREDIT-DEBUG] Trainer ${viewerTrainerId} NEW credits: ${updateResult.rows[0]?.credits}`);
-
+            // ── Check plan first ──
+            const planResult = await checkPlanAccess(req.user.id);
+            if (planResult.hasPlan && !planResult.limitReached) {
+              console.log(`[PLAN] Trainer ${viewerTrainerId} has active ${planResult.planType} plan. Access granted.`);
               hasAccess = true;
               isUnlocked = true;
             } else {
-              hasAccess = false;
-              accessDeniedReason = 'Solde insuffisant. Rechargez vos crédits pour voir ce profil (5 crédits par vue).';
-              console.log(`[CREDIT-DEBUG] Trainer ${viewerTrainerId} has insufficient credits (${credits}). Access denied.`);
+              // ── Fall back to credits ──
+              const credits = viewerTrainer.credits || 0;
+              console.log(`[CREDIT-DEBUG] Trainer ${viewerTrainerId} viewing trainer ${trainerId}. Credits: ${credits}`);
+
+              if (credits >= 5) {
+                console.log(`[CREDIT-DEBUG] Deducting 5 credits from Trainer ${viewerTrainerId}...`);
+                const updateResult = await pool.query(
+                  'UPDATE trainers SET credits = credits - 5 WHERE id = $1 RETURNING credits',
+                  [viewerTrainerId]
+                );
+                console.log(`[CREDIT-DEBUG] Trainer ${viewerTrainerId} NEW credits: ${updateResult.rows[0]?.credits}`);
+
+                hasAccess = true;
+                isUnlocked = true;
+              } else {
+                hasAccess = false;
+                accessDeniedReason = planResult.limitReached
+                  ? 'Vous avez atteint votre limite de 20 consultations/jour (Plan Basic). Passez au Premium pour un accès illimité.'
+                  : 'Solde insuffisant. Rechargez vos crédits ou souscrivez à un abonnement.';
+                console.log(`[CREDIT-DEBUG] Trainer ${viewerTrainerId} access denied.`);
+              }
             }
           }
         } else {
@@ -1946,72 +2065,8 @@ router.put('/:userId/permissions', authenticate, async (req, res) => {
   }
 });
 
-// ============================================
-// TRAINER REFERRAL SYSTEM
-// ============================================
-
-// Ensure referral_code column exists in trainers table
-const ensureTrainerReferralColumn = async () => {
-  try {
-    await pool.query(`ALTER TABLE trainers ADD COLUMN IF NOT EXISTS referral_code VARCHAR(50) UNIQUE`);
-    await pool.query(`ALTER TABLE trainers ADD COLUMN IF NOT EXISTS referred_by_trainer_id INTEGER REFERENCES trainers(id)`);
-  } catch (error) {
-    console.warn('Trainer referral column migration:', error.message);
-  }
-};
 
 // Get trainer referral stats
-router.get('/referral-stats', authenticate, async (req, res) => {
-  try {
-    if (req.user.role !== 'trainer') {
-      return res.status(403).json({ error: 'Only trainers can check referral stats' });
-    }
-
-    // Ensure column exists
-    await ensureTrainerReferralColumn();
-
-    const trainerRes = await pool.query('SELECT id, referral_code FROM trainers WHERE user_id = $1', [req.user.id]);
-    if (trainerRes.rows.length === 0) {
-      return res.status(404).json({ error: 'Trainer not found' });
-    }
-    const trainer = trainerRes.rows[0];
-
-    // Generate referral code if not exists
-    if (!trainer.referral_code) {
-      const newCode = 'TRN-' + Math.random().toString(36).substr(2, 6).toUpperCase();
-      await pool.query('UPDATE trainers SET referral_code = $1 WHERE id = $2', [newCode, trainer.id]);
-      trainer.referral_code = newCode;
-    }
-
-    // Count trainers referred by this trainer
-    const statsRes = await pool.query(
-      `SELECT COUNT(*) as referral_count
-       FROM trainers
-       WHERE referred_by_trainer_id = $1`,
-      [trainer.id]
-    );
-
-    // Get list of referred trainers
-    const referredTrainersRes = await pool.query(
-      `SELECT t.id, u.first_name, u.last_name, u.email, u.created_at
-       FROM trainers t
-       JOIN users u ON t.user_id = u.id
-       WHERE t.referred_by_trainer_id = $1
-       ORDER BY u.created_at DESC`,
-      [trainer.id]
-    );
-
-    res.json({
-      referral_code: trainer.referral_code,
-      referral_count: parseInt(statsRes.rows[0].referral_count),
-      referred_trainers: referredTrainersRes.rows
-    });
-  } catch (error) {
-    console.error('Error fetching trainer referral stats:', error);
-    res.status(500).json({ error: 'Failed to fetch referral stats' });
-
-  }
-});
 
 // Admin: Toggle trainer featured status (Mettre en vedette)
 router.put('/:id/toggle-featured', authenticate, async (req, res) => {

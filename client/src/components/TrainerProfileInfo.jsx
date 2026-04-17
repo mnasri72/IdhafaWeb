@@ -795,7 +795,7 @@ const TrainerProfileInfo = ({ user, trainerData, editMode, toggleEditMode, onSav
                 {formData.availability === 'available' ? '✅ Disponible' :
                   formData.availability === 'busy' ? '⏳ Occupé' :
                     formData.availability === 'unavailable' ? '❌ Indisponible' :
-                      '—'}
+                      '-'}
               </p>
               {formData.availabilityDate && (
                 <p className="text-xs text-gray-600 mt-2">Date prévue: {formData.availabilityDate}</p>

@@ -29,7 +29,7 @@ const upload = multer({
   },
   fileFilter: (req, file, cb) => {
     console.log(`[Multer] Processing file: ${file.originalname} (${file.mimetype}) for field: ${file.fieldname}`);
-    
+
     if (file.fieldname === 'cv' || file.fieldname === 'cv_malek') {
       if (file.mimetype === 'application/pdf' ||
         file.mimetype === 'application/msword' ||
@@ -45,19 +45,19 @@ const upload = multer({
         cb(new Error('Format de fichier non supporté. Utilisez une image.'));
       }
     } else if (file.fieldname === 'video') {
-       if (file.mimetype.startsWith('video/') || file.mimetype === 'application/octet-stream') {
-         cb(null, true);
-       } else {
-         cb(new Error(`Format de fichier non supporté pour la vidéo: ${file.mimetype}`));
-       }
+      if (file.mimetype.startsWith('video/') || file.mimetype === 'application/octet-stream') {
+        cb(null, true);
+      } else {
+        cb(new Error(`Format de fichier non supporté pour la vidéo: ${file.mimetype}`));
+      }
     } else if (file.fieldname === 'readme') {
-        // Accept text, markdown, or PDF for readme
-        // Also accept octet-stream as some systems upload markdown/text as generic binary
-        if (file.mimetype.startsWith('text/') || file.mimetype === 'application/pdf' || file.mimetype === 'application/octet-stream') {
-          cb(null, true);
-        } else {
-          cb(null, true); // Fallback to allowing it if we aren't sure, to avoid frustrating the user
-        }
+      // Accept text, markdown, or PDF for readme
+      // Also accept octet-stream as some systems upload markdown/text as generic binary
+      if (file.mimetype.startsWith('text/') || file.mimetype === 'application/pdf' || file.mimetype === 'application/octet-stream') {
+        cb(null, true);
+      } else {
+        cb(null, true); // Fallback to allowing it if we aren't sure, to avoid frustrating the user
+      }
     } else {
       cb(null, true);
     }
@@ -73,7 +73,7 @@ const router = express.Router();
 // Get trainer privacy settings
 router.get('/settings/privacy', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can access this' });
     }
 
@@ -164,7 +164,7 @@ router.get('/settings/privacy', authenticate, async (req, res) => {
 // Update trainer privacy settings
 router.put('/settings/privacy', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can update privacy settings' });
     }
 
@@ -270,7 +270,7 @@ router.put('/settings/privacy', authenticate, async (req, res) => {
 // Update basic trainer profile (hourly rate, availability, specialties)
 router.put('/profile', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can update trainer profile' });
     }
 
@@ -464,7 +464,7 @@ Request Body: ${JSON.stringify(req.body, null, 2)}
 // Update extended profile information (bio, experience, etc.)
 router.put('/profile/info', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can update profile info' });
     }
 
@@ -506,7 +506,7 @@ router.put('/profile/info', authenticate, async (req, res) => {
 // Update trainer photo
 router.put('/profile/photo', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can update their photo' });
     }
 
@@ -571,7 +571,7 @@ router.put('/profile/photo', authenticate, async (req, res) => {
 // Get all documents for a trainer
 router.get('/profile/documents-list', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can access documents' });
     }
 
@@ -611,7 +611,7 @@ router.get('/profile/documents-list', authenticate, async (req, res) => {
 // Upload a single document with metadata
 router.post('/profile/documents/upload', authenticate, upload.single('file'), async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can upload documents' });
     }
 
@@ -673,7 +673,7 @@ router.post('/profile/documents/upload', authenticate, upload.single('file'), as
 // Update document metadata (visibility, downloadability)
 router.put('/profile/documents/:id', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can update documents' });
     }
 
@@ -721,7 +721,7 @@ router.put('/profile/documents/:id', authenticate, async (req, res) => {
 // Delete a document
 router.delete('/profile/documents/:id', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can delete documents' });
     }
 
@@ -765,10 +765,99 @@ router.delete('/profile/documents/:id', authenticate, async (req, res) => {
   }
 });
 
+// Get profile completion and handle reward
+router.get('/profile/completion', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'trainer') {
+      return res.status(403).json({ error: 'Only trainers can access this' });
+    }
+
+    // Ensure reward column exists
+    await pool.query('ALTER TABLE trainers ADD COLUMN IF NOT EXISTS profile_reward_claimed BOOLEAN DEFAULT FALSE');
+
+    // Get user and trainer data
+    const trainerResult = await pool.query(`
+      SELECT t.*, u.phone, u.cin 
+      FROM trainers t 
+      JOIN users u ON t.user_id = u.id 
+      WHERE t.user_id = $1
+    `, [req.user.id]);
+
+    if (trainerResult.rows.length === 0) {
+      return res.json({ completion: 0, rewardGranted: false, credits: 0, isClaimed: false });
+    }
+
+    const trainer = trainerResult.rows[0];
+
+    // Get documents count to see if CV uploaded
+    const docsResult = await pool.query('SELECT COUNT(*) FROM trainer_documents WHERE trainer_id = $1', [trainer.id]);
+    const hasDocuments = parseInt(docsResult.rows[0].count) > 0;
+
+    let percentage = 0;
+    const missing = [];
+
+    // Calculation Breakdown (100% total):
+    // 1. Photo (20%)
+    if (trainer.photo_url) percentage += 20;
+    else missing.push('Ajouter une photo de profil (+20%)');
+
+    // 2. Bio (10%)
+    if (trainer.bio && trainer.bio.trim() !== '') percentage += 10;
+    else missing.push('Rédiger une biographie (+10%)');
+
+    // 3. Specialties & Domain (20%)
+    if (trainer.domaine && trainer.specialties && trainer.specialties.length > 0) percentage += 20;
+    else missing.push('Définir votre domaine et spécialités (+20%)');
+
+    // 4. Contact/Address details (Phone, City) (20%)
+    if (trainer.phone && trainer.city) percentage += 20;
+    else missing.push('Renseigner votre téléphone et ville (+20%)');
+
+    // 5. Hourly Rate & Availability (10%)
+    if (trainer.hourly_rate && trainer.availability_status) percentage += 10;
+    else missing.push('Définir votre tarif et disponibilité (+10%)');
+
+    // 6. Documents (20%)
+    if (hasDocuments) percentage += 20;
+    else missing.push('Uploader un document ou CV (+20%)');
+
+    // Cap at 100
+    if (percentage > 100) percentage = 100;
+
+    let rewardGranted = false;
+    let credits = trainer.credits || 0;
+
+    if (percentage === 100 && !trainer.profile_reward_claimed) {
+      // Award 100 credits
+      await pool.query(`
+        UPDATE trainers 
+        SET credits = credits + 100, profile_reward_claimed = TRUE 
+        WHERE id = $1
+      `, [trainer.id]);
+      
+      credits += 100;
+      rewardGranted = true;
+      console.log(`[REWARD] Triggered 100 profile completion credits for Trainer ${trainer.id}`);
+    }
+
+    res.json({
+      completion: percentage,
+      rewardGranted,
+      credits,
+      isClaimed: trainer.profile_reward_claimed || rewardGranted,
+      missingFields: missing
+    });
+
+  } catch (error) {
+    console.error('Error fetching profile completion:', error);
+    res.status(500).json({ error: 'Failed to calc profile completion' });
+  }
+});
+
 // Get trainer profile
 router.get('/profile', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can access this' });
     }
 
@@ -820,7 +909,7 @@ router.get('/profile', authenticate, async (req, res) => {
 // Submit domain suggestions
 router.post('/domain-suggestions', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can submit domain suggestions' });
     }
 
@@ -869,7 +958,7 @@ router.post('/domain-suggestions', authenticate, async (req, res) => {
 // Get trainer's domain suggestions
 router.get('/domain-suggestions', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can view domain suggestions' });
     }
 
@@ -897,7 +986,7 @@ router.get('/reviews', authenticate, async (req, res) => {
   try {
     console.log('📝 [Reviews] Request from user:', req.user.id, 'Role:', req.user.role);
 
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       console.log('❌ [Reviews] User is not a trainer');
       return res.status(403).json({ error: 'Only trainers can view their reviews' });
     }
@@ -1039,7 +1128,7 @@ router.get('/availabilities', authenticate, async (req, res) => {
   try {
     console.log('📅 [Availability] GET request from trainer:', req.user.id);
 
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can access availabilities' });
     }
 
@@ -1085,7 +1174,7 @@ router.post('/availabilities', authenticate, async (req, res) => {
   try {
     console.log('📅 [Availability] POST request from trainer:', req.user.id);
 
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can update availabilities' });
     }
 
@@ -1185,7 +1274,7 @@ router.delete('/availabilities/:date', authenticate, async (req, res) => {
   try {
     console.log('📅 [Availability] DELETE request from trainer:', req.user.id);
 
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can delete availabilities' });
     }
 
@@ -1260,7 +1349,7 @@ router.get('/pricing', authenticate, async (req, res) => {
   try {
     console.log('💰 [Pricing] GET request from trainer:', req.user.id);
 
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can access this' });
     }
 
@@ -1320,7 +1409,7 @@ router.post('/pricing', authenticate, async (req, res) => {
   try {
     console.log('💾 [Pricing] POST request from trainer:', req.user.id);
 
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can update pricing' });
     }
 
@@ -1446,7 +1535,7 @@ router.get('/dashboard/metrics', authenticate, async (req, res) => {
   try {
     console.log('📊 [Dashboard] GET metrics request from trainer:', req.user.id);
 
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can access metrics' });
     }
 
@@ -1509,7 +1598,7 @@ router.get('/dashboard/metrics', authenticate, async (req, res) => {
 // Get trainer portfolio projects
 router.get('/profile/portfolio', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can access portfolio' });
     }
 
@@ -1545,7 +1634,7 @@ router.post('/profile/portfolio', authenticate, upload.fields([
   { name: 'video', maxCount: 1 }
 ]), async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can create portfolio projects' });
     }
 
@@ -1600,7 +1689,7 @@ router.put('/profile/portfolio/:id', authenticate, upload.fields([
   { name: 'video', maxCount: 1 }
 ]), async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can update portfolio projects' });
     }
 
@@ -1618,7 +1707,7 @@ router.put('/profile/portfolio/:id', authenticate, upload.fields([
     }
 
     const trainerId = trainerResult.rows[0].id;
-    
+
     // Build update query dynamically
     let updateFields = [];
     let updateValues = [];
@@ -1641,7 +1730,7 @@ router.put('/profile/portfolio/:id', authenticate, upload.fields([
       updateFields.push(`tags = $${paramIndex++}`);
       updateValues.push(tagsArray);
     }
-    
+
     // Handle files
     if (req.files) {
       if (req.files['image']) {
@@ -1692,7 +1781,7 @@ router.put('/profile/portfolio/:id', authenticate, upload.fields([
 // Delete portfolio project
 router.delete('/profile/portfolio/:id', authenticate, async (req, res) => {
   try {
-    if (req.user.role !== 'trainer') {
+    if (req.user.role !== 'trainer' && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Only trainers can delete portfolio projects' });
     }
 

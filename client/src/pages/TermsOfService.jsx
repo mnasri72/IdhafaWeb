@@ -246,7 +246,7 @@ const TermsOfService = () => {
                                 s'engagent à rechercher une solution amiable avant toute action judiciaire.
                             </p>
                             <p className="text-gray-600 leading-relaxed">
-                                À défaut d'accord amiable, les tribunaux de Kasserine seront seuls compétents pour
+                                À défaut d'accord amiable, les tribunaux seront seuls compétents pour
                                 connaître de tout litige relatif à l'interprétation ou l'exécution des présentes CGU.
                             </p>
                         </div>
@@ -259,9 +259,7 @@ const TermsOfService = () => {
                                 vous pouvez nous contacter :
                             </p>
                             <div className="bg-white rounded-xl p-6 space-y-3">
-                                <p className="text-gray-700">
-                                    <strong>📍 Adresse :</strong> Avenue Habib Bourguiba, Kasserine 1200, Tunisie
-                                </p>
+
                                 <p className="text-gray-700">
                                     <strong>📧 Email :</strong> idhafa@idhafa.com
                                 </p>

@@ -1,7 +1,7 @@
 import axios from 'axios';
 
-export const BASE_URL = 'http://localhost:6002';
-const API_URL = `${BASE_URL}/api`;
+export const BASE_URL = import.meta.env.VITE_API_URL || window.location.origin;
+const API_URL = BASE_URL.includes('/api') ? BASE_URL : `${BASE_URL}/api`;
 
 const api = axios.create({
   baseURL: API_URL,
@@ -36,8 +36,14 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
+      // Don't redirect if it's a login or register attempt
+      const isAuthPath = error.config.url.includes('/auth/login') || error.config.url.includes('/auth/register');
+
       localStorage.removeItem('token');
-      window.location.href = '/login';
+
+      if (!isAuthPath) {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error);
   }
@@ -60,7 +66,19 @@ export const tendersAPI = {
   getPublic: (params) => api.get('/tenders/public/list', { params }),
   getById: (id) => api.get(`/tenders/${id}`),
   getCategories: () => api.get('/tenders/categories/all'),
-  create: (data) => api.post('/tenders', data),
+  create: (data, files) => {
+    const formData = new FormData();
+    formData.append('title', data.title || '');
+    formData.append('description', data.description || '');
+    formData.append('category_id', data.category_id || '');
+    formData.append('location', data.location || '');
+    formData.append('deadline', data.deadline || '');
+    if (data.company_id) formData.append('company_id', data.company_id);
+    if (files && files.length > 0) {
+      files.forEach(file => formData.append('attachments', file));
+    }
+    return api.post('/tenders', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
   update: (id, data) => api.put(`/tenders/${id}`, data),
   delete: (id) => api.delete(`/tenders/${id}`)
 };
@@ -107,7 +125,20 @@ export const adminAPI = {
   listFormationOrders: (params) => api.get('/admin/formation-orders', { params }),
   getFormationOrderStats: () => api.get('/admin/formation-orders/stats'),
   activateFormationOrder: (id) => api.put(`/admin/formation-orders/${id}/activate`),
-  cancelFormationOrder: (id) => api.put(`/admin/formation-orders/${id}/cancel`)
+  cancelFormationOrder: (id) => api.put(`/admin/formation-orders/${id}/cancel`),
+
+  // Categories
+  createTrainingCategory: (data) => api.post('/admin/categories/training', data),
+  updateTrainingCategory: (id, data) => api.put(`/admin/categories/training/${id}`, data),
+  deleteTrainingCategory: (id) => api.delete(`/admin/categories/training/${id}`),
+  createTenderCategory: (data) => api.post('/admin/categories/tender', data),
+  updateTenderCategory: (id, data) => api.put(`/admin/categories/tender/${id}`, data),
+  deleteTenderCategory: (id) => api.delete(`/admin/categories/tender/${id}`),
+
+  // Email & Notification Tracking
+  getEmailLogs: (params) => api.get('/admin/email-logs', { params }),
+  getNotificationLogs: (params) => api.get('/admin/notification-logs', { params }),
+  getEmailSchedule: () => api.get('/admin/email-schedule')
 };
 
 // Formation Orders API (User-facing)
@@ -145,21 +176,46 @@ export const notificationsAPI = {
   getUnreadCount: () => api.get('/notifications/unread-count'),
   markAsRead: (id) => api.patch(`/notifications/${id}/read`),
   markAllAsRead: () => api.patch('/notifications/mark-all-read'),
-  delete: (id) => api.delete(`/notifications/${id}`)
+  delete: (id) => api.delete(`/notifications/${id}`),
+  checkProfile: () => api.post('/notifications/check-profile')
 };
 
 // Content API
 export const contentAPI = {
   getLandingPage: () => api.get('/content/landing-page'),
+  getStats: () => api.get('/content/stats'),
+  getNewestTrainers: () => api.get('/content/newest-trainers'),
   updateSection: (key, data) => api.put(`/content/landing-page/${key}`, data),
   uploadImage: (image) => api.post('/content/upload-image', { image }),
-  uploadVideo: (video) => api.post('/content/upload-video', { video })
+  uploadVideo: (video) => api.post('/content/upload-video', { video }),
+  getSocialLinks: () => api.get('/content/social-links'),
+  updateSocialLinks: (links) => api.put('/content/social-links', { links })
 };
+
+// Hero Banners API
+export const heroBannersAPI = {
+  getActive: () => api.get('/content/hero-banners'),
+  getAllAdmin: () => api.get('/content/hero-banners/all'),
+  create: (data) => api.post('/content/hero-banners', data),
+  update: (id, data) => api.put(`/content/hero-banners/${id}`, data),
+  delete: (id) => api.delete(`/content/hero-banners/${id}`)
+};
+
+// Homepage Events API
+export const eventsAPI = {
+  getActive: () => api.get('/content/events'),
+  getAllAdmin: () => api.get('/content/events/all'),
+  create: (data) => api.post('/content/events', data),
+  update: (id, data) => api.put(`/content/events/${id}`, data),
+  delete: (id) => api.delete(`/content/events/${id}`)
+};
+
 
 // Credits API
 export const creditsAPI = {
   getInfo: () => api.get('/companies/credits/info'),
-  buy: (data) => api.post('/companies/credits/buy', data)
+  buy: (data) => api.post('/companies/credits/buy', data),
+  getPlanInfo: () => api.get('/companies/credits/plan-info')
 };
 
 // Chat API
@@ -192,6 +248,16 @@ export const missionsAPI = {
   update: (id, data) => api.put(`/missions/${id}`, data),
   delete: (id) => api.delete(`/missions/${id}`),
   getMyMissions: () => api.get('/missions/company/my-missions')
+};
+
+// Favorites API
+export const favoritesAPI = {
+  getTrainings: () => api.get('/favorites/trainings'),
+  addTraining: (id) => api.post(`/favorites/trainings/${id}`),
+  removeTraining: (id) => api.delete(`/favorites/trainings/${id}`),
+  getTrainers: () => api.get('/favorites/trainers'),
+  addTrainer: (id) => api.post(`/favorites/trainers/${id}`),
+  removeTrainer: (id) => api.delete(`/favorites/trainers/${id}`)
 };
 
 export default api;

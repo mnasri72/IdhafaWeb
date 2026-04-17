@@ -81,12 +81,12 @@ const PaymentsTab = () => {
     const rows = transactions.map(t => [
       t.id,
       t.transaction_type === 'subscription' ? 'Crédits' : 'Formation',
-      t.order_reference || '—',
-      t.payer_name || t.company_name || '—',
-      t.payer_email || t.user_email || '—',
+      t.order_reference || '-',
+      t.payer_name || t.company_name || '-',
+      t.payer_email || t.user_email || '-',
       `${t.amount} DT`,
       t.status || 'pending',
-      t.payment_method || '—',
+      t.payment_method || '-',
       new Date(t.created_at).toLocaleDateString('fr-FR')
     ]);
 
@@ -281,12 +281,12 @@ const PaymentsTab = () => {
                           {getTypeLabel(transaction.transaction_type)}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-600">{transaction.order_reference || '—'}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600">{transaction.order_reference || '-'}</td>
                       <td className="px-6 py-4 text-sm text-gray-900 font-medium">
-                        {transaction.payer_name || transaction.company_name || '—'}
+                        {transaction.payer_name || transaction.company_name || '-'}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-600">
-                        {transaction.payer_email || transaction.user_email || '—'}
+                        {transaction.payer_email || transaction.user_email || '-'}
                       </td>
                       <td className="px-6 py-4 text-sm font-semibold text-gray-900">
                         {Number(transaction.amount)?.toFixed(2)} {transaction.currency}

@@ -15,6 +15,8 @@ import AvailabilityManager from '../components/AvailabilityManager';
 
 import Interactions from './Interactions';
 import BuyCreditsModal from '../components/BuyCreditsModal';
+import TrainerCollaborations from '../components/TrainerCollaborations';
+import ShareProfileModal from '../components/ShareProfileModal';
 
 const TrainerProfile = () => {
   const { user, refreshUser } = useAuth();
@@ -36,6 +38,10 @@ const TrainerProfile = () => {
   const [selectedTrainer, setSelectedTrainer] = useState(null);
   const [credits, setCredits] = useState(0);
   const [showBuyCreditsModal, setShowBuyCreditsModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+
+  // Profile Completion
+  const [profileCompletion, setProfileCompletion] = useState({ completion: 0, isClaimed: false });
 
   // Specialties
   const specialtyOptions = [
@@ -81,9 +87,23 @@ const TrainerProfile = () => {
     showDomainFocus: true
   });
 
+  const fetchProfileCompletion = async () => {
+    try {
+      const response = await api.get('/trainers-profile/profile/completion');
+      setProfileCompletion(response.data);
+      if (response.data.rewardGranted) {
+        toast.show('🎉 +100 Points! Profil Complété à 100%!', 'success');
+        setCredits(response.data.credits); 
+      }
+    } catch (error) {
+      console.error('Failed to load profile completion', error);
+    }
+  };
+
   useEffect(() => {
     loadTrainerData();
     loadPrivacySettings();
+    fetchProfileCompletion();
 
     // Listen for tab change events (e.g., from availability info)
     const handleTabChange = (event) => {
@@ -173,6 +193,34 @@ const TrainerProfile = () => {
     } catch (error) {
       console.error('Failed to load trainer data:', error);
     }
+  };
+
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (file.size > 5000000) { // 5MB limit
+      toast.show('L\'image est trop grande (max 5MB)', 'error');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        setLoading(true);
+        const base64String = reader.result;
+        const response = await api.put('/trainers-profile/profile/photo', { photo: base64String });
+        setTrainerData(prev => ({ ...prev, photo_url: response.data.trainer?.photo_url || base64String }));
+        toast.show('Photo de profil mise à jour!', 'success');
+        fetchProfileCompletion(); 
+      } catch (error) {
+        console.error('Failed to upload photo:', error);
+        toast.show('Erreur lors de la mise à jour de la photo', 'error');
+      } finally {
+        setLoading(false);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleCVDownload = (cvType) => {
@@ -476,7 +524,7 @@ const TrainerProfile = () => {
           <div className="flex flex-col md:flex-row items-center gap-8 md:gap-12">
             {/* Profile Image */}
             <div className="flex flex-col items-center gap-4">
-              <div className="relative">
+              <div className="relative group cursor-pointer">
                 <div className="w-40 h-40 rounded-full bg-white/20 backdrop-blur-sm border-4 border-white shadow-2xl flex items-center justify-center overflow-hidden">
                   {privacySettings.showPhoto ? (
                     trainerData?.photo_url ? (
@@ -490,6 +538,16 @@ const TrainerProfile = () => {
                     <span className="text-6xl font-bold text-white/80">🔒</span>
                   )}
                 </div>
+                {/* Image Upload Overlay */}
+                {editMode && (
+                  <label className="absolute inset-0 flex items-center justify-center bg-black/50 text-white rounded-full sm:opacity-0 sm:group-hover:opacity-100 opacity-100 cursor-pointer transition-opacity backdrop-blur-sm shadow-inner z-10 m-0">
+                    <div className="text-center font-semibold flex flex-col items-center">
+                      <svg className="w-8 h-8 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                      <span className="text-sm">Changer</span>
+                    </div>
+                    <input type="file" className="hidden" accept="image/*" onChange={handlePhotoUpload} disabled={loading} />
+                  </label>
+                )}
               </div>
               <div className="text-center">
                 <div className="flex justify-center gap-1 mb-1">
@@ -529,8 +587,17 @@ const TrainerProfile = () => {
                 )}
               </div>
             </div>
-            {/* Edit Button */}
-            <div className="md:self-start mt-4 md:mt-0">
+            {/* Edit & Share Buttons */}
+            <div className="md:self-start mt-4 md:mt-0 flex gap-3">
+              <button
+                onClick={() => setShowShareModal(true)}
+                className="px-6 py-2 rounded-full font-semibold transition-all shadow-lg flex items-center gap-2 bg-white text-indigo-600 hover:bg-gray-100 hover:text-indigo-700"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                </svg>
+                Partager
+              </button>
               <button
                 onClick={() => {
                   if (!editMode) setActiveTab('personal');
@@ -582,11 +649,43 @@ const TrainerProfile = () => {
                 </button>
               </div>
             </div>
+
+            {/* Profile Completion Progress Bar */}
+            <div className="mb-4 p-4 bg-white border border-gray-100 rounded-lg shadow-sm">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-sm font-semibold text-gray-700">Profil</span>
+                <span className="text-xs font-bold text-indigo-600">{profileCompletion.completion}%</span>
+              </div>
+              <div className="w-full bg-gray-200 rounded-full h-2.5">
+                <div className={`h-2.5 rounded-full ${profileCompletion.completion === 100 ? 'bg-emerald-500' : 'bg-indigo-600'}`} style={{ width: `${profileCompletion.completion}%` }}></div>
+              </div>
+              {profileCompletion.completion === 100 && profileCompletion.isClaimed && (
+                <p className="text-xs text-emerald-600 mt-2 font-medium flex items-center gap-1">
+                  <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                  Récompense de 100 pts obtenue
+                </p>
+              )}
+              {profileCompletion.completion < 100 && (
+                <div className="mt-3">
+                  <p className="text-xs text-gray-500 mb-2 font-medium">À compléter pour gagner +100pts :</p>
+                  <ul className="space-y-1">
+                    {profileCompletion.missingFields?.map((field, idx) => (
+                      <li key={idx} className="text-[11px] text-gray-600 flex items-start gap-1.5">
+                        <svg className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                        <span>{field}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
             <nav className="space-y-2">
               {[
                 { id: 'dashboard', label: 'Tableau de Bord', icon: '📄' },
                 { id: 'personal', label: 'Informations', icon: '👤' },
                 { id: 'interactions', label: 'Invitations & Interactions', icon: '✉️' },
+                { id: 'collaborations', label: 'Collaborations', icon: '🤝' },
                 { id: 'formations', label: 'Mes Formations', icon: '📚' },
                 { id: 'reviews', label: 'Avis & Notes', icon: '⭐' },
                 { id: 'specialties', label: 'Spécialités', icon: '🎯' },
@@ -639,6 +738,11 @@ const TrainerProfile = () => {
             {/* Invitations & Interactions Tab */}
             {activeTab === 'interactions' && (
               <Interactions />
+            )}
+
+            {/* Collaborations Tab */}
+            {activeTab === 'collaborations' && (
+              <TrainerCollaborations />
             )}
 
             {/* Formations Tab */}
@@ -1198,6 +1302,23 @@ const TrainerProfile = () => {
           }}
         />
       )}
+      {/* Buy Credits Modal */}
+      {showBuyCreditsModal && (
+        <BuyCreditsModal
+          onClose={() => setShowBuyCreditsModal(false)}
+          onSuccess={() => {
+            loadTrainerData();
+            toast.show('Commande de crédits enregistrée!', 'success');
+          }}
+        />
+      )}
+      
+      <ShareProfileModal 
+        isOpen={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        profileUrl={`${window.location.origin}/formateurs?id=${user?.id}`}
+        trainerName={`${user?.first_name || ''} ${user?.last_name || ''}`}
+      />
     </div>
   );
 };
@@ -1325,18 +1446,9 @@ const DocumentCard = ({ title, description, icon, type, document, onUpload, onDo
         )}
       </div>
 
-      {/* Buy Credits Modal */}
-      {showBuyCreditsModal && (
-        <BuyCreditsModal
-          onClose={() => setShowBuyCreditsModal(false)}
-          onSuccess={() => {
-            loadTrainerData();
-            toast.show('Commande de crédits enregistrée!', 'success');
-          }}
-        />
-      )}
     </div>
   );
 };
 
 export default TrainerProfile;
+

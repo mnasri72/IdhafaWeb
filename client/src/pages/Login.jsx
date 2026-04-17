@@ -47,7 +47,7 @@ const Login = () => {
         }
       } else if (err.request) {
         const targetUrl = err.config?.url ? `${err.config.baseURL || ''}${err.config.url}` : 'Unknown URL';
-        errorMessage = `Impossible de contacter le serveur (${targetUrl}). Vérifiez que le backend tourne sur le port 5000.`;
+        errorMessage = `Impossible de contacter le serveur (${targetUrl}). Vérifiez votre connexion ou contactez l'administrateur.`;
       }
 
       setError(errorMessage);

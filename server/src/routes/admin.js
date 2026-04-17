@@ -1013,10 +1013,17 @@ router.get('/orders', authenticate, requireAdmin, async (req, res) => {
     await ensureCompanyOrdersTable();
 
     const result = await pool.query(
-      `SELECT o.*, c.company_name, c.email_1 as company_email, u.email as user_email
+      `SELECT o.*,
+              c.company_name, c.email_1 as company_email,
+              u_company.email as user_email,
+              u_trainer.first_name as trainer_first_name, u_trainer.last_name as trainer_last_name, u_trainer.email as trainer_email,
+              u_direct.first_name as direct_first_name, u_direct.last_name as direct_last_name, u_direct.email as direct_email
        FROM company_orders o
        LEFT JOIN companies c ON o.company_id = c.id
-       LEFT JOIN users u ON c.user_id = u.id
+       LEFT JOIN users u_company ON c.user_id = u_company.id
+       LEFT JOIN trainers t ON o.trainer_id = t.id
+       LEFT JOIN users u_trainer ON t.user_id = u_trainer.id
+       LEFT JOIN users u_direct ON o.user_id = u_direct.id
        ORDER BY o.created_at DESC
        LIMIT $1 OFFSET $2`,
       [limitNum, offset]
@@ -1139,9 +1146,79 @@ router.put('/orders/:id/activate', authenticate, requireAdmin, async (req, res) 
           });
         }
       }
+    } else if (order.plan_type) {
+      // ── PLAN ACTIVATION ──
+      // Determine the user_id to update
+      let targetUserId = null;
+      let targetEmail = '';
+      let targetName = '';
+
+      if (order.company_id) {
+        const compRes = await client.query('SELECT user_id, company_name, email_1 FROM companies WHERE id = $1', [order.company_id]);
+        if (compRes.rows.length > 0) {
+          targetUserId = compRes.rows[0].user_id;
+          targetName = compRes.rows[0].company_name;
+          const userRes = await client.query('SELECT email FROM users WHERE id = $1', [targetUserId]);
+          targetEmail = compRes.rows[0].email_1 || (userRes.rows[0] && userRes.rows[0].email);
+        }
+      } else if (order.trainer_id) {
+        const trainerRes = await client.query(
+          `SELECT t.user_id, u.email, u.first_name, u.last_name
+           FROM trainers t JOIN users u ON t.user_id = u.id WHERE t.id = $1`,
+          [order.trainer_id]
+        );
+        if (trainerRes.rows.length > 0) {
+          targetUserId = trainerRes.rows[0].user_id;
+          targetEmail = trainerRes.rows[0].email;
+          targetName = `${trainerRes.rows[0].first_name} ${trainerRes.rows[0].last_name}`;
+        }
+      } else if (order.user_id) {
+        targetUserId = order.user_id;
+        const userRes = await client.query('SELECT email, first_name, last_name FROM users WHERE id = $1', [order.user_id]);
+        if (userRes.rows.length > 0) {
+          targetEmail = userRes.rows[0].email;
+          targetName = `${userRes.rows[0].first_name || ''} ${userRes.rows[0].last_name || ''}`.trim();
+        }
+      }
+
+      if (targetUserId) {
+        // Set plan and expiry (30 days from now)
+        const expiresAt = new Date();
+        expiresAt.setDate(expiresAt.getDate() + 30);
+
+        await client.query(
+          `UPDATE users SET subscription_plan = $1, plan_expires_at = $2, daily_views_used = 0 WHERE id = $3`,
+          [order.plan_type, expiresAt, targetUserId]
+        );
+
+        const planLabel = order.plan_type === 'premium' ? 'Premium' : 'Basic';
+        console.log(`[PLAN-ACTIVATION] User ${targetUserId} activated ${planLabel} plan until ${expiresAt.toISOString()}`);
+
+        // Send activation email
+        if (targetEmail) {
+          await sendMail({
+            to: targetEmail,
+            subject: `Abonnement ${planLabel} Activé - AL-IDHAFA`,
+            html: `
+              <div style="font-family: Arial,sans-serif;max-width:600px;margin:0 auto;">
+                <h2 style="color:#16A34A">Abonnement ${planLabel} Activé!</h2>
+                <p>Bonjour ${targetName},</p>
+                <p>Votre abonnement <b>${planLabel}</b> a été activé avec succès.</p>
+                <div style="background:#f0fdf4;padding:16px;border-radius:8px;margin:16px 0;border:1px solid #bbf7d0">
+                  <p style="margin:4px 0"><b>Plan:</b> ${planLabel}</p>
+                  <p style="margin:4px 0"><b>Valable jusqu'au:</b> ${expiresAt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                  <p style="margin:4px 0"><b>Accès:</b> ${order.plan_type === 'premium' ? 'Illimité' : '20 consultations/jour'}</p>
+                </div>
+                <p>Profitez de votre accès dès maintenant!</p>
+                <hr/>
+                <p style="font-size:12px;color:#888;">AL-IDHAFA - Plateforme de Formation</p>
+              </div>
+            `
+          });
+        }
+      }
     } else {
-      // Logic for non-credit orders?
-      console.warn('Order activation: No credit amount found, and subscription is removed.');
+      console.warn('Order activation: No credit amount or plan_type found.');
     }
 
     // REMOVED: Counter updates for subscription
@@ -1585,6 +1662,328 @@ router.delete('/categories/tender/:id', authenticate, requireAdmin, async (req, 
   } catch (error) {
     console.error('Delete tender category error:', error);
     res.status(500).json({ error: 'Échec de la suppression' });
+  }
+});
+
+/* -------------------- EMAIL & NOTIFICATION TRACKING -------------------- */
+// GET /api/admin/email-logs — paginated email reminder logs
+router.get('/email-logs', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { page = 1, limit = 30, type = '', search = '' } = req.query;
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 30, 1), 100);
+    const offset = (pageNum - 1) * limitNum;
+
+    let params = [];
+    let paramIdx = 1;
+    let where = 'WHERE 1=1';
+
+    if (type) {
+      where += ` AND erl.reminder_type = $${paramIdx}`;
+      params.push(type);
+      paramIdx++;
+    }
+
+    if (search && search.trim()) {
+      where += ` AND (u.email ILIKE $${paramIdx} OR u.first_name ILIKE $${paramIdx} OR u.last_name ILIKE $${paramIdx})`;
+      params.push(`%${search.trim()}%`);
+      paramIdx++;
+    }
+
+    const query = `
+      SELECT
+        erl.id, erl.user_id, erl.reminder_type, erl.sent_at,
+        u.email, u.first_name, u.last_name, u.role,
+        COUNT(*) OVER() AS total_count
+      FROM email_reminders_log erl
+      JOIN users u ON erl.user_id = u.id
+      ${where}
+      ORDER BY erl.sent_at DESC
+      LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
+    `;
+    params.push(limitNum, offset);
+
+    const result = await pool.query(query, params);
+    const totalCount = result.rows.length ? parseInt(result.rows[0].total_count, 10) : 0;
+
+    // Stats
+    const statsResult = await pool.query(`
+      SELECT
+        COUNT(*) AS total_emails,
+        COUNT(*) FILTER (WHERE reminder_type = 'profile_incomplete') AS profile_emails,
+        COUNT(*) FILTER (WHERE reminder_type = 'new_missions') AS mission_emails,
+        COUNT(*) FILTER (WHERE reminder_type = 'new_formations') AS formation_emails,
+        COUNT(*) FILTER (WHERE reminder_type = 'new_trainers') AS trainer_emails,
+        COUNT(*) FILTER (WHERE sent_at > NOW() - INTERVAL '24 hours') AS last_24h,
+        COUNT(*) FILTER (WHERE sent_at > NOW() - INTERVAL '7 days') AS last_7d
+      FROM email_reminders_log
+    `);
+
+    res.json({
+      logs: result.rows,
+      stats: statsResult.rows[0] || {},
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        totalCount,
+        totalPages: Math.ceil(totalCount / limitNum)
+      }
+    });
+  } catch (error) {
+    console.error('Admin email logs fetch error:', error);
+    res.status(500).json({ error: 'Failed to fetch email logs' });
+  }
+});
+
+// GET /api/admin/notification-logs — paginated notification tracking
+router.get('/notification-logs', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { page = 1, limit = 30, type = '', search = '', read = '' } = req.query;
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 30, 1), 100);
+    const offset = (pageNum - 1) * limitNum;
+
+    let params = [];
+    let paramIdx = 1;
+    let where = 'WHERE 1=1';
+
+    if (type) {
+      where += ` AND n.type = $${paramIdx}`;
+      params.push(type);
+      paramIdx++;
+    }
+
+    if (read === 'true') {
+      where += ` AND n.read = TRUE`;
+    } else if (read === 'false') {
+      where += ` AND n.read = FALSE`;
+    }
+
+    if (search && search.trim()) {
+      where += ` AND (u.email ILIKE $${paramIdx} OR u.first_name ILIKE $${paramIdx} OR u.last_name ILIKE $${paramIdx} OR n.title ILIKE $${paramIdx})`;
+      params.push(`%${search.trim()}%`);
+      paramIdx++;
+    }
+
+    const query = `
+      SELECT
+        n.id, n.user_id, n.type, n.title, n.message, n.read, n.created_at,
+        u.email, u.first_name, u.last_name, u.role,
+        COUNT(*) OVER() AS total_count
+      FROM notifications n
+      JOIN users u ON n.user_id = u.id
+      ${where}
+      ORDER BY n.created_at DESC
+      LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
+    `;
+    params.push(limitNum, offset);
+
+    const result = await pool.query(query, params);
+    const totalCount = result.rows.length ? parseInt(result.rows[0].total_count, 10) : 0;
+
+    // Stats
+    const statsResult = await pool.query(`
+      SELECT
+        COUNT(*) AS total_notifications,
+        COUNT(*) FILTER (WHERE read = TRUE) AS read_count,
+        COUNT(*) FILTER (WHERE read = FALSE) AS unread_count,
+        COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '24 hours') AS last_24h,
+        COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '7 days') AS last_7d,
+        COUNT(*) FILTER (WHERE type = 'profile_incomplete') AS profile_notifs,
+        COUNT(*) FILTER (WHERE type = 'new_missions') AS mission_notifs,
+        COUNT(*) FILTER (WHERE type = 'new_formations') AS formation_notifs,
+        COUNT(*) FILTER (WHERE type = 'new_trainers') AS trainer_notifs
+      FROM notifications
+    `);
+
+    res.json({
+      logs: result.rows,
+      stats: statsResult.rows[0] || {},
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        totalCount,
+        totalPages: Math.ceil(totalCount / limitNum)
+      }
+    });
+  } catch (error) {
+    console.error('Admin notification logs fetch error:', error);
+    res.status(500).json({ error: 'Failed to fetch notification logs' });
+  }
+});
+
+// GET /api/admin/email-schedule — preview of upcoming scheduled sends
+router.get('/email-schedule', authenticate, requireAdmin, async (req, res) => {
+  try {
+    // ---- 1. Profile Incomplete: users whose cooldown (5 days) has passed ----
+    const profileTrainers = await pool.query(`
+      SELECT u.id, u.email, u.first_name, u.last_name, u.role,
+             (SELECT MAX(sent_at) FROM email_reminders_log WHERE user_id = u.id AND reminder_type = 'profile_incomplete') AS last_sent
+      FROM users u
+      JOIN trainers t ON t.user_id = u.id
+      WHERE u.role = 'trainer'
+        AND (t.bio IS NULL OR t.photo_url IS NULL OR t.city IS NULL
+             OR t.specialties IS NULL OR array_length(t.specialties, 1) IS NULL
+             OR t.years_experience IS NULL OR t.hourly_rate IS NULL)
+        AND u.id NOT IN (
+          SELECT user_id FROM email_reminders_log
+          WHERE reminder_type = 'profile_incomplete' AND sent_at > NOW() - INTERVAL '5 days'
+        )
+      ORDER BY u.created_at DESC LIMIT 50
+    `);
+
+    const profileCompanies = await pool.query(`
+      SELECT u.id, u.email, u.first_name, u.last_name, u.role,
+             (SELECT MAX(sent_at) FROM email_reminders_log WHERE user_id = u.id AND reminder_type = 'profile_incomplete') AS last_sent
+      FROM users u
+      JOIN companies c ON c.user_id = u.id
+      WHERE u.role = 'company'
+        AND (c.company_name IS NULL OR c.domain IS NULL OR c.email_1 IS NULL
+             OR c.phone_1 IS NULL OR c.address_1 IS NULL OR c.fiscal_id IS NULL)
+        AND u.id NOT IN (
+          SELECT user_id FROM email_reminders_log
+          WHERE reminder_type = 'profile_incomplete' AND sent_at > NOW() - INTERVAL '5 days'
+        )
+      ORDER BY u.created_at DESC LIMIT 50
+    `);
+
+    const profileStudents = await pool.query(`
+      SELECT u.id, u.email, u.first_name, u.last_name, u.role,
+             (SELECT MAX(sent_at) FROM email_reminders_log WHERE user_id = u.id AND reminder_type = 'profile_incomplete') AS last_sent
+      FROM users u
+      WHERE u.role = 'student'
+        AND (u.first_name IS NULL OR u.last_name IS NULL OR u.phone IS NULL)
+        AND u.id NOT IN (
+          SELECT user_id FROM email_reminders_log
+          WHERE reminder_type = 'profile_incomplete' AND sent_at > NOW() - INTERVAL '5 days'
+        )
+      ORDER BY u.created_at DESC LIMIT 50
+    `);
+
+    const profileRecipients = [
+      ...profileTrainers.rows,
+      ...profileCompanies.rows,
+      ...profileStudents.rows
+    ];
+
+    // ---- 2. Mission Alerts: trainers whose cooldown (10 days) has passed ----
+    const missionCount = await pool.query(`
+      SELECT COUNT(*) FROM missions
+      WHERE status = 'active' AND (source = 'company' OR source IS NULL)
+        AND created_at > NOW() - INTERVAL '15 days'
+    `);
+
+    const missionRecipients = parseInt(missionCount.rows[0].count) > 0
+      ? (await pool.query(`
+          SELECT u.id, u.email, u.first_name, u.last_name, u.role,
+                 (SELECT MAX(sent_at) FROM email_reminders_log WHERE user_id = u.id AND reminder_type = 'new_missions') AS last_sent
+          FROM users u
+          JOIN trainers t ON t.user_id = u.id
+          WHERE u.role = 'trainer'
+            AND u.id NOT IN (
+              SELECT user_id FROM email_reminders_log
+              WHERE reminder_type = 'new_missions' AND sent_at > NOW() - INTERVAL '10 days'
+            )
+          ORDER BY u.created_at DESC LIMIT 50
+        `)).rows
+      : [];
+
+    // ---- 3. Formation Reminders: students whose cooldown (12 days) has passed ----
+    const formationCount = await pool.query("SELECT COUNT(*) FROM trainings WHERE status != 'archived'");
+
+    const formationRecipients = parseInt(formationCount.rows[0].count) > 0
+      ? (await pool.query(`
+          SELECT u.id, u.email, u.first_name, u.last_name, u.role,
+                 (SELECT MAX(sent_at) FROM email_reminders_log WHERE user_id = u.id AND reminder_type = 'new_formations') AS last_sent
+          FROM users u
+          WHERE u.role = 'student'
+            AND u.id NOT IN (
+              SELECT user_id FROM email_reminders_log
+              WHERE reminder_type = 'new_formations' AND sent_at > NOW() - INTERVAL '12 days'
+            )
+          ORDER BY u.created_at DESC LIMIT 50
+        `)).rows
+      : [];
+
+    // ---- 4. New Trainers: companies whose cooldown (10 days) has passed ----
+    const newTrainerCount = await pool.query(`
+      SELECT COUNT(*) FROM trainers t
+      JOIN users u ON t.user_id = u.id
+      WHERE u.role = 'trainer' AND t.created_at > NOW() - INTERVAL '15 days'
+    `);
+
+    const trainerRecipients = parseInt(newTrainerCount.rows[0].count) > 0
+      ? (await pool.query(`
+          SELECT u.id, u.email, u.first_name, u.last_name, u.role, c.company_name,
+                 (SELECT MAX(sent_at) FROM email_reminders_log WHERE user_id = u.id AND reminder_type = 'new_trainers') AS last_sent
+          FROM users u
+          JOIN companies c ON c.user_id = u.id
+          WHERE u.role = 'company'
+            AND u.id NOT IN (
+              SELECT user_id FROM email_reminders_log
+              WHERE reminder_type = 'new_trainers' AND sent_at > NOW() - INTERVAL '10 days'
+            )
+          ORDER BY u.created_at DESC LIMIT 50
+        `)).rows
+      : [];
+
+    // Build schedule with Africa/Tunis timezone (UTC+1)
+    const now = new Date();
+    const todayDate = now.toISOString().split('T')[0];
+
+    // Calculate next run times (if today's time hasn't passed yet, it's today; otherwise tomorrow)
+    const getNextRun = (hour, minute = 0) => {
+      const run = new Date(todayDate + 'T' + String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0') + ':00+01:00');
+      if (run <= now) run.setDate(run.getDate() + 1);
+      return run.toISOString();
+    };
+
+    res.json({
+      schedule: [
+        {
+          type: 'profile_incomplete',
+          label: '⚠️ Profil incomplet',
+          schedule_time: '09:00',
+          cooldown_days: 5,
+          next_run: getNextRun(9),
+          recipients_count: profileRecipients.length,
+          recipients: profileRecipients.slice(0, 30)
+        },
+        {
+          type: 'new_missions',
+          label: '🚀 Alertes Missions (Formateurs)',
+          schedule_time: '10:00',
+          cooldown_days: 10,
+          next_run: getNextRun(10),
+          recipients_count: missionRecipients.length,
+          recipients: missionRecipients.slice(0, 30),
+          data_available: parseInt(missionCount.rows[0].count) > 0
+        },
+        {
+          type: 'new_formations',
+          label: '📚 Rappel Formations (Étudiants)',
+          schedule_time: '10:30',
+          cooldown_days: 12,
+          next_run: getNextRun(10, 30),
+          recipients_count: formationRecipients.length,
+          recipients: formationRecipients.slice(0, 30),
+          data_available: parseInt(formationCount.rows[0].count) > 0
+        },
+        {
+          type: 'new_trainers',
+          label: '👥 Nouveaux Formateurs (Entreprises)',
+          schedule_time: '11:00',
+          cooldown_days: 10,
+          next_run: getNextRun(11),
+          recipients_count: trainerRecipients.length,
+          recipients: trainerRecipients.slice(0, 30),
+          data_available: parseInt(newTrainerCount.rows[0].count) > 0
+        }
+      ]
+    });
+  } catch (error) {
+    console.error('Admin email schedule error:', error);
+    res.status(500).json({ error: 'Failed to fetch email schedule' });
   }
 });
 

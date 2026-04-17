@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { trainingsAPI } from '../services/api';
 import api from '../services/api';
+import { trainingsAPI } from '../services/api';
 import TrainingModal from '../components/TrainingModal';
 import AutocompleteInput from '../components/AutocompleteInput';
 import { mockTrainings, mockCategories } from '../data/mockData';
@@ -23,6 +23,7 @@ const TrainingCatalog = () => {
   const [useMockData, setUseMockData] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [searchSuggestions, setSearchSuggestions] = useState([]);
+  const [discount, setDiscount] = useState({ percentage: 0, is_active: false });
 
   const [filters, setFilters] = useState({
     category: '',
@@ -32,7 +33,8 @@ const TrainingCatalog = () => {
     learningFormat: '',
     priceRange: [200, 10000],
     orderFormat: '',
-    filter: '' // 'featured', 'best_seller', 'new'
+    filter: '', // 'featured', 'best_seller', 'new'
+    publishedByTrainer: false
   });
 
   const [pagination, setPagination] = useState({
@@ -50,6 +52,15 @@ const TrainingCatalog = () => {
       }
     }
   }, [user]);
+
+  useEffect(() => {
+    api.get('/content/discount').then(res => {
+      if (res.data?.is_active && res.data?.percentage > 0) {
+        if (res.data.expires_at && new Date(res.data.expires_at) < new Date()) return;
+        setDiscount(res.data);
+      }
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (syncedTrainings && syncedTrainings.length > 0) {
@@ -214,7 +225,8 @@ const TrainingCatalog = () => {
       learningFormat: '',
       priceRange: [200, 10000],
       orderFormat: '',
-      filter: ''
+      filter: '',
+      publishedByTrainer: false
     });
     setPagination(prev => ({ ...prev, page: 1 }));
   };
@@ -366,7 +378,19 @@ const TrainingCatalog = () => {
             <span>🆕</span>
             <span>Nouveau</span>
           </button>
-          {filters.filter && (
+          {user?.role === 'organisme' && (
+            <button
+              onClick={() => handleFilterChange('publishedByTrainer', !filters.publishedByTrainer)}
+              className={`flex-1 sm:flex-none px-4 lg:px-6 py-2.5 lg:py-3 rounded-2xl font-bold text-sm lg:text-lg transition-all transform hover:scale-105 flex items-center justify-center gap-2 ${filters.publishedByTrainer
+                ? 'bg-gradient-to-r from-teal-400 to-emerald-500 text-white shadow-lg shadow-emerald-500/30'
+                : 'bg-white/80 text-gray-700 border-2 border-teal-400/50 hover:border-teal-500'
+                }`}
+            >
+              <span>🤝</span>
+              <span>Collaboration</span>
+            </button>
+          )}
+          {(filters.filter || filters.publishedByTrainer) && (
             <button
               onClick={() => handleFilterChange('filter', '')}
               className="w-full sm:w-auto px-6 py-2.5 lg:py-3 rounded-2xl font-bold text-sm lg:text-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all flex items-center justify-center gap-2"
@@ -641,9 +665,19 @@ const TrainingCatalog = () => {
                           <div className="pt-6 border-t-2 border-gray-100 flex items-center justify-between">
                             <div>
                               <span className="block text-xs text-gray-500 font-bold mb-1 uppercase tracking-wide">Prix</span>
-                              <span className="text-3xl font-black bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-                                {training.price ? `${training.price.toLocaleString()} DT` : 'Gratuit'}
-                              </span>
+                              {discount.is_active && discount.percentage > 0 && training.price ? (
+                                <div>
+                                  <span className="text-sm font-bold text-gray-400 line-through mr-2">{training.price.toLocaleString()} DT</span>
+                                  <span className="text-3xl font-black bg-gradient-to-r from-red-500 to-orange-500 bg-clip-text text-transparent">
+                                    {Math.round(training.price * (1 - discount.percentage / 100)).toLocaleString()} DT
+                                  </span>
+                                  <span className="ml-2 px-2 py-0.5 bg-red-500 text-white text-xs font-black rounded-full">-{discount.percentage}%</span>
+                                </div>
+                              ) : (
+                                <span className="text-3xl font-black bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+                                  {training.price ? `${training.price.toLocaleString()} DT` : 'Gratuit'}
+                                </span>
+                              )}
                             </div>
                             <button className="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white text-sm font-black rounded-2xl hover:from-purple-700 hover:to-pink-700 transition-all shadow-xl shadow-purple-200 hover:shadow-2xl hover:shadow-purple-300 transform hover:scale-105 active:scale-95">
                               Voir détails

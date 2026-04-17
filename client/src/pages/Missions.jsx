@@ -44,7 +44,7 @@ const Missions = () => {
         try {
             setLoading(true);
             const source = activeTab === 'talents' ? 'trainer' : 'company';
-            const res = await missionsAPI.getAll({ 
+            const res = await missionsAPI.getAll({
                 source,
                 page: pagination.page,
                 limit: pagination.limit
@@ -151,7 +151,7 @@ const Missions = () => {
                         🚀 {t('nav.missions', 'Missions')} & Talents
                     </div>
                     <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
-                        {t('missions.hero_title', 'Opportunités')} 
+                        {t('missions.hero_title', 'Opportunités')}
                         <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-orange-200 via-amber-200 to-yellow-200">
                             Professionnelles
                         </span>
@@ -162,7 +162,7 @@ const Missions = () => {
 
                     <div className="flex justify-center flex-wrap gap-6 items-center">
                         {(isCompany || isTrainer) && (
-                            <button 
+                            <button
                                 onClick={() => setShowPublishModal(true)}
                                 className="bg-white text-orange-900 px-10 py-4 rounded-2xl font-black text-lg hover:scale-105 transition-all shadow-2xl flex items-center gap-2 group"
                             >
@@ -172,7 +172,7 @@ const Missions = () => {
                                 <span>{isCompany ? "Publier une mission" : "Publier mes compétences"}</span>
                             </button>
                         )}
-                        
+
                         {(isCompany || isTrainer || isAdminUser) && (
                             <div
                                 className="group relative flex items-center gap-4 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-yellow-400/20 backdrop-blur-xl px-6 py-4 rounded-2xl border border-amber-300/40 shadow-2xl cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-amber-500/30"
@@ -221,7 +221,7 @@ const Missions = () => {
                             <p className="text-slate-600 text-xl mb-10 leading-relaxed max-w-2xl mx-auto">
                                 Cette section est exclusivement dédiée aux échanges entre <strong>Entreprises</strong> et <strong>Formateurs Experts</strong> pour la gestion des missions et opportunités.
                             </p>
-                            
+
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl mx-auto">
                                 {!user ? (
                                     <>
@@ -264,14 +264,14 @@ const Missions = () => {
                             ].map((tab) => {
                                 if (tab.role && !isCompany && !isTrainer) return null;
                                 return (
-                                    <button 
+                                    <button
                                         key={tab.id}
                                         onClick={() => {
                                             setActiveTab(tab.id);
                                             setPagination(prev => ({ ...prev, page: 1 }));
                                         }}
-                                        className={`px-8 py-4 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-3 border-2 ${activeTab === tab.id 
-                                            ? 'bg-gradient-to-r from-indigo-600 to-blue-700 text-white shadow-xl shadow-indigo-500/20 border-transparent' 
+                                        className={`px-8 py-4 rounded-2xl font-bold text-lg transition-all transform hover:scale-105 flex items-center gap-3 border-2 ${activeTab === tab.id
+                                            ? 'bg-gradient-to-r from-indigo-600 to-blue-700 text-white shadow-xl shadow-indigo-500/20 border-transparent'
                                             : 'bg-white text-slate-600 border-slate-100 hover:border-indigo-200 shadow-sm'}`}
                                     >
                                         <span className="text-xl">{tab.icon}</span>
@@ -316,10 +316,10 @@ const Missions = () => {
                                                         {mission.source === 'trainer' ? 'TALENT' : 'MISSION'}
                                                     </div>
                                                 </div>
-                                                
+
                                                 <h3 className="text-xl font-bold text-slate-800 mb-2 group-hover:text-indigo-600 transition-colors">{mission.title}</h3>
                                                 <p className="text-slate-600 text-sm line-clamp-3 mb-4">{mission.description}</p>
-                                                
+
                                                 <div className="flex flex-wrap gap-2 mb-4">
                                                     {mission.tags && mission.tags.slice(0, 3).map((tag, i) => (
                                                         <span key={i} className="px-2 py-1 bg-slate-50 text-slate-500 rounded-md text-[10px] uppercase font-bold tracking-wider">
@@ -333,7 +333,7 @@ const Missions = () => {
                                                     <span className="text-base">📍</span>
                                                     <span>{mission.location || 'Remote'}</span>
                                                 </div>
-                                                <button 
+                                                <button
                                                     onClick={() => setSelectedMission(mission)}
                                                     className="text-indigo-600 font-bold text-sm hover:underline"
                                                 >
@@ -428,7 +428,7 @@ const Missions = () => {
                                 ) : (
                                     <div className="text-center p-8 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
                                         <p className="text-slate-600 mb-6">Les coordonnées sont masquées. Débloquez-les pour 5 crédits.</p>
-                                        <button 
+                                        <button
                                             onClick={() => handleUnlock(selectedMission.id)}
                                             disabled={modalLoading}
                                             className="bg-indigo-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-lg flex items-center gap-2 mx-auto disabled:opacity-50"
@@ -483,7 +483,7 @@ const Missions = () => {
                                     <input type="checkbox" name="is_remote" id="is_remote" className="w-4 h-4 text-indigo-600" />
                                     <label htmlFor="is_remote" className="text-sm font-medium text-slate-700">Travail à distance</label>
                                 </div>
-                                
+
                                 <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
                                     <div className="text-xs text-slate-500">
                                         {isCompany ? (
@@ -492,7 +492,7 @@ const Missions = () => {
                                             <span className="text-amber-600 font-bold">Coût: 10 crédits</span>
                                         )}
                                     </div>
-                                    <button 
+                                    <button
                                         type="submit"
                                         disabled={modalLoading}
                                         className="bg-indigo-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-lg flex items-center gap-2 disabled:opacity-50"
@@ -507,9 +507,9 @@ const Missions = () => {
             )}
 
             {showBuyCreditsModal && (
-                <BuyCreditsModal 
-                    isOpen={showBuyCreditsModal} 
-                    onClose={() => setShowBuyCreditsModal(false)} 
+                <BuyCreditsModal
+                    onClose={() => setShowBuyCreditsModal(false)}
+                    onSuccess={() => fetchCredits()}
                 />
             )}
         </div>

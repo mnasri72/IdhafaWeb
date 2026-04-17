@@ -1,8 +1,48 @@
 import express from 'express';
 import pool from '../config/database.js';
 import { authenticate, optionalAuthenticate, checkSubscription } from '../middleware/auth.js';
+import multer from 'multer';
+import path from 'path';
+import fs from 'fs';
 
 const router = express.Router();
+
+// Ensure attachments column exists
+(async () => {
+  try {
+    await pool.query("ALTER TABLE tenders ADD COLUMN IF NOT EXISTS attachments JSONB DEFAULT '[]'");
+    console.log('[Tenders] attachments column ready');
+  } catch (e) { /* column already exists */ }
+})();
+
+// Configure multer for tender file uploads
+const tenderStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadDir = 'uploads/tenders';
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, 'tender-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const tenderUpload = multer({
+  storage: tenderStorage,
+  limits: { fileSize: 15 * 1024 * 1024 }, // 15MB limit
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = /pdf|doc|docx|xls|xlsx|ppt|pptx|jpg|jpeg|png|zip|rar/;
+    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+    if (extname) {
+      cb(null, true);
+    } else {
+      cb(new Error('Type de fichier non supporté. Formats acceptés: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, JPG, PNG, ZIP, RAR'));
+    }
+  }
+});
 
 // Get public tenders (no authentication required) - for public listing
 router.get('/public/list', optionalAuthenticate, async (req, res) => {
@@ -21,7 +61,7 @@ router.get('/public/list', optionalAuthenticate, async (req, res) => {
 
     let query = `
       SELECT t.id, t.title, t.description, t.category_id, t.company_id, t.location, 
-             t.deadline, t.status, t.created_at, t.views,
+             t.deadline, t.status, t.created_at, t.views, t.attachments,
              tc.name as category_name, tc.slug as category_slug,
              c.company_name, COUNT(*) OVER() as total_count
       FROM tenders t
@@ -145,6 +185,30 @@ router.get('/categories/all', async (req, res) => {
   }
 });
 
+// Create tender category (company or admin)
+router.post('/categories', authenticate, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const { name } = req.body;
+    if (!name) return res.status(400).json({ error: 'Name is required' });
+
+    const slug = name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+
+    const result = await pool.query(
+      'INSERT INTO tender_categories (name, slug) VALUES ($1, $2) ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING *',
+      [name, slug]
+    );
+
+    res.json({ category: result.rows[0] });
+  } catch (error) {
+    console.error('Create tender category error:', error);
+    res.status(500).json({ error: 'Failed to create category' });
+  }
+});
+
 // Get single tender (Companies pay 5 credits to view OTHER companies' tenders)
 router.get('/:id', authenticate, async (req, res) => {
   try {
@@ -172,26 +236,55 @@ router.get('/:id', authenticate, async (req, res) => {
 
         // Only charge if viewing ANOTHER company's tender
         if (!isOwnTender) {
-          const credits = company.credits || 0;
-
-          if (credits >= 5) {
-            // Deduct 5 credits
-            console.log(`[TENDER-CREDIT] Deducting 5 credits from Company ${company.id} for viewing tender ${id}`);
-            await pool.query('UPDATE companies SET credits = credits - 5 WHERE id = $1', [company.id]);
-
-            // Log transaction
-            await pool.query(
-              'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, -5, $2)',
-              [company.id, `Consultation appel d'offres #${id}`]
+          // ── Check plan first ──
+          let planGranted = false;
+          try {
+            const planRes = await pool.query(
+              'SELECT subscription_plan, plan_expires_at, daily_views_used, daily_views_reset_date FROM users WHERE id = $1',
+              [req.user.id]
             );
-          } else {
-            // Insufficient credits
-            return res.status(403).json({
-              error: 'Solde insuffisant. Rechargez vos crédits pour voir cet appel d\'offres (5 crédits par consultation).',
-              requiresCredits: true,
-              creditsNeeded: 5,
-              currentCredits: credits
-            });
+            const u = planRes.rows[0];
+            if (u && u.subscription_plan && u.plan_expires_at && new Date(u.plan_expires_at) > new Date()) {
+              if (u.subscription_plan === 'premium') {
+                planGranted = true;
+                console.log(`[TENDER-PLAN] Premium plan active. Access granted.`);
+              } else if (u.subscription_plan === 'basic') {
+                const today = new Date().toISOString().split('T')[0];
+                let viewsUsed = u.daily_views_used || 0;
+                const resetDate = u.daily_views_reset_date ? u.daily_views_reset_date.toISOString().split('T')[0] : null;
+                if (resetDate !== today) {
+                  viewsUsed = 0;
+                  await pool.query('UPDATE users SET daily_views_used = 0, daily_views_reset_date = $1 WHERE id = $2', [today, req.user.id]);
+                }
+                if (viewsUsed < 20) {
+                  await pool.query('UPDATE users SET daily_views_used = daily_views_used + 1 WHERE id = $1', [req.user.id]);
+                  planGranted = true;
+                  console.log(`[TENDER-PLAN] Basic plan active. Views used: ${viewsUsed + 1}/20. Access granted.`);
+                }
+              }
+            }
+          } catch (e) { console.error('[TENDER-PLAN] Error:', e); }
+
+          if (!planGranted) {
+            // ── Fall back to credits ──
+            const credits = company.credits || 0;
+
+            if (credits >= 5) {
+              console.log(`[TENDER-CREDIT] Deducting 5 credits from Company ${company.id} for viewing tender ${id}`);
+              await pool.query('UPDATE companies SET credits = credits - 5 WHERE id = $1', [company.id]);
+
+              await pool.query(
+                'INSERT INTO credit_transactions (company_id, amount, description) VALUES ($1, -5, $2)',
+                [company.id, `Consultation appel d'offres #${id}`]
+              );
+            } else {
+              return res.status(403).json({
+                error: 'Solde insuffisant. Rechargez vos crédits ou souscrivez à un abonnement.',
+                requiresCredits: true,
+                creditsNeeded: 5,
+                currentCredits: credits
+              });
+            }
           }
         }
       }
@@ -218,8 +311,8 @@ router.get('/:id', authenticate, async (req, res) => {
   }
 });
 
-// Create tender (protected)
-router.post('/', authenticate, async (req, res) => {
+// Create tender with file attachments (protected)
+router.post('/', authenticate, tenderUpload.array('attachments', 5), async (req, res) => {
   try {
     const { title, description, category_id, location, deadline, company_id } = req.body;
 
@@ -240,15 +333,12 @@ router.post('/', authenticate, async (req, res) => {
       if (companyResult.rows.length > 0) {
         const company = companyResult.rows[0];
         companyIdToUse = company.id;
-        // Tender creation is now FREE for all companies
-        // Credits are charged when VIEWING other companies' tenders
       }
-      // For admin without company, companyIdToUse will be undefined (NULL in DB)
     }
 
     // Validate required fields
-    if (!title || !category_id || !location || !deadline) {
-      return res.status(400).json({ error: 'Title, category, location, and deadline are required' });
+    if (!title || !category_id || !deadline) {
+      return res.status(400).json({ error: 'Title, category, and deadline are required' });
     }
 
     // Convert to proper types
@@ -257,11 +347,19 @@ router.post('/', authenticate, async (req, res) => {
       return res.status(400).json({ error: 'Invalid category_id' });
     }
 
+    // Build attachments array from uploaded files
+    const attachments = (req.files || []).map(file => ({
+      name: file.originalname,
+      path: file.path.replace(/\\/g, '/'),
+      size: file.size,
+      type: file.mimetype
+    }));
+
     const result = await pool.query(`
-        INSERT INTO tenders (title, description, category_id, company_id, location, deadline, status)
-        VALUES ($1, $2, $3, $4, $5, $6, 'active')
+        INSERT INTO tenders (title, description, category_id, company_id, location, deadline, status, attachments)
+        VALUES ($1, $2, $3, $4, $5, $6, 'active', $7)
         RETURNING *
-      `, [title, description, categoryId, companyIdToUse || null, location, deadline]);
+      `, [title, description, categoryId, companyIdToUse || null, location || null, deadline, JSON.stringify(attachments)]);
 
     res.status(201).json({ tender: result.rows[0] });
   } catch (error) {
@@ -356,7 +454,7 @@ router.delete('/:id', authenticate, async (req, res) => {
 
     // Get tender - don't require JOIN for admin check
     const tenderCheck = await pool.query(
-      'SELECT id, company_id FROM tenders WHERE id = $1',
+      'SELECT id, company_id, attachments FROM tenders WHERE id = $1',
       [id]
     );
 
@@ -376,6 +474,14 @@ router.delete('/:id', authenticate, async (req, res) => {
       }
     }
 
+    // Delete attachment files from disk
+    const attachments = tenderCheck.rows[0].attachments || [];
+    for (const att of attachments) {
+      if (att.path && fs.existsSync(att.path)) {
+        try { fs.unlinkSync(att.path); } catch (e) { /* ignore */ }
+      }
+    }
+
     await pool.query('DELETE FROM tenders WHERE id = $1', [id]);
     res.json({ message: 'Tender deleted successfully' });
   } catch (error) {
@@ -385,4 +491,3 @@ router.delete('/:id', authenticate, async (req, res) => {
 });
 
 export default router;
-

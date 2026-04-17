@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { emitToUser } from './socket.js';
 
 // Helper function to create notification
 export const createNotification = async (userId, type, title, message, data = {}) => {
@@ -9,7 +10,17 @@ export const createNotification = async (userId, type, title, message, data = {}
        RETURNING *`,
       [userId, type, title, message, JSON.stringify(data)]
     );
-    return result.rows[0];
+
+    const notification = result.rows[0];
+
+    // Emit real-time notification via socket
+    try {
+      emitToUser(userId, 'new_notification', notification);
+    } catch (socketError) {
+      console.error('Socket emission failed:', socketError.message);
+    }
+
+    return notification;
   } catch (error) {
     console.error('Error creating notification:', error);
     throw error;

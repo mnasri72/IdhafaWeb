@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import jsPDF from 'jspdf';
 import api from '../services/api';
+import { useLayout } from '../context/LayoutContext';
 
 const TVA_RATE = 0.19;
 
@@ -9,6 +10,8 @@ const QuotationModal = ({ training, onClose }) => {
   const [numberOfPersons, setNumberOfPersons] = useState('1');
   const [error, setError] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const { layoutType } = useLayout();
+  const isClassic = layoutType === 'classic';
 
   const handleClose = () => {
     setIsClosing(true);
@@ -19,7 +22,7 @@ const QuotationModal = ({ training, onClose }) => {
 
   const validateInput = () => {
     const num = parseInt(numberOfPersons, 10);
-    
+
     if (!numberOfPersons.trim()) {
       setError('Veuillez entrer le nombre de participants');
       return false;
@@ -44,7 +47,7 @@ const QuotationModal = ({ training, onClose }) => {
     try {
       const numberOfPersonsValue = parseInt(numberOfPersons, 10);
       const formationPrice = training.price || 0;
-      
+
       // Calculate amounts
       const subtotal = formationPrice * numberOfPersonsValue;
       const tvaAmount = subtotal * TVA_RATE;
@@ -66,7 +69,7 @@ const QuotationModal = ({ training, onClose }) => {
       // Header
       doc.setFillColor(...primaryColor);
       doc.rect(0, 0, 210, 30, 'F');
-      
+
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(24);
       doc.setFont(undefined, 'bold');
@@ -118,7 +121,7 @@ const QuotationModal = ({ training, onClose }) => {
       doc.setFontSize(10);
       doc.setFont(undefined, 'bold');
       doc.setFillColor(...lightColor);
-      
+
       // Table headers
       const col1X = 15;
       const col2X = 120;
@@ -228,27 +231,25 @@ const QuotationModal = ({ training, onClose }) => {
     <>
       {/* Backdrop */}
       <div
-        className={`fixed inset-0 bg-black transition-opacity duration-300 z-50 ${
-          isClosing ? 'opacity-0' : 'opacity-50'
-        }`}
+        className={`fixed inset-0 transition-opacity duration-300 z-50 ${isClosing ? 'opacity-0' : (isClassic ? 'opacity-50' : 'opacity-50 backdrop-blur-sm')
+          } ${isClassic ? 'bg-gray-900' : 'bg-black'}`}
         onClick={handleClose}
       />
 
       {/* Modal */}
       <div
-        className={`fixed inset-0 flex items-center justify-center z-[60] p-4 pointer-events-none transition-all duration-300 ${
-          isClosing ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
-        }`}
+        className={`fixed inset-0 flex items-center justify-center z-[60] p-4 pointer-events-none transition-all duration-300 ${isClosing ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
+          }`}
       >
-        <div className="pointer-events-auto bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+        <div className={`pointer-events-auto bg-white w-full max-w-md overflow-hidden ${isClassic ? 'rounded-xl shadow-xl border border-gray-200' : 'rounded-2xl shadow-2xl'}`}>
           {/* Header */}
-          <div className="bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-6 text-white">
+          <div className={`px-6 py-6 ${isClassic ? 'bg-white border-b border-gray-100 text-gray-900' : 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white'}`}>
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold">Demander un devis</h2>
+              <h2 className={`text-2xl font-bold ${isClassic ? 'text-gray-900' : 'text-white'}`}>Demander un devis</h2>
               <button
                 onClick={handleClose}
                 disabled={isGenerating}
-                className="text-white hover:bg-white hover:bg-opacity-20 rounded-full p-2 transition-colors"
+                className={`${isClassic ? 'text-gray-400 hover:text-gray-600 hover:bg-gray-50' : 'text-white hover:bg-white hover:bg-opacity-20'} rounded-full p-2 transition-colors`}
               >
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -284,11 +285,10 @@ const QuotationModal = ({ training, onClose }) => {
                 }}
                 onBlur={validateInput}
                 disabled={isGenerating}
-                className={`w-full px-4 py-3 border-2 rounded-lg font-semibold text-lg transition-colors ${
-                  error
+                className={`w-full px-4 py-3 border-2 rounded-lg font-semibold text-lg transition-colors ${error
                     ? 'border-red-500 bg-red-50 text-red-900'
                     : 'border-gray-300 focus:border-indigo-500 focus:bg-white'
-                } disabled:bg-gray-100 disabled:cursor-not-allowed`}
+                  } disabled:bg-gray-100 disabled:cursor-not-allowed`}
                 placeholder="Entrez le nombre de participants"
               />
               {error && (
@@ -335,7 +335,7 @@ const QuotationModal = ({ training, onClose }) => {
             <button
               onClick={generatePDF}
               disabled={isGenerating}
-              className="flex-1 px-4 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className={`flex-1 px-4 py-3 text-white font-bold rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${isClassic ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700'}`}
             >
               {isGenerating ? (
                 <>

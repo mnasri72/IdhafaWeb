@@ -199,10 +199,7 @@ const AboutUs = () => {
             <section className="py-12 px-4 border-t border-gray-200">
                 <div className="container mx-auto max-w-4xl">
                     <div className="grid md:grid-cols-3 gap-8 text-center">
-                        <div>
-                            <h4 className="font-bold text-gray-900 mb-2">📍 Adresse</h4>
-                            <p className="text-gray-600">Avenue Habib Bourguiba, Kasserine 1200, Tunisie</p>
-                        </div>
+
                         <div>
                             <h4 className="font-bold text-gray-900 mb-2">📧 Email</h4>
                             <p className="text-gray-600">idhafa@idhafa.com</p>

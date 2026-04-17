@@ -2,8 +2,9 @@ import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
 import { TrainingsProvider } from './context/TrainingsContext';
+import { LayoutProvider } from './context/LayoutContext';
 import PrivateRoute from './components/PrivateRoute';
-import Layout from './components/Layout';
+import MainLayout from './components/MainLayout';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
@@ -32,19 +33,23 @@ import ReviewsPage from './components/ReviewsCard';
 import AvailabilityPage from './components/AvailabilityManager';
 import CompanyPage from './pages/CompanyPage';
 import Chat from './components/Chat';
+import FormationDetail from './pages/FormationDetail';
+import FormateurDetail from './pages/FormateurDetail';
 
 const routes = [
   {
     path: '/',
-    element: <Layout />,
+    element: <MainLayout />,
     children: [
       { index: true, element: <Home /> },
       { path: 'login', element: <Login /> },
       { path: 'forgot-password', element: <ForgotPassword /> },
       { path: 'register', element: <Register /> },
       { path: 'formations', element: <TrainingCatalog /> },
+      { path: 'formations/:id', element: <FormationDetail /> },
       { path: 'appels-offres', element: <TendersList /> },
       { path: 'formateurs', element: <TrainersList /> },
+      { path: 'formateurs/:id', element: <FormateurDetail /> },
       { path: 'opportunites', element: <Opportunities /> },
       { path: 'missions', element: <Missions /> },
       { path: 'qui-sommes-nous', element: <AboutUs /> },
@@ -180,14 +185,16 @@ const router = createBrowserRouter(routes, {
 function App() {
   return (
     <AuthProvider>
-      <SocketProvider>
-        <TrainingsProvider>
-          <RouterProvider
-            router={router}
-            future={{ v7_startTransition: true }}
-          />
-        </TrainingsProvider>
-      </SocketProvider>
+      <LayoutProvider>
+        <SocketProvider>
+          <TrainingsProvider>
+            <RouterProvider
+              router={router}
+              future={{ v7_startTransition: true }}
+            />
+          </TrainingsProvider>
+        </SocketProvider>
+      </LayoutProvider>
     </AuthProvider>
   );
 }

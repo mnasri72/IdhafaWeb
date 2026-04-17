@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import api from '../services/api';
+import api, { BASE_URL } from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -7,14 +7,46 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(localStorage.getItem('token'));
+  const [logo, setLogo] = useState(null);
+
+  const updateFavicon = (url) => {
+    let link = document.querySelector("link[rel~='icon']");
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.getElementsByTagName('head')[0].appendChild(link);
+    }
+    const fullUrl = url.startsWith('http') ? url : `${BASE_URL}${url}`;
+    link.href = fullUrl;
+
+    // Also update shortcut icon
+    let shortcutLink = document.querySelector("link[rel='shortcut icon']");
+    if (shortcutLink) {
+      shortcutLink.href = fullUrl;
+    }
+  };
 
   useEffect(() => {
+    fetchLogo();
     if (token) {
       fetchUser();
     } else {
       setLoading(false);
     }
   }, [token]);
+
+  const fetchLogo = async () => {
+    try {
+      const response = await api.get('/content/logo');
+      if (response.data.url) {
+        const logoUrl = response.data.url;
+        setLogo(logoUrl);
+        updateFavicon(logoUrl);
+      }
+    } catch (error) {
+      console.error('Failed to fetch logo:', error);
+    }
+  };
 
   const fetchUser = async () => {
     try {
@@ -58,7 +90,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser: fetchUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser: fetchUser, logo, refreshLogo: fetchLogo }}>
       {children}
     </AuthContext.Provider>
   );

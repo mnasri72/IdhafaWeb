@@ -147,6 +147,38 @@ const runCollaborationMigrations = async () => {
       console.log('Note: company_trainer_views indexes:', err.message.substring(0, 100));
     }
 
+    // Migration 10: Create training_collaborations table
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS training_collaborations (
+          id SERIAL PRIMARY KEY,
+          training_id INTEGER NOT NULL REFERENCES trainings(id) ON DELETE CASCADE,
+          organisme_id INTEGER NOT NULL REFERENCES organismes(id) ON DELETE CASCADE,
+          trainer_id INTEGER NOT NULL REFERENCES trainers(id) ON DELETE CASCADE,
+          status VARCHAR(50) DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected')),
+          message TEXT,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(training_id, organisme_id, trainer_id)
+        )
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_training_collaborations_training 
+        ON training_collaborations(training_id)
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_training_collaborations_organisme 
+        ON training_collaborations(organisme_id)
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_training_collaborations_trainer 
+        ON training_collaborations(trainer_id)
+      `);
+      console.log('✓ Created training_collaborations table and indexes');
+    } catch (err) {
+      console.log('Note: training_collaborations table:', err.message.substring(0, 100));
+    }
+
     console.log('✓ Collaboration system migrations completed!');
   } catch (error) {
     console.error('❌ Collaboration migration error:', error.message);

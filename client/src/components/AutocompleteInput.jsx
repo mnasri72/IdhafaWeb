@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 
+const DEFAULT_SUGGESTIONS = [];
+
 const AutocompleteInput = ({
   value,
   onChange,
   onSelect,
-  suggestions = [],
+  suggestions = DEFAULT_SUGGESTIONS,
   placeholder = "Rechercher...",
   className = ""
 }) => {

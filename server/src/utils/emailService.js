@@ -284,3 +284,264 @@ export async function clearVerification(email, type = 'registration') {
     return { success: false, error: error.message };
   }
 }
+
+// ============================================================
+// Scheduled Email Reminder Templates
+// ============================================================
+
+const SITE_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+
+/**
+ * Common email wrapper with AL-IDHAFA branding
+ */
+function wrapEmailTemplate(bodyContent) {
+  return `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
+      <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 28px 20px; text-align: center; color: white; border-radius: 8px 8px 0 0;">
+        <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: 1px;">AL-IDHAFA</h1>
+        <p style="margin: 8px 0 0 0; font-size: 13px; opacity: 0.9;">Plateforme de Formation Professionnelle</p>
+      </div>
+      <div style="background: #f8f9fc; padding: 30px 24px; border-radius: 0 0 8px 8px;">
+        ${bodyContent}
+        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 28px 0 16px 0;">
+        <p style="color: #a0aec0; font-size: 11px; text-align: center; margin: 0; line-height: 1.6;">
+          © ${new Date().getFullYear()} AL-IDHAFA. Tous droits réservés.<br>
+          Pour ne plus recevoir ces emails, contactez-nous à <a href="mailto:idhafa@idhafa.com" style="color: #667eea;">idhafa@idhafa.com</a>
+        </p>
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * Send profile completion reminder email
+ */
+export async function sendProfileReminderEmail(to, userName, missingFields, completionPercent, role) {
+  const roleLabel = {
+    trainer: 'Formateur',
+    company: 'Entreprise',
+    organisme: 'Organisme',
+    student: 'Étudiant'
+  }[role] || role;
+
+  const profileUrl = {
+    trainer: `${SITE_URL}/profile/trainer`,
+    company: `${SITE_URL}/profile/company`,
+    organisme: `${SITE_URL}/profile/organisme`,
+    student: `${SITE_URL}/profile`
+  }[role] || `${SITE_URL}/profile`;
+
+  const fieldsHtml = missingFields.map(f => 
+    `<li style="color: #4a5568; font-size: 14px; padding: 4px 0;">⚪ ${f}</li>`
+  ).join('');
+
+  const html = wrapEmailTemplate(`
+    <p style="color: #2d3748; font-size: 16px; margin: 0 0 8px 0;">Bonjour <strong>${userName || 'cher membre'}</strong>,</p>
+    <p style="color: #4a5568; font-size: 14px; margin: 0 0 20px 0;">
+      Votre profil ${roleLabel} est complété à <strong style="color: #e53e3e;">${completionPercent}%</strong>.
+      Complétez-le pour profiter pleinement de la plateforme et gagner plus de visibilité !
+    </p>
+
+    <div style="background: white; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin: 0 0 20px 0;">
+      <div style="display: flex; align-items: center; margin-bottom: 12px;">
+        <div style="background: linear-gradient(135deg, #667eea, #764ba2); color: white; font-size: 20px; font-weight: bold; width: 48px; height: 48px; border-radius: 50%; text-align: center; line-height: 48px;">${completionPercent}%</div>
+        <div style="margin-left: 16px;">
+          <p style="margin: 0; font-size: 14px; font-weight: 600; color: #2d3748;">Progression de votre profil</p>
+          <p style="margin: 4px 0 0 0; font-size: 12px; color: #a0aec0;">Il vous reste quelques étapes</p>
+        </div>
+      </div>
+      <div style="background: #edf2f7; border-radius: 8px; height: 8px; overflow: hidden;">
+        <div style="background: linear-gradient(90deg, #667eea, #764ba2); height: 100%; width: ${completionPercent}%; border-radius: 8px;"></div>
+      </div>
+    </div>
+
+    <p style="color: #2d3748; font-size: 14px; font-weight: 600; margin: 0 0 8px 0;">📋 Il vous manque :</p>
+    <ul style="list-style: none; padding: 0; margin: 0 0 24px 0;">
+      ${fieldsHtml}
+    </ul>
+
+    <div style="text-align: center;">
+      <a href="${profileUrl}" style="display: inline-block; background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 14px 36px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">
+        ✏️ Compléter mon profil
+      </a>
+    </div>
+
+    <p style="color: #a0aec0; font-size: 12px; text-align: center; margin: 20px 0 0 0;">
+      Un profil complet augmente votre visibilité et vos chances d'être contacté.
+    </p>
+  `);
+
+  try {
+    await transporter.sendMail({
+      from: process.env.EMAIL_USER,
+      to,
+      subject: `⚠️ Votre profil AL-IDHAFA est à ${completionPercent}% — Complétez-le !`,
+      html,
+      text: `Bonjour ${userName}, votre profil est complété à ${completionPercent}%. Il vous manque: ${missingFields.join(', ')}. Connectez-vous pour le compléter: ${profileUrl}`
+    });
+    console.log(`✅ Profile reminder email sent to ${to}`);
+    return true;
+  } catch (error) {
+    console.error(`❌ Failed to send profile reminder to ${to}:`, error.message);
+    return false;
+  }
+}
+
+/**
+ * Send mission alert email to trainers
+ */
+export async function sendMissionAlertEmail(to, userName, missions) {
+  const missionsHtml = missions.slice(0, 5).map(m => `
+    <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; margin-bottom: 10px;">
+      <p style="margin: 0; font-size: 14px; font-weight: 600; color: #2d3748;">${m.title}</p>
+      <p style="margin: 4px 0 0 0; font-size: 12px; color: #718096;">
+        📍 ${m.location || 'Non spécifié'} ${m.is_remote ? '• 🏠 Télétravail' : ''} 
+        ${m.company_name ? `• 🏢 ${m.company_name}` : ''}
+      </p>
+    </div>
+  `).join('');
+
+  const html = wrapEmailTemplate(`
+    <p style="color: #2d3748; font-size: 16px; margin: 0 0 8px 0;">Bonjour <strong>${userName || 'cher formateur'}</strong>,</p>
+    <p style="color: #4a5568; font-size: 14px; margin: 0 0 20px 0;">
+      🚀 De nouvelles missions de formation ont été publiées sur AL-IDHAFA ! 
+      Ne manquez pas ces opportunités qui correspondent peut-être à vos compétences.
+    </p>
+
+    <p style="color: #2d3748; font-size: 14px; font-weight: 600; margin: 0 0 12px 0;">📋 Missions récentes :</p>
+    ${missionsHtml}
+
+    ${missions.length > 5 ? `<p style="color: #667eea; font-size: 13px; text-align: center; margin: 0 0 16px 0;">...et ${missions.length - 5} autre(s) mission(s)</p>` : ''}
+
+    <div style="text-align: center; margin-top: 20px;">
+      <a href="${SITE_URL}/missions" style="display: inline-block; background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 14px 36px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">
+        🔍 Voir toutes les missions
+      </a>
+    </div>
+
+    <p style="color: #a0aec0; font-size: 12px; text-align: center; margin: 20px 0 0 0;">
+      Restez à l'affût des opportunités et développez votre activité.
+    </p>
+  `);
+
+  try {
+    await transporter.sendMail({
+      from: process.env.EMAIL_USER,
+      to,
+      subject: `🚀 ${missions.length} nouvelle(s) mission(s) sur AL-IDHAFA — Ne les manquez pas !`,
+      html,
+      text: `Bonjour ${userName}, ${missions.length} nouvelles missions sont disponibles sur AL-IDHAFA. Connectez-vous pour les consulter: ${SITE_URL}/missions`
+    });
+    console.log(`✅ Mission alert email sent to ${to}`);
+    return true;
+  } catch (error) {
+    console.error(`❌ Failed to send mission alert to ${to}:`, error.message);
+    return false;
+  }
+}
+
+/**
+ * Send formation reminder email to students
+ */
+export async function sendFormationReminderEmail(to, userName, formationCount) {
+  const html = wrapEmailTemplate(`
+    <p style="color: #2d3748; font-size: 16px; margin: 0 0 8px 0;">Bonjour <strong>${userName || 'cher étudiant'}</strong>,</p>
+    <p style="color: #4a5568; font-size: 14px; margin: 0 0 20px 0;">
+      📚 Avez-vous consulté les dernières formations disponibles sur AL-IDHAFA ?
+      Notre catalogue s'enrichit régulièrement avec de nouvelles formations professionnelles.
+    </p>
+
+    <div style="background: white; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px; margin: 0 0 20px 0; text-align: center;">
+      <p style="font-size: 42px; margin: 0; font-weight: 700; color: #667eea;">${formationCount}+</p>
+      <p style="font-size: 14px; color: #718096; margin: 4px 0 0 0;">formations disponibles</p>
+    </div>
+
+    <div style="background: #f0f4ff; border-radius: 8px; padding: 16px; margin: 0 0 20px 0;">
+      <p style="margin: 0; font-size: 13px; color: #4a5568; line-height: 1.6;">
+        💡 <strong>Conseil :</strong> Investissez dans votre avenir professionnel ! 
+        Nos formations couvrent le développement web, l'IA, la cybersécurité, le marketing digital et bien plus.
+      </p>
+    </div>
+
+    <div style="text-align: center;">
+      <a href="${SITE_URL}/formations" style="display: inline-block; background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 14px 36px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">
+        📖 Explorer les formations
+      </a>
+    </div>
+
+    <p style="color: #a0aec0; font-size: 12px; text-align: center; margin: 20px 0 0 0;">
+      Développez vos compétences et boostez votre carrière avec AL-IDHAFA.
+    </p>
+  `);
+
+  try {
+    await transporter.sendMail({
+      from: process.env.EMAIL_USER,
+      to,
+      subject: `📚 ${formationCount}+ formations vous attendent sur AL-IDHAFA !`,
+      html,
+      text: `Bonjour ${userName}, ${formationCount}+ formations sont disponibles sur AL-IDHAFA. Connectez-vous pour les consulter: ${SITE_URL}/formations`
+    });
+    console.log(`✅ Formation reminder email sent to ${to}`);
+    return true;
+  } catch (error) {
+    console.error(`❌ Failed to send formation reminder to ${to}:`, error.message);
+    return false;
+  }
+}
+
+/**
+ * Send new trainers alert email to companies
+ */
+export async function sendNewTrainersEmail(to, userName, newTrainers) {
+  const trainersHtml = newTrainers.slice(0, 5).map(t => `
+    <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: center;">
+      <div>
+        <p style="margin: 0; font-size: 14px; font-weight: 600; color: #2d3748;">${t.first_name || ''} ${t.last_name || ''}</p>
+        <p style="margin: 4px 0 0 0; font-size: 12px; color: #718096;">
+          ${t.domaine ? `🎯 ${t.domaine}` : ''} 
+          ${t.specialties && t.specialties.length > 0 ? `• ${t.specialties.slice(0, 3).join(', ')}` : ''}
+        </p>
+      </div>
+    </div>
+  `).join('');
+
+  const html = wrapEmailTemplate(`
+    <p style="color: #2d3748; font-size: 16px; margin: 0 0 8px 0;">Bonjour <strong>${userName || 'cher partenaire'}</strong>,</p>
+    <p style="color: #4a5568; font-size: 14px; margin: 0 0 20px 0;">
+      👥 De nouveaux formateurs professionnels ont rejoint AL-IDHAFA ! 
+      Découvrez leurs profils et trouvez les experts qu'il vous faut.
+    </p>
+
+    <p style="color: #2d3748; font-size: 14px; font-weight: 600; margin: 0 0 12px 0;">🆕 Nouveaux formateurs inscrits :</p>
+    ${trainersHtml}
+
+    ${newTrainers.length > 5 ? `<p style="color: #667eea; font-size: 13px; text-align: center; margin: 0 0 16px 0;">...et ${newTrainers.length - 5} autre(s) formateur(s)</p>` : ''}
+
+    <div style="text-align: center; margin-top: 20px;">
+      <a href="${SITE_URL}/formateurs" style="display: inline-block; background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 14px 36px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">
+        👥 Voir les formateurs
+      </a>
+    </div>
+
+    <p style="color: #a0aec0; font-size: 12px; text-align: center; margin: 20px 0 0 0;">
+      Trouvez le formateur idéal pour vos besoins de formation.
+    </p>
+  `);
+
+  try {
+    await transporter.sendMail({
+      from: process.env.EMAIL_USER,
+      to,
+      subject: `👥 ${newTrainers.length} nouveau(x) formateur(s) sur AL-IDHAFA — Découvrez-les !`,
+      html,
+      text: `Bonjour ${userName}, ${newTrainers.length} nouveaux formateurs ont rejoint AL-IDHAFA. Connectez-vous pour consulter leurs profils: ${SITE_URL}/formateurs`
+    });
+    console.log(`✅ New trainers alert email sent to ${to}`);
+    return true;
+  } catch (error) {
+    console.error(`❌ Failed to send new trainers alert to ${to}:`, error.message);
+    return false;
+  }
+}
+

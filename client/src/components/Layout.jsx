@@ -5,12 +5,17 @@ import { isAdmin, isAdminOrModerator, getProfilePath } from '../utils/roleHelper
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import api, { BASE_URL } from '../services/api';
+import { useLayout } from '../context/LayoutContext';
+import CopyrightBar from './CopyrightBar';
+import NotificationBell from './NotificationBell';
+import AnnouncementBanner from './AnnouncementBanner';
 
 const Layout = () => {
   const { user, logout, logo } = useAuth();
   const { unreadMessages } = useSocket() || { unreadMessages: {} };
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
+  const { updateLayout } = useLayout();
   const [cartCount, setCartCount] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -36,6 +41,7 @@ const Layout = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <AnnouncementBanner />
       <nav className="sticky top-0 z-50 bg-white shadow-md">
         <div className="container mx-auto px-4">
           <div className="flex justify-between items-center h-16">
@@ -43,15 +49,17 @@ const Layout = () => {
               {logo ? (
                 <img
                   src={logo.startsWith('http') ? logo : `${BASE_URL}${logo}`}
-                  alt="AL-IDHAFA"
+                  alt="IDHAFA"
                   className="h-10 w-auto object-contain"
                 />
               ) : (
-                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-xl">A</span>
-                </div>
+                <>
+                  <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: '#6366f1' }}>
+                    <span className="text-white font-bold text-base">ID</span>
+                  </div>
+                  <span className="text-xl font-bold text-gray-800">IDHAFA</span>
+                </>
               )}
-              <span className="text-xl font-bold text-gray-800">AL-IDHAFA</span>
             </Link>
 
             {/* Admin/Moderator Navigation */}
@@ -69,17 +77,17 @@ const Layout = () => {
                 <Link to="/formations" className="text-gray-700 hover:text-primary-600 transition-colors">
                   {t('nav.trainings')}
                 </Link>
-                <Link to="/appels-offres" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  {t('nav.tenders')}
-                </Link>
                 <Link to="/formateurs" className="text-gray-700 hover:text-primary-600 transition-colors">
                   {t('nav.trainers')}
                 </Link>
-                <Link to="/opportunites" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  {t('nav.opportunities')}
-                </Link>
                 <Link to="/missions" className="text-gray-700 hover:text-primary-600 transition-colors">
                   {t('nav.missions')}
+                </Link>
+                <Link to="/appels-offres" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  {t('nav.tenders')}
+                </Link>
+                <Link to="/opportunites" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  {t('nav.opportunities')}
                 </Link>
               </div>
             ) : (
@@ -94,17 +102,17 @@ const Layout = () => {
                 <Link to="/formations" className="text-gray-700 hover:text-primary-600 transition-colors">
                   {t('nav.trainings')}
                 </Link>
-                <Link to="/appels-offres" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  {t('nav.tenders')}
-                </Link>
                 <Link to="/formateurs" className="text-gray-700 hover:text-primary-600 transition-colors">
                   {t('nav.trainers')}
                 </Link>
-                <Link to="/opportunites" className="text-gray-700 hover:text-primary-600 transition-colors">
-                  {t('nav.opportunities')}
-                </Link>
                 <Link to="/missions" className="text-gray-700 hover:text-primary-600 transition-colors">
                   {t('nav.missions')}
+                </Link>
+                <Link to="/appels-offres" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  {t('nav.tenders')}
+                </Link>
+                <Link to="/opportunites" className="text-gray-700 hover:text-primary-600 transition-colors">
+                  {t('nav.opportunities')}
                 </Link>
               </div>
             )}
@@ -161,6 +169,9 @@ const Layout = () => {
                     </Link>
                   )}
 
+                  {/* Notification Bell */}
+                  <NotificationBell />
+
                   {/* Profile Link - Hide on mobile, it will be in the hamburger menu */}
                   <Link
                     to={getProfilePath(user)}
@@ -168,6 +179,14 @@ const Layout = () => {
                   >
                     {isAdminOrModerator(user) ? t('nav.admin_profile') : t('nav.my_profile')}
                   </Link>
+
+                  {/* Layout Toggle - Desktop */}
+                  <button
+                    onClick={() => updateLayout('classic')}
+                    className="hidden lg:flex items-center gap-1 text-[11px] font-medium text-gray-400 hover:text-blue-600 transition-colors"
+                  >
+                    🖥️ Simple
+                  </button>
 
                   {/* Logout Button - Hide on mobile */}
                   <button onClick={handleLogout} className="hidden md:block btn-secondary">
@@ -212,6 +231,17 @@ const Layout = () => {
               </button>
             </div>
 
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                updateLayout('classic');
+              }}
+              className="w-full flex items-center gap-4 p-4 rounded-xl bg-slate-100 text-slate-800 font-bold border border-slate-200"
+            >
+              <span className="text-xl">📊</span>
+              Interface Standard
+            </button>
+
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
               <Link
                 to="/"
@@ -230,14 +260,6 @@ const Layout = () => {
                 {t('nav.trainings')}
               </Link>
               <Link
-                to="/appels-offres"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
-              >
-                <span className="text-xl">📋</span>
-                {t('nav.tenders')}
-              </Link>
-              <Link
                 to="/formateurs"
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
@@ -246,20 +268,28 @@ const Layout = () => {
                 {t('nav.trainers')}
               </Link>
               <Link
-                to="/opportunites"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
-              >
-                <span className="text-xl">🚀</span>
-                {t('nav.opportunities')}
-              </Link>
-              <Link
                 to="/missions"
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
               >
                 <span className="text-xl">🎯</span>
                 {t('nav.missions')}
+              </Link>
+              <Link
+                to="/appels-offres"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
+              >
+                <span className="text-xl">📋</span>
+                {t('nav.tenders')}
+              </Link>
+              <Link
+                to="/opportunites"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50 text-gray-700 font-bold"
+              >
+                <span className="text-xl">🚀</span>
+                {t('nav.opportunities')}
               </Link>
 
               {isAdminOrModerator(user) && (
@@ -323,36 +353,145 @@ const Layout = () => {
         <Outlet />
       </main>
 
-      <footer className="bg-gray-800 text-white py-8">
-        <div className="container mx-auto px-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <footer style={{ backgroundColor: '#0f172a', color: '#fff', paddingTop: '48px', paddingBottom: '32px' }}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
+            {/* Column 1: Logo & Description */}
             <div>
-              <h3 className="text-lg font-bold mb-4">AL-IDHAFA</h3>
-              <p className="text-gray-400">
-                Formation, développement IT et accompagnement professionnel
+              <div className="flex items-center gap-3 mb-4">
+                {logo ? (
+                  <img
+                    src={logo.startsWith('http') ? logo : `${BASE_URL}${logo}`}
+                    alt="IDHAFA"
+                    className="h-10 w-auto object-contain"
+                  />
+                ) : (
+                  <>
+                    <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ backgroundColor: '#6366f1' }}>
+                      <span className="text-white font-bold text-sm">ID</span>
+                    </div>
+                    <span className="text-lg font-bold text-white">IDHAFA</span>
+                  </>
+                )}
+              </div>
+              <p style={{ color: '#94a3b8', fontSize: '13px', lineHeight: '1.7', marginBottom: '20px' }}>
+                La plateforme intelligente qui connecte formateurs, organismes et entreprises pour une formation professionnelle d'excellence.
               </p>
+              <div className="flex gap-3">
+                <a href="mailto:idhafa.com@gmail.com" style={{ color: '#94a3b8', fontSize: '13px' }} className="hover:text-white transition-colors">
+                  📧 idhafa.com@gmail.com
+                </a>
+              </div>
             </div>
+
+            {/* Column 2: Plan du site */}
             <div>
-              <h3 className="text-lg font-bold mb-4">Contact</h3>
-              <p className="text-gray-400">idhafa@idhafa.com</p>
-              <p className="text-gray-400">+216 40 40 99 66</p>
+              <h4 style={{ color: '#f1f5f9', fontSize: '15px', fontWeight: 700, marginBottom: '16px' }}>Plan du site</h4>
+              <nav style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {[
+                  { to: '/', label: 'Accueil' },
+                  { to: '/qui-sommes-nous', label: 'Qui sommes-nous' },
+                  { to: '/formations', label: 'Formations' },
+                  { to: '/formateurs', label: 'Formateurs' },
+                  { to: '/missions', label: 'Missions' },
+                  { to: '/appels-offres', label: "Appels d'Offres" },
+                  { to: '/opportunites', label: 'Opportunités' },
+                  { to: '/conditions-generales', label: 'Conditions Générales' },
+                ].map(link => (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#94a3b8', fontSize: '13px', textDecoration: 'none', transition: 'color 0.2s' }}
+                    className="hover:text-white"
+                  >
+                    <span style={{ color: '#eab308', fontSize: '10px' }}>❯</span>
+                    {link.label}
+                  </Link>
+                ))}
+              </nav>
             </div>
+
+            {/* Column 3: Nos Services */}
             <div>
-              <h3 className="text-lg font-bold mb-4">Liens Rapides</h3>
-              <ul className="space-y-2">
-                <li><Link to="/formations" className="text-gray-400 hover:text-white">{t('nav.trainings')}</Link></li>
-                <li><Link to="/appels-offres" className="text-gray-400 hover:text-white">{t('nav.tenders')}</Link></li>
-                <li><Link to="/formateurs" className="text-gray-400 hover:text-white">{t('nav.trainers')}</Link></li>
-                <li><Link to="/qui-sommes-nous" className="text-gray-400 hover:text-white">Qui sommes-nous</Link></li>
-                <li><Link to="/conditions-generales" className="text-gray-400 hover:text-white">Conditions Générales</Link></li>
-              </ul>
+              <h4 style={{ color: '#f1f5f9', fontSize: '15px', fontWeight: 700, marginBottom: '16px' }}>Nos Services</h4>
+              <nav style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {[
+                  { label: 'Délégation de Formateurs' },
+                  { label: 'Catalogue de Formations' },
+                  { label: 'Appels d\'Offres & Consultations' },
+                  { label: 'Missions de Formation' },
+                  { label: 'Opportunités de Stage & Emploi' },
+                  { label: 'Gestion de Profils Experts' },
+                ].map((item, i) => (
+                  <div
+                    key={i}
+                    style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', color: '#94a3b8', fontSize: '13px' }}
+                  >
+                    <span style={{ color: '#eab308', fontSize: '10px', marginTop: '3px' }}>❯</span>
+                    <span>{item.label}</span>
+                  </div>
+                ))}
+              </nav>
             </div>
-          </div>
-          <div className="mt-8 pt-8 border-t border-gray-700 text-center text-gray-400">
-            <p>&copy; 2025 AL-IDHAFA. Tous droits réservés.</p>
+
+            {/* Column 4: Espace & Contact */}
+            <div>
+              <h4 style={{ color: '#f1f5f9', fontSize: '15px', fontWeight: 700, marginBottom: '16px' }}>Espace</h4>
+              <nav style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {[
+                  { to: '/login', label: 'Se connecter' },
+                  { to: '/register', label: 'Créer un compte' },
+                ].map(link => (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#94a3b8', fontSize: '13px', textDecoration: 'none', transition: 'color 0.2s' }}
+                    className="hover:text-white"
+                  >
+                    <span style={{ color: '#eab308', fontSize: '10px' }}>❯</span>
+                    {link.label}
+                  </Link>
+                ))}
+              </nav>
+
+              <h4 style={{ color: '#f1f5f9', fontSize: '15px', fontWeight: 700, marginTop: '24px', marginBottom: '16px', textTransform: 'uppercase' }}>Follow Us</h4>
+              <div className="flex items-center gap-3">
+                {/* LinkedIn */}
+                <a href="#" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-[10px] bg-white/10 hover:bg-white/20 transition-colors flex items-center justify-center text-white" aria-label="LinkedIn">
+                    <svg className="w-[18px] h-[18px]" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/>
+                    </svg>
+                </a>
+                {/* Facebook */}
+                <a href="#" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-[10px] bg-white/10 hover:bg-white/20 transition-colors flex items-center justify-center text-white" aria-label="Facebook">
+                    <svg className="w-[18px] h-[18px]" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M9 8h-3v4h3v12h5v-12h3.642l.358-4h-4v-1.667c0-.955.192-1.333 1.115-1.333h2.885v-5h-3.808c-3.596 0-5.192 1.583-5.192 4.615v3.385z"/>
+                    </svg>
+                </a>
+                {/* X (Twitter) */}
+                <a href="#" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-[10px] bg-white/10 hover:bg-white/20 transition-colors flex items-center justify-center text-white" aria-label="X (Twitter)">
+                    <svg className="w-[18px] h-[18px]" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                    </svg>
+                </a>
+                {/* Instagram */}
+                <a href="#" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-[10px] bg-white/10 hover:bg-white/20 transition-colors flex items-center justify-center text-white" aria-label="Instagram">
+                    <svg className="w-[18px] h-[18px]" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+                    </svg>
+                </a>
+                {/* YouTube */}
+                <a href="#" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-[10px] bg-white/10 hover:bg-white/20 transition-colors flex items-center justify-center text-white" aria-label="YouTube">
+                    <svg className="w-[18px] h-[18px]" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                    </svg>
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </footer>
+      <CopyrightBar />
     </div>
   );
 };

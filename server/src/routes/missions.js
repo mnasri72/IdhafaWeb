@@ -345,7 +345,7 @@ router.post('/',
         });
 
       } else if (req.user.role === 'trainer') {
-        // Trainers pay 10 credits per publish
+        // Trainers receive 10 credits per publish (Reward System)
         const trainerResult = await pool.query(
           'SELECT id, credits FROM trainers WHERE user_id = $1',
           [req.user.id]
@@ -357,20 +357,10 @@ router.post('/',
 
         const trainer = trainerResult.rows[0];
         const trainerId = trainer.id;
-        const credits = trainer.credits || 0;
 
-        if (credits < 10) {
-          return res.status(403).json({
-            error: 'Solde insuffisant. Vous avez besoin de 10 crédits pour publier vos compétences.',
-            requiresCredits: true,
-            creditsNeeded: 10,
-            currentCredits: credits
-          });
-        }
-
-        // Deduct 10 credits from trainer
-        await pool.query('UPDATE trainers SET credits = credits - 10 WHERE id = $1', [trainerId]);
-        console.log(`[MISSION] Deducted 10 credits from Trainer ${trainerId} for publishing competencies`);
+        // Reward 10 credits to trainer
+        await pool.query('UPDATE trainers SET credits = credits + 10 WHERE id = $1', [trainerId]);
+        console.log(`[MISSION] Awarded 10 reward credits to Trainer ${trainerId} for publishing competencies`);
 
         const insertQuery = `
           INSERT INTO missions (
@@ -394,7 +384,7 @@ router.post('/',
         ]);
 
         res.status(201).json({
-          message: 'Compétences publiées avec succès (10 crédits déduits)',
+          message: 'Compétences publiées avec succès (+10 points gagnés !)',
           mission: result.rows[0]
         });
       }

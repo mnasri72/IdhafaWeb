@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import api, { trainingsAPI, tendersAPI, trainersAPI, adminAPI, contentAPI, BASE_URL } from '../services/api';
+import api, { trainingsAPI, tendersAPI, trainersAPI, adminAPI, contentAPI, heroBannersAPI, eventsAPI, BASE_URL } from '../services/api';
 import { useTrainings } from '../context/TrainingsContext';
 import TrainerProfileModal from '../components/TrainerProfileModal';
 import EditUserRoleModal from '../components/EditUserRoleModal';
@@ -71,6 +71,31 @@ const AdminDashboard = () => {
   const [contentSections, setContentSections] = useState([]);
   const [editingSection, setEditingSection] = useState(null);
 
+  // Hero Banners state
+  const [heroBanners, setHeroBanners] = useState([]);
+  const [editingBanner, setEditingBanner] = useState(null);
+  const [showBannerModal, setShowBannerModal] = useState(false);
+
+  // Homepage Events state
+  const [homeEvents, setHomeEvents] = useState([]);
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [showEventModal, setShowEventModal] = useState(false);
+
+  // Social Links state
+  const [socialLinks, setSocialLinks] = useState({ facebook: '', x: '', linkedin: '', youtube: '', instagram: '' });
+  const [socialLinksSaving, setSocialLinksSaving] = useState(false);
+
+  // Announcement Banner state
+  const [announcementText, setAnnouncementText] = useState('');
+  const [announcementActive, setAnnouncementActive] = useState(false);
+  const [announcementSaving, setAnnouncementSaving] = useState(false);
+
+  // Global Discount state
+  const [discountPercentage, setDiscountPercentage] = useState(0);
+  const [discountActive, setDiscountActive] = useState(false);
+  const [discountExpiresAt, setDiscountExpiresAt] = useState('');
+  const [discountSaving, setDiscountSaving] = useState(false);
+
   // Formation Orders state
   const [formationOrders, setFormationOrders] = useState([]);
   const [formationOrdersPage, setFormationOrdersPage] = useState(1);
@@ -79,6 +104,22 @@ const AdminDashboard = () => {
   const [formationOrdersSearch, setFormationOrdersSearch] = useState('');
   const [formationOrdersStatus, setFormationOrdersStatus] = useState('');
   const [formationOrdersStats, setFormationOrdersStats] = useState(null);
+
+  // Email & Notification Tracking state
+  const [emailLogs, setEmailLogs] = useState([]);
+  const [emailLogsPage, setEmailLogsPage] = useState(1);
+  const [emailLogsTotalPages, setEmailLogsTotalPages] = useState(1);
+  const [emailLogsSearch, setEmailLogsSearch] = useState('');
+  const [emailLogsType, setEmailLogsType] = useState('');
+  const [emailLogsStats, setEmailLogsStats] = useState({});
+  const [notifLogs, setNotifLogs] = useState([]);
+  const [notifLogsPage, setNotifLogsPage] = useState(1);
+  const [notifLogsTotalPages, setNotifLogsTotalPages] = useState(1);
+  const [notifLogsSearch, setNotifLogsSearch] = useState('');
+  const [notifLogsType, setNotifLogsType] = useState('');
+  const [notifLogsStats, setNotifLogsStats] = useState({});
+  const [trackingSubTab, setTrackingSubTab] = useState('emails');
+  const [emailSchedule, setEmailSchedule] = useState([]);
 
   // per-row loading for users actions
   const [rowLoadingId, setRowLoadingId] = useState(null);
@@ -90,15 +131,51 @@ const AdminDashboard = () => {
     else if (activeTab === 'trainers') fetchTrainersPage(1, '');
     else if (activeTab === 'orders') fetchOrders();
     else if (activeTab === 'quotation-requests') fetchQuotationRequests();
-    else if (activeTab === 'content') fetchContent();
+    else if (activeTab === 'content') { fetchContent(); fetchHeroBanners(); fetchHomeEvents(); fetchSocialLinks(); fetchAnnouncement(); fetchDiscount(); }
     else if (activeTab === 'settings') fetchSettings();
     else if (activeTab === 'rne') fetchRneCompanies();
     else if (activeTab === 'students') fetchStudents();
     else if (activeTab === 'formation-orders') fetchFormationOrders();
+    else if (activeTab === 'tracking') { fetchEmailLogs(); fetchNotifLogs(); fetchEmailSchedule(); }
 
     // Always fetch all trainers for the dropdown
     fetchAllTrainers();
   }, [activeTab]);
+
+  /* ---------------- Email & Notification Tracking ---------------- */
+  const fetchEmailLogs = async (page = 1) => {
+    try {
+      const { data } = await adminAPI.getEmailLogs({ page, limit: 30, type: emailLogsType, search: emailLogsSearch });
+      setEmailLogs(data.logs || []);
+      setEmailLogsStats(data.stats || {});
+      setEmailLogsPage(data.pagination?.page || 1);
+      setEmailLogsTotalPages(data.pagination?.totalPages || 1);
+    } catch (e) { console.error('Email logs fetch error:', e); }
+  };
+
+  const fetchNotifLogs = async (page = 1) => {
+    try {
+      const { data } = await adminAPI.getNotificationLogs({ page, limit: 30, type: notifLogsType, search: notifLogsSearch });
+      setNotifLogs(data.logs || []);
+      setNotifLogsStats(data.stats || {});
+      setNotifLogsPage(data.pagination?.page || 1);
+      setNotifLogsTotalPages(data.pagination?.totalPages || 1);
+    } catch (e) { console.error('Notification logs fetch error:', e); }
+  };
+
+  const fetchEmailSchedule = async () => {
+    try {
+      const { data } = await adminAPI.getEmailSchedule();
+      setEmailSchedule(data.schedule || []);
+    } catch (e) { console.error('Email schedule fetch error:', e); }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'tracking') {
+      const t = setTimeout(() => { fetchEmailLogs(1); fetchNotifLogs(1); }, 300);
+      return () => clearTimeout(t);
+    }
+  }, [emailLogsSearch, emailLogsType, notifLogsSearch, notifLogsType]);
 
   /* ---------------- Settings ---------------- */
   const [globalPremiumEnabled, setGlobalPremiumEnabled] = useState(true);
@@ -629,6 +706,190 @@ const AdminDashboard = () => {
     reader.readAsDataURL(file);
   };
 
+  /* ---------------- Hero Banners Management ---------------- */
+  const fetchHeroBanners = async () => {
+    try {
+      const { data } = await heroBannersAPI.getAllAdmin();
+      setHeroBanners(data.banners || []);
+    } catch (error) {
+      console.error('Failed to fetch hero banners:', error);
+    }
+  };
+
+  const handleBannerImageUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.show('L\'image ne doit pas dépasser 5MB', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        const { data } = await contentAPI.uploadImage(reader.result);
+        setEditingBanner(prev => ({ ...prev, image_url: data.url }));
+      } catch (error) {
+        console.error('Failed to upload banner image:', error);
+        toast.show('Échec du téléchargement de l\'image', 'error');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveBanner = async () => {
+    if (!editingBanner) return;
+    try {
+      setLoading(true);
+      if (editingBanner.id) {
+        await heroBannersAPI.update(editingBanner.id, editingBanner);
+        toast.show('Bannière mise à jour', 'success');
+      } else {
+        await heroBannersAPI.create(editingBanner);
+        toast.show('Bannière créée', 'success');
+      }
+      setShowBannerModal(false);
+      setEditingBanner(null);
+      fetchHeroBanners();
+    } catch (error) {
+      console.error('Failed to save banner:', error);
+      toast.show('Échec de l\'enregistrement', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteBanner = async (id) => {
+    console.log('Deleting banner with id:', id);
+    try {
+      const res = await api.delete(`/content/hero-banners/${id}`);
+      console.log('Delete response:', res);
+      toast.show('Bannière supprimée', 'success');
+      fetchHeroBanners();
+    } catch (error) {
+      console.error('Failed to delete banner:', error?.response?.data || error.message || error);
+      alert('Erreur suppression: ' + (error?.response?.data?.error || error.message || 'Unknown error'));
+      toast.show('Échec de la suppression', 'error');
+    }
+  };
+
+  /* ---------------- Homepage Events Management ---------------- */
+  const fetchHomeEvents = async () => {
+    try {
+      const { data } = await eventsAPI.getAllAdmin();
+      setHomeEvents(data.events || []);
+    } catch (error) {
+      console.error('Failed to fetch home events:', error);
+    }
+  };
+
+  const handleSaveEvent = async () => {
+    if (!editingEvent) return;
+    try {
+      setLoading(true);
+      if (editingEvent.id) {
+        await eventsAPI.update(editingEvent.id, editingEvent);
+        toast.show('Événement mis à jour', 'success');
+      } else {
+        await eventsAPI.create(editingEvent);
+        toast.show('Événement créé', 'success');
+      }
+      setShowEventModal(false);
+      setEditingEvent(null);
+      fetchHomeEvents();
+    } catch (error) {
+      console.error('Failed to save event:', error);
+      toast.show("Échec de l'enregistrement", 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteEvent = async (id) => {
+    if (!confirm('Supprimer cet événement ?')) return;
+    try {
+      await eventsAPI.delete(id);
+      toast.show('Événement supprimé', 'success');
+      fetchHomeEvents();
+    } catch (error) {
+      console.error('Failed to delete event:', error);
+      toast.show('Échec de la suppression', 'error');
+    }
+  };
+
+  /* ---------------- Social Links Management ---------------- */
+  const fetchSocialLinks = async () => {
+    try {
+      const { data } = await contentAPI.getSocialLinks();
+      setSocialLinks(data.links || { facebook: '', x: '', linkedin: '', youtube: '', instagram: '' });
+    } catch (error) {
+      console.error('Failed to fetch social links:', error);
+    }
+  };
+
+  const handleSaveSocialLinks = async () => {
+    try {
+      setSocialLinksSaving(true);
+      await contentAPI.updateSocialLinks(socialLinks);
+      toast.show('Liens sociaux mis à jour', 'success');
+    } catch (error) {
+      console.error('Failed to save social links:', error);
+      toast.show('Échec de la mise à jour', 'error');
+    } finally {
+      setSocialLinksSaving(false);
+    }
+  };
+
+  const fetchAnnouncement = async () => {
+    try {
+      const { data } = await api.get('/content/announcement');
+      setAnnouncementText(data.text || '');
+      setAnnouncementActive(!!data.is_active);
+    } catch (error) {
+      console.error('Failed to fetch announcement:', error);
+    }
+  };
+
+  const handleSaveAnnouncement = async () => {
+    try {
+      setAnnouncementSaving(true);
+      await api.put('/content/announcement', { text: announcementText, is_active: announcementActive });
+      toast.show('Bandeau d\'annonce mis à jour', 'success');
+    } catch (error) {
+      console.error('Failed to save announcement:', error);
+      toast.show('Échec de la mise à jour', 'error');
+    } finally {
+      setAnnouncementSaving(false);
+    }
+  };
+
+  const fetchDiscount = async () => {
+    try {
+      const { data } = await api.get('/content/discount');
+      setDiscountPercentage(data.percentage || 0);
+      setDiscountActive(!!data.is_active);
+      setDiscountExpiresAt(data.expires_at ? data.expires_at.split('T')[0] : '');
+    } catch (error) {
+      console.error('Failed to fetch discount:', error);
+    }
+  };
+
+  const handleSaveDiscount = async () => {
+    try {
+      setDiscountSaving(true);
+      await api.put('/content/discount', {
+        percentage: discountPercentage,
+        is_active: discountActive,
+        expires_at: discountExpiresAt || null
+      });
+      toast.show('Promotion mise \u00e0 jour avec succ\u00e8s', 'success');
+    } catch (error) {
+      console.error('Failed to save discount:', error);
+      toast.show('\u00c9chec de la mise \u00e0 jour', 'error');
+    } finally {
+      setDiscountSaving(false);
+    }
+  };
+
   const onBlockUser = async (user) => {
     if (!confirm(`Voulez-vous bloquer ${user.first_name} ${user.last_name} ?`)) return;
     try {
@@ -751,6 +1012,7 @@ const AdminDashboard = () => {
     { id: 'categories', label: 'Catégories', icon: '🏷️', desc: 'Gérer les catégories', adminOnly: true },
     { id: 'stats', label: 'Statistiques', icon: '📊', desc: 'Vue d\'ensemble', adminOnly: true },
     { id: 'content', label: 'Contenu', icon: '🖼️', desc: 'Page d\'accueil', adminOnly: true },
+    { id: 'tracking', label: 'Emails & Notifs', icon: '📬', desc: 'Suivi des envois', adminOnly: true },
     { id: 'settings', label: 'Paramètres', icon: '⚙️', desc: 'Configuration', adminOnly: true }
   ];
 
@@ -1553,9 +1815,32 @@ const AdminDashboard = () => {
                 activeTab === 'orders' && (
                   <div>
                     <div className="flex items-center justify-between mb-6">
-                      <h2 className="text-2xl font-semibold">Commandes Virement</h2>
+                      <div>
+                        <h2 className="text-2xl font-semibold">Commandes & Abonnements</h2>
+                        <p className="text-sm text-gray-500 mt-1">Gérer les commandes de crédits et abonnements mensuels</p>
+                      </div>
                       <div className="flex gap-2">
                         <button className="btn-secondary" onClick={() => fetchOrders(1)}>Actualiser</button>
+                      </div>
+                    </div>
+
+                    {/* Stats Summary */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                      <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                        <p className="text-xs text-gray-500 font-medium">Total Commandes</p>
+                        <p className="text-2xl font-bold text-blue-600">{orders.length}</p>
+                      </div>
+                      <div className="bg-yellow-50 p-4 rounded-xl border border-yellow-100">
+                        <p className="text-xs text-gray-500 font-medium">En attente</p>
+                        <p className="text-2xl font-bold text-yellow-600">{orders.filter(o => o.status === 'pending').length}</p>
+                      </div>
+                      <div className="bg-green-50 p-4 rounded-xl border border-green-100">
+                        <p className="text-xs text-gray-500 font-medium">Activées</p>
+                        <p className="text-2xl font-bold text-green-600">{orders.filter(o => o.status === 'paid').length}</p>
+                      </div>
+                      <div className="bg-violet-50 p-4 rounded-xl border border-violet-100">
+                        <p className="text-xs text-gray-500 font-medium">Abonnements</p>
+                        <p className="text-2xl font-bold text-violet-600">{orders.filter(o => o.plan_type).length}</p>
                       </div>
                     </div>
 
@@ -1566,48 +1851,104 @@ const AdminDashboard = () => {
                         <table className="w-full">
                           <thead className="bg-gray-50">
                             <tr>
-                              <th className="px-4 py-3 text-left text-sm font-semibold">ID</th>
-                              <th className="px-4 py-3 text-left text-sm font-semibold">Société</th>
-                              <th className="px-4 py-3 text-left text-sm font-semibold">Référence</th>
-                              <th className="px-4 py-3 text-left text-sm font-semibold">Pack</th>
-                              <th className="px-4 py-3 text-left text-sm font-semibold">Méthode</th>
-                              <th className="px-4 py-3 text-left text-sm font-semibold">Montant</th>
-                              <th className="px-4 py-3 text-left text-sm font-semibold">Statut</th>
-                              <th className="px-4 py-3 text-left text-sm font-semibold">Créée le</th>
-                              <th className="px-4 py-3 text-left text-sm font-semibold">Actions</th>
+                              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">ID</th>
+                              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Type</th>
+                              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Acheteur</th>
+                              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Référence</th>
+                              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Pack / Plan</th>
+                              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Méthode</th>
+                              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Montant</th>
+                              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Statut</th>
+                              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Date</th>
+                              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Actions</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y">
                             {orders.length === 0 ? (
-                              <tr><td className="px-4 py-6 text-center" colSpan={9}>Aucune commande trouvée.</td></tr>
-                            ) : orders.map(order => (
-                              <tr key={order.id} className="hover:bg-gray-50">
-                                <td className="px-4 py-3 text-sm">{order.id}</td>
-                                <td className="px-4 py-3 text-sm">{order.company_name || order.company?.name || order.company_domain || '—'}</td>
-                                <td className="px-4 py-3 text-sm">{order.order_reference}</td>
-                                <td className="px-4 py-3 text-sm">{order.pack_name}</td>
-                                <td className="px-4 py-3 text-sm">
-                                  {order.payment_method === 'carte' ?
-                                    <span className="px-2 py-1 bg-purple-100 text-purple-800 rounded text-xs">Carte</span> :
-                                    <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">Virement</span>
-                                  }
-                                </td>
-                                <td className="px-4 py-3 text-sm">{order.amount ? `${order.amount} DT` : '—'}</td>
-                                <td className="px-4 py-3 text-sm capitalize">{order.status || 'pending'}</td>
-                                <td className="px-4 py-3 text-sm">{order.created_at ? new Date(order.created_at).toLocaleString('fr-FR') : '—'}</td>
-                                <td className="px-4 py-3 text-sm">
-                                  <div className="flex gap-2">
-                                    <button
-                                      className="btn-primary text-sm"
-                                      disabled={rowLoadingId === order.id || order.status === 'paid'}
-                                      onClick={() => onActivateOrder(order.id)}
-                                    >
-                                      {rowLoadingId === order.id ? '...' : (order.status === 'paid' ? 'Activé' : 'Activer')}
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
+                              <tr><td className="px-4 py-8 text-center text-gray-400" colSpan={10}>Aucune commande trouvée.</td></tr>
+                            ) : orders.map(order => {
+                              // Determine buyer info
+                              const buyerName = order.company_name
+                                || (order.trainer_first_name ? `${order.trainer_first_name} ${order.trainer_last_name}` : '')
+                                || (order.direct_first_name ? `${order.direct_first_name} ${order.direct_last_name}` : '')
+                                || '-';
+                              const buyerEmail = order.company_email || order.user_email || order.trainer_email || order.direct_email || '';
+                              const buyerRole = order.user_role || (order.company_id ? 'company' : order.trainer_id ? 'trainer' : 'student');
+
+                              return (
+                                <tr key={order.id} className={`hover:bg-gray-50 transition ${order.status === 'pending' ? 'bg-yellow-50/30' : ''}`}>
+                                  <td className="px-4 py-3 text-sm font-mono text-gray-500">#{order.id}</td>
+                                  <td className="px-4 py-3 text-sm">
+                                    {order.plan_type ? (
+                                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
+                                        order.plan_type === 'premium'
+                                          ? 'bg-gradient-to-r from-violet-100 to-indigo-100 text-violet-800 ring-1 ring-violet-200'
+                                          : 'bg-blue-100 text-blue-800 ring-1 ring-blue-200'
+                                      }`}>
+                                        {order.plan_type === 'premium' ? '👑 Premium' : '📋 Basic'}
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 ring-1 ring-amber-200">
+                                        🪙 Crédits
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="text-sm font-medium text-gray-900">{buyerName}</div>
+                                    <div className="text-xs text-gray-500">{buyerEmail}</div>
+                                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium mt-0.5 inline-block ${
+                                      buyerRole === 'company' ? 'bg-blue-50 text-blue-600' :
+                                      buyerRole === 'trainer' ? 'bg-green-50 text-green-600' :
+                                      'bg-purple-50 text-purple-600'
+                                    }`}>
+                                      {buyerRole === 'company' ? 'Entreprise' : buyerRole === 'trainer' ? 'Formateur' : 'Étudiant'}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-sm font-mono text-gray-600">{order.order_reference}</td>
+                                  <td className="px-4 py-3 text-sm font-medium">{order.pack_name}</td>
+                                  <td className="px-4 py-3 text-sm">
+                                    {order.payment_method === 'carte' ?
+                                      <span className="px-2 py-1 bg-purple-100 text-purple-800 rounded-lg text-xs font-medium">💳 Carte</span> :
+                                      <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded-lg text-xs font-medium">🏦 Virement</span>
+                                    }
+                                  </td>
+                                  <td className="px-4 py-3 text-sm font-bold">{order.amount ? `${order.amount} DT` : '-'}</td>
+                                  <td className="px-4 py-3 text-sm">
+                                    {order.status === 'paid' ? (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-800">
+                                        ✅ Activée
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-yellow-100 text-yellow-800 animate-pulse">
+                                        ⏳ En attente
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3 text-xs text-gray-500">{order.created_at ? new Date(order.created_at).toLocaleString('fr-FR') : '-'}</td>
+                                  <td className="px-4 py-3 text-sm">
+                                    <div className="flex gap-2">
+                                      <button
+                                        className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
+                                          order.status === 'paid'
+                                            ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                                            : order.plan_type
+                                              ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:shadow-lg hover:scale-105'
+                                              : 'bg-green-600 text-white hover:bg-green-700 hover:shadow-lg'
+                                        }`}
+                                        disabled={rowLoadingId === order.id || order.status === 'paid'}
+                                        onClick={() => onActivateOrder(order.id)}
+                                      >
+                                        {rowLoadingId === order.id ? '...' : (
+                                          order.status === 'paid' ? '✓ Activée' : (
+                                            order.plan_type ? '🔓 Activer Plan' : '✓ Activer Crédits'
+                                          )
+                                        )}
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -1820,6 +2161,617 @@ const AdminDashboard = () => {
                     </div>
 
                     <LogoManager />
+
+                    {/* ═══════════ Announcement Banner ═══════════ */}
+                    <div className="mt-8 bg-gray-900 p-6 rounded-xl border border-gray-700">
+                      <div className="flex items-center justify-between mb-4">
+                        <div>
+                          <h3 className="text-lg font-bold text-white flex items-center gap-2">📢 Bandeau d'Annonce</h3>
+                          <p className="text-sm text-gray-400 mt-1">Texte défilant affiché en haut de la page d'accueil (fond noir)</p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <span className="text-sm text-gray-300">{announcementActive ? 'Actif' : 'Inactif'}</span>
+                            <div
+                              className={`relative w-12 h-6 rounded-full transition-colors ${announcementActive ? 'bg-emerald-500' : 'bg-gray-600'}`}
+                              onClick={() => setAnnouncementActive(!announcementActive)}
+                            >
+                              <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${announcementActive ? 'translate-x-6' : 'translate-x-0.5'}`}></div>
+                            </div>
+                          </label>
+                        </div>
+                      </div>
+                      <div className="flex gap-3">
+                        <input
+                          type="text"
+                          className="flex-1 px-4 py-3 bg-gray-800 text-white border border-gray-600 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent placeholder-gray-500"
+                          placeholder="Ex: 🎉 Offre spéciale -20% sur toutes les formations jusqu'au 30 Avril !"
+                          value={announcementText}
+                          onChange={(e) => setAnnouncementText(e.target.value)}
+                        />
+                        <button
+                          className="px-5 py-3 bg-emerald-600 text-white rounded-lg font-medium hover:bg-emerald-700 disabled:opacity-50 transition-all flex items-center gap-2"
+                          onClick={handleSaveAnnouncement}
+                          disabled={announcementSaving}
+                        >
+                          {announcementSaving ? (
+                            <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> Enregistrement...</>
+                          ) : (
+                            <>💾 Enregistrer</>
+                          )}
+                        </button>
+                      </div>
+                      {announcementActive && announcementText && (
+                        <div className="mt-4 bg-black rounded-lg overflow-hidden border border-gray-700">
+                          <p className="text-[11px] text-gray-500 px-3 pt-2">Aperçu :</p>
+                          <div className="overflow-hidden whitespace-nowrap py-2">
+                            <span className="inline-block text-white text-sm font-medium animate-pulse px-3">📢 {announcementText}</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* ═══════════ Global Discount ═══════════ */}
+                    <div className="mt-8 bg-gradient-to-r from-red-50 to-orange-50 p-6 rounded-xl border border-red-200">
+                      <div className="flex items-center justify-between mb-4">
+                        <div>
+                          <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">🏷️ Promotion Globale sur les Formations</h3>
+                          <p className="text-sm text-gray-500 mt-1">Appliquer une réduction sur toutes les formations affichées</p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <span className={`text-sm font-semibold ${discountActive ? 'text-emerald-600' : 'text-gray-400'}`}>{discountActive ? 'Actif' : 'Inactif'}</span>
+                            <div
+                              className={`relative w-12 h-6 rounded-full transition-colors ${discountActive ? 'bg-emerald-500' : 'bg-gray-300'}`}
+                              onClick={() => setDiscountActive(!discountActive)}
+                            >
+                              <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${discountActive ? 'translate-x-6' : 'translate-x-0.5'}`}></div>
+                            </div>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                        <div>
+                          <label className="block text-sm font-semibold text-gray-700 mb-2">Réduction (%)</label>
+                          <div className="flex items-center gap-3">
+                            <input
+                              type="range"
+                              min="0"
+                              max="80"
+                              step="5"
+                              value={discountPercentage}
+                              onChange={(e) => setDiscountPercentage(Number(e.target.value))}
+                              className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-red-500"
+                            />
+                            <span className="text-2xl font-black text-red-600 min-w-[60px] text-right">{discountPercentage}%</span>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-semibold text-gray-700 mb-2">Date d'expiration</label>
+                          <input
+                            type="date"
+                            className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                            value={discountExpiresAt}
+                            onChange={(e) => setDiscountExpiresAt(e.target.value)}
+                            min={new Date().toISOString().split('T')[0]}
+                          />
+                          <p className="text-[10px] text-gray-400 mt-1">Laissez vide pour pas de date limite</p>
+                        </div>
+
+                        <div className="flex items-end">
+                          <button
+                            className="w-full px-5 py-2.5 bg-gradient-to-r from-red-500 to-orange-500 text-white rounded-lg font-semibold hover:from-red-600 hover:to-orange-600 disabled:opacity-50 transition-all flex items-center justify-center gap-2 shadow-md"
+                            onClick={handleSaveDiscount}
+                            disabled={discountSaving}
+                          >
+                            {discountSaving ? (
+                              <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> Enregistrement...</>
+                            ) : (
+                              <>💾 Enregistrer</>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      {discountActive && discountPercentage > 0 && (
+                        <div className="bg-white rounded-lg p-4 border border-red-100 flex items-center gap-4">
+                          <div className="w-14 h-14 bg-gradient-to-br from-red-500 to-orange-500 rounded-xl flex items-center justify-center text-white text-xl font-black shadow-lg">
+                            -{discountPercentage}%
+                          </div>
+                          <div className="flex-1">
+                            <p className="text-sm font-semibold text-gray-800">Aperçu : Un prix de <span className="line-through text-gray-400">1000 DT</span> sera affiché à <span className="text-red-600 font-black">{(1000 * (1 - discountPercentage / 100)).toFixed(0)} DT</span></p>
+                            <p className="text-xs text-gray-500 mt-1">{discountExpiresAt ? `Expire le ${new Date(discountExpiresAt).toLocaleDateString('fr-FR')}` : 'Aucune date d\'expiration'}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* ═══════════ Hero Banners Management ═══════════ */}
+                    <div className="mt-8 bg-gradient-to-r from-indigo-50 to-purple-50 p-6 rounded-xl border border-indigo-100">
+                      <div className="flex items-center justify-between mb-5">
+                        <div>
+                          <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">🖼️ Bannières Hero (Simple Layout)</h3>
+                          <p className="text-sm text-gray-500 mt-1">Gérez les bannières du carrousel de la page d'accueil du layout Simple</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <button className="btn-secondary text-xs" onClick={fetchHeroBanners}>Actualiser</button>
+                          <button
+                            className="btn-primary text-xs"
+                            onClick={() => {
+                              setEditingBanner({ image_url: '', title: '', subtitle: '', button_text: '', button_link: '', sort_order: heroBanners.length, is_active: true });
+                              setShowBannerModal(true);
+                            }}
+                          >
+                            + Ajouter
+                          </button>
+                        </div>
+                      </div>
+
+                      {heroBanners.length === 0 ? (
+                        <div className="text-center py-8">
+                          <p className="text-gray-400 text-sm">Aucune bannière. Cliquez sur "Actualiser" pour charger ou "+ Ajouter" pour créer.</p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          {heroBanners.map((banner, idx) => (
+                            <div key={banner.id} className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+                              <div className="h-40 bg-gray-100 relative">
+                                {banner.image_url ? (
+                                  <img
+                                    src={banner.image_url.startsWith('http') ? banner.image_url : `${BASE_URL}${banner.image_url}`}
+                                    alt={banner.title}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-indigo-100 to-purple-100">
+                                    <span className="text-gray-400 text-xs">Pas d'image</span>
+                                  </div>
+                                )}
+                                <div className="absolute top-2 left-2">
+                                  <span className={`px-2 py-1 rounded-full text-[10px] font-bold ${banner.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                    {banner.is_active ? 'Active' : 'Inactive'}
+                                  </span>
+                                </div>
+                                <div className="absolute top-2 right-2">
+                                  <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-white/80 text-gray-600">
+                                    #{idx + 1}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="p-3">
+                                <p className="text-sm font-semibold text-gray-800 truncate">{banner.title || 'Sans titre'}</p>
+                                <p className="text-xs text-gray-500 truncate mt-1">{banner.subtitle || 'Pas de sous-titre'}</p>
+                                <div className="flex gap-2 mt-3">
+                                  <button
+                                    onClick={() => { setEditingBanner({ ...banner }); setShowBannerModal(true); }}
+                                    className="flex-1 py-1.5 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100"
+                                  >
+                                    Modifier
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteBanner(banner.id)}
+                                    className="py-1.5 px-3 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100"
+                                  >
+                                    🗑
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Banner Edit/Create Modal */}
+                    {showBannerModal && editingBanner && (
+                      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                        <div className="bg-white rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+                          <div className="flex justify-between items-center p-5 border-b">
+                            <h3 className="text-lg font-bold">{editingBanner.id ? 'Modifier la Bannière' : 'Nouvelle Bannière'}</h3>
+                            <button onClick={() => { setShowBannerModal(false); setEditingBanner(null); }} className="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+                          </div>
+                          <div className="p-5 space-y-4">
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">Image de la bannière</label>
+                              <div className="flex items-center gap-4">
+                                <input
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp"
+                                  onChange={handleBannerImageUpload}
+                                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+                                />
+                              </div>
+                              <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                                <p className="text-xs font-semibold text-blue-700 mb-1">📐 Recommandations :</p>
+                                <ul className="text-xs text-blue-600 space-y-0.5">
+                                  <li>• <strong>Dimensions :</strong> 1920 × 600 px (ratio 16:5)</li>
+                                  <li>• <strong>Formats :</strong> JPG, PNG ou WebP</li>
+                                  <li>• <strong>Taille max :</strong> 5 MB</li>
+                                </ul>
+                              </div>
+                              {editingBanner.image_url && (
+                                <img
+                                  src={editingBanner.image_url.startsWith('http') ? editingBanner.image_url : `${BASE_URL}${editingBanner.image_url}`}
+                                  alt="Preview"
+                                  className="mt-3 w-full h-32 object-cover rounded-lg border"
+                                />
+                              )}
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">Titre</label>
+                              <input
+                                type="text"
+                                className="input-field"
+                                value={editingBanner.title || ''}
+                                onChange={(e) => setEditingBanner({ ...editingBanner, title: e.target.value })}
+                                placeholder="Titre de la bannière"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">Sous-titre</label>
+                              <textarea
+                                rows={2}
+                                className="input-field"
+                                value={editingBanner.subtitle || ''}
+                                onChange={(e) => setEditingBanner({ ...editingBanner, subtitle: e.target.value })}
+                                placeholder="Description courte"
+                              />
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Texte du bouton</label>
+                                <input
+                                  type="text"
+                                  className="input-field"
+                                  value={editingBanner.button_text || ''}
+                                  onChange={(e) => setEditingBanner({ ...editingBanner, button_text: e.target.value })}
+                                  placeholder="Ex: En savoir plus"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Lien du bouton</label>
+                                <input
+                                  type="text"
+                                  className="input-field"
+                                  value={editingBanner.button_link || ''}
+                                  onChange={(e) => setEditingBanner({ ...editingBanner, button_link: e.target.value })}
+                                  placeholder="Ex: /formations"
+                                />
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Ordre d'affichage</label>
+                                <input
+                                  type="number"
+                                  className="input-field"
+                                  value={editingBanner.sort_order || 0}
+                                  onChange={(e) => setEditingBanner({ ...editingBanner, sort_order: parseInt(e.target.value) || 0 })}
+                                  min="0"
+                                />
+                              </div>
+                              <div className="flex items-end">
+                                <label className="flex items-center gap-2 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={editingBanner.is_active !== false}
+                                    onChange={(e) => setEditingBanner({ ...editingBanner, is_active: e.target.checked })}
+                                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                  />
+                                  <span className="text-sm font-medium text-gray-700">Bannière active</span>
+                                </label>
+                              </div>
+                            </div>
+                            <div className="flex justify-end gap-3 pt-3 border-t">
+                              <button
+                                onClick={() => { setShowBannerModal(false); setEditingBanner(null); }}
+                                className="btn-secondary"
+                              >
+                                Annuler
+                              </button>
+                              <button
+                                onClick={handleSaveBanner}
+                                disabled={loading}
+                                className="btn-primary"
+                              >
+                                {loading ? 'Enregistrement...' : 'Enregistrer'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* ═══════════ Homepage Events Management ═══════════ */}
+                    <div className="mt-8 bg-gradient-to-r from-amber-50 to-orange-50 p-6 rounded-xl border border-amber-100">
+                      <div className="flex items-center justify-between mb-5">
+                        <div>
+                          <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">🎉 Événements (Page d'Accueil Classic)</h3>
+                          <p className="text-sm text-gray-500 mt-1">Gérez les événements affichés sur la page d'accueil (promotions, tirages, annonces...)</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <button className="btn-secondary text-xs" onClick={fetchHomeEvents}>Actualiser</button>
+                          <button
+                            className="btn-primary text-xs"
+                            onClick={() => {
+                              setEditingEvent({
+                                title: '', label: '', description: '', event_type: 'announcement',
+                                button_text: '', button_link: '', badge_text: '', badge_color: '#6366f1',
+                                start_date: '', end_date: '', is_active: true, sort_order: homeEvents.length
+                              });
+                              setShowEventModal(true);
+                            }}
+                          >
+                            + Ajouter
+                          </button>
+                        </div>
+                      </div>
+
+                      {homeEvents.length === 0 ? (
+                        <div className="text-center py-8">
+                          <p className="text-gray-400 text-sm">Aucun événement. Cliquez sur "+ Ajouter" pour créer un événement.</p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-4">
+                          {homeEvents.map((evt) => (
+                            <div key={evt.id} className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow p-4">
+                              <div className="flex items-start justify-between">
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2 mb-2">
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${evt.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                      {evt.is_active ? 'Actif' : 'Inactif'}
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600">
+                                      {evt.event_type === 'promo' ? '🏷️ Promo' : evt.event_type === 'giveaway' ? '🎁 Tirage' : '📢 Annonce'}
+                                    </span>
+                                    {evt.label && (
+                                      <span className="text-xs text-gray-500 italic">{evt.label}</span>
+                                    )}
+                                  </div>
+                                  <p className="text-sm font-semibold text-gray-800">{evt.title || 'Sans titre'}</p>
+                                  <p className="text-xs text-gray-500 mt-1 line-clamp-2">{evt.description || 'Pas de description'}</p>
+                                  {evt.end_date && (
+                                    <p className="text-xs text-gray-400 mt-2">⏰ Fin: {new Date(evt.end_date).toLocaleString('fr-FR')}</p>
+                                  )}
+                                </div>
+                                <div className="flex gap-2 ml-4">
+                                  <button
+                                    onClick={() => { setEditingEvent({ ...evt, start_date: evt.start_date ? new Date(evt.start_date).toISOString().slice(0,16) : '', end_date: evt.end_date ? new Date(evt.end_date).toISOString().slice(0,16) : '' }); setShowEventModal(true); }}
+                                    className="py-1.5 px-3 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100"
+                                  >
+                                    Modifier
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteEvent(evt.id)}
+                                    className="py-1.5 px-3 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100"
+                                  >
+                                    🗑
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Event Edit/Create Modal */}
+                    {showEventModal && editingEvent && (
+                      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                        <div className="bg-white rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+                          <div className="flex justify-between items-center p-5 border-b">
+                            <h3 className="text-lg font-bold">{editingEvent.id ? 'Modifier l\'Événement' : 'Nouvel Événement'}</h3>
+                            <button onClick={() => { setShowEventModal(false); setEditingEvent(null); }} className="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+                          </div>
+                          <div className="p-5 space-y-4">
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">Titre *</label>
+                              <input
+                                type="text"
+                                className="input-field"
+                                value={editingEvent.title || ''}
+                                onChange={(e) => setEditingEvent({ ...editingEvent, title: e.target.value })}
+                                placeholder="Ex: Le Grand Tirage de Lancement !"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">Label (badge en haut)</label>
+                              <input
+                                type="text"
+                                className="input-field"
+                                value={editingEvent.label || ''}
+                                onChange={(e) => setEditingEvent({ ...editingEvent, label: e.target.value })}
+                                placeholder="Ex: Événement exclusif de lancement"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                              <textarea
+                                rows={3}
+                                className="input-field"
+                                value={editingEvent.description || ''}
+                                onChange={(e) => setEditingEvent({ ...editingEvent, description: e.target.value })}
+                                placeholder="Ex: Pour célébrer l'ouverture, nous offrons 500 points gratuits..."
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">Type d'événement</label>
+                              <select
+                                className="input-field"
+                                value={editingEvent.event_type || 'announcement'}
+                                onChange={(e) => setEditingEvent({ ...editingEvent, event_type: e.target.value })}
+                              >
+                                <option value="announcement">📢 Annonce</option>
+                                <option value="promo">🏷️ Promotion</option>
+                                <option value="giveaway">🎁 Tirage / Giveaway</option>
+                              </select>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Texte du bouton CTA</label>
+                                <input
+                                  type="text"
+                                  className="input-field"
+                                  value={editingEvent.button_text || ''}
+                                  onChange={(e) => setEditingEvent({ ...editingEvent, button_text: e.target.value })}
+                                  placeholder="Ex: Créer un compte et participer"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Lien du bouton</label>
+                                <input
+                                  type="text"
+                                  className="input-field"
+                                  value={editingEvent.button_link || ''}
+                                  onChange={(e) => setEditingEvent({ ...editingEvent, button_link: e.target.value })}
+                                  placeholder="Ex: /register"
+                                />
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Texte de la carte CTA</label>
+                                <input
+                                  type="text"
+                                  className="input-field"
+                                  value={editingEvent.badge_text || ''}
+                                  onChange={(e) => setEditingEvent({ ...editingEvent, badge_text: e.target.value })}
+                                  placeholder="Ex: Créez un compte gratuit maintenant..."
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Couleur du badge</label>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="color"
+                                    value={editingEvent.badge_color || '#6366f1'}
+                                    onChange={(e) => setEditingEvent({ ...editingEvent, badge_color: e.target.value })}
+                                    className="w-10 h-10 rounded border cursor-pointer"
+                                  />
+                                  <input
+                                    type="text"
+                                    className="input-field flex-1"
+                                    value={editingEvent.badge_color || '#6366f1'}
+                                    onChange={(e) => setEditingEvent({ ...editingEvent, badge_color: e.target.value })}
+                                    placeholder="#6366f1"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Date de début</label>
+                                <input
+                                  type="datetime-local"
+                                  className="input-field"
+                                  value={editingEvent.start_date || ''}
+                                  onChange={(e) => setEditingEvent({ ...editingEvent, start_date: e.target.value })}
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Date de fin (countdown)</label>
+                                <input
+                                  type="datetime-local"
+                                  className="input-field"
+                                  value={editingEvent.end_date || ''}
+                                  onChange={(e) => setEditingEvent({ ...editingEvent, end_date: e.target.value })}
+                                />
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Ordre d'affichage</label>
+                                <input
+                                  type="number"
+                                  className="input-field"
+                                  value={editingEvent.sort_order || 0}
+                                  onChange={(e) => setEditingEvent({ ...editingEvent, sort_order: parseInt(e.target.value) || 0 })}
+                                  min="0"
+                                />
+                              </div>
+                              <div className="flex items-end">
+                                <label className="flex items-center gap-2 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={editingEvent.is_active !== false}
+                                    onChange={(e) => setEditingEvent({ ...editingEvent, is_active: e.target.checked })}
+                                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                  />
+                                  <span className="text-sm font-medium text-gray-700">Événement actif</span>
+                                </label>
+                              </div>
+                            </div>
+                            <div className="flex justify-end gap-3 pt-3 border-t">
+                              <button
+                                onClick={() => { setShowEventModal(false); setEditingEvent(null); }}
+                                className="btn-secondary"
+                              >
+                                Annuler
+                              </button>
+                              <button
+                                onClick={handleSaveEvent}
+                                disabled={loading}
+                                className="btn-primary"
+                              >
+                                {loading ? 'Enregistrement...' : 'Enregistrer'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* ═══════════ Social Media Links Management ═══════════ */}
+                    <div className="mt-8 rounded-2xl overflow-hidden border border-gray-200" style={{ background: 'linear-gradient(135deg, #eff6ff 0%, #eef2ff 100%)' }}>
+                      <div className="p-5">
+                        <div className="flex items-center justify-between mb-5">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #3b82f6, #6366f1)' }}>
+                              <span className="text-lg">🔗</span>
+                            </div>
+                            <div>
+                              <h3 className="text-base font-bold text-gray-800">Réseaux Sociaux</h3>
+                              <p className="text-xs text-gray-500">Gérez les liens affichés sur la barre latérale du site</p>
+                            </div>
+                          </div>
+                          <button
+                            onClick={handleSaveSocialLinks}
+                            disabled={socialLinksSaving}
+                            className="py-2 px-5 text-sm font-semibold text-white rounded-xl transition-all hover:shadow-lg"
+                            style={{ background: 'linear-gradient(135deg, #3b82f6, #6366f1)' }}
+                          >
+                            {socialLinksSaving ? 'Enregistrement...' : '💾 Enregistrer'}
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {[
+                            { key: 'facebook', label: 'Facebook', icon: '📘', color: '#1877F2', placeholder: 'https://www.facebook.com/...' },
+                            { key: 'x', label: 'X (Twitter)', icon: '🅧', color: '#000000', placeholder: 'https://x.com/...' },
+                            { key: 'linkedin', label: 'LinkedIn', icon: '💼', color: '#0A66C2', placeholder: 'https://www.linkedin.com/company/...' },
+                            { key: 'youtube', label: 'YouTube', icon: '📺', color: '#FF0000', placeholder: 'https://www.youtube.com/@...' },
+                            { key: 'instagram', label: 'Instagram', icon: '📷', color: '#E4405F', placeholder: 'https://www.instagram.com/...' },
+                          ].map(s => (
+                            <div key={s.key} className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+                              <div className="flex items-center gap-2 mb-2">
+                                <div className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-sm font-bold" style={{ backgroundColor: s.color }}>
+                                  {s.icon}
+                                </div>
+                                <label className="text-sm font-semibold text-gray-700">{s.label}</label>
+                              </div>
+                              <input
+                                type="url"
+                                className="input-field text-sm"
+                                value={socialLinks[s.key] || ''}
+                                onChange={(e) => setSocialLinks(prev => ({ ...prev, [s.key]: e.target.value }))}
+                                placeholder={s.placeholder}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
 
                     {loading ? (
                       <div className="text-center py-12">Chargement...</div>
@@ -2188,6 +3140,320 @@ const AdminDashboard = () => {
                 </div>
               )}
 
+              {/* Email & Notification Tracking Tab */}
+              {activeTab === 'tracking' && (
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold">📬 Suivi des Emails & Notifications</h2>
+                    <button className="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm hover:bg-slate-700" onClick={() => { fetchEmailLogs(); fetchNotifLogs(); fetchEmailSchedule(); }}>🔄 Actualiser</button>
+                  </div>
+
+                  {/* Sub-tabs */}
+                  <div className="flex gap-2 mb-6">
+                    <button
+                      onClick={() => setTrackingSubTab('emails')}
+                      className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all ${trackingSubTab === 'emails' ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+                    >✉️ Emails envoyés</button>
+                    <button
+                      onClick={() => setTrackingSubTab('notifications')}
+                      className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all ${trackingSubTab === 'notifications' ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-md' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+                    >🔔 Notifications</button>
+                    <button
+                      onClick={() => { setTrackingSubTab('schedule'); fetchEmailSchedule(); }}
+                      className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all ${trackingSubTab === 'schedule' ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+                    >📅 Planification</button>
+                  </div>
+
+                  {/* ===== EMAILS SUB-TAB ===== */}
+                  {trackingSubTab === 'emails' && (
+                    <div>
+                      {/* Stats */}
+                      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-6">
+                        {[
+                          { label: 'Total', value: emailLogsStats.total_emails || 0, color: 'bg-blue-50 text-blue-700 border-blue-200' },
+                          { label: 'Profil', value: emailLogsStats.profile_emails || 0, color: 'bg-orange-50 text-orange-700 border-orange-200' },
+                          { label: 'Missions', value: emailLogsStats.mission_emails || 0, color: 'bg-green-50 text-green-700 border-green-200' },
+                          { label: 'Formations', value: emailLogsStats.formation_emails || 0, color: 'bg-purple-50 text-purple-700 border-purple-200' },
+                          { label: 'Formateurs', value: emailLogsStats.trainer_emails || 0, color: 'bg-pink-50 text-pink-700 border-pink-200' },
+                          { label: '24h', value: emailLogsStats.last_24h || 0, color: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
+                          { label: '7 jours', value: emailLogsStats.last_7d || 0, color: 'bg-indigo-50 text-indigo-700 border-indigo-200' }
+                        ].map((s, i) => (
+                          <div key={i} className={`${s.color} border rounded-xl p-3 text-center`}>
+                            <div className="text-2xl font-bold">{s.value}</div>
+                            <div className="text-xs mt-1">{s.label}</div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Filters */}
+                      <div className="flex gap-3 mb-4 flex-wrap">
+                        <input
+                          type="text"
+                          placeholder="🔍 Rechercher par email/nom..."
+                          value={emailLogsSearch}
+                          onChange={e => setEmailLogsSearch(e.target.value)}
+                          className="flex-1 min-w-[200px] border border-gray-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                        />
+                        <select value={emailLogsType} onChange={e => setEmailLogsType(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                          <option value="">Tous les types</option>
+                          <option value="profile_incomplete">⚠️ Profil incomplet</option>
+                          <option value="new_missions">🚀 Missions</option>
+                          <option value="new_formations">📚 Formations</option>
+                          <option value="new_trainers">👥 Formateurs</option>
+                        </select>
+                      </div>
+
+                      {/* Table */}
+                      <div className="overflow-x-auto rounded-xl border border-gray-200">
+                        <table className="w-full text-sm">
+                          <thead className="bg-slate-50">
+                            <tr>
+                              <th className="text-left p-3 font-semibold text-slate-600">Destinataire</th>
+                              <th className="text-left p-3 font-semibold text-slate-600">Email</th>
+                              <th className="text-left p-3 font-semibold text-slate-600">Rôle</th>
+                              <th className="text-left p-3 font-semibold text-slate-600">Type</th>
+                              <th className="text-left p-3 font-semibold text-slate-600">Date d'envoi</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {emailLogs.length === 0 ? (
+                              <tr><td colSpan="5" className="text-center py-10 text-slate-400">Aucun email envoyé pour le moment</td></tr>
+                            ) : emailLogs.map(log => (
+                              <tr key={log.id} className="border-t border-gray-100 hover:bg-blue-50/30 transition-colors">
+                                <td className="p-3 font-medium text-slate-800">{log.first_name || ''} {log.last_name || ''}</td>
+                                <td className="p-3 text-slate-600">{log.email}</td>
+                                <td className="p-3">
+                                  <span className={`px-2 py-0.5 rounded text-xs font-semibold ${
+                                    log.role === 'trainer' ? 'bg-green-100 text-green-700' :
+                                    log.role === 'company' ? 'bg-blue-100 text-blue-700' :
+                                    log.role === 'student' ? 'bg-purple-100 text-purple-700' :
+                                    'bg-gray-100 text-gray-700'
+                                  }`}>{log.role}</span>
+                                </td>
+                                <td className="p-3">
+                                  <span className={`px-2 py-0.5 rounded text-xs font-semibold ${
+                                    log.reminder_type === 'profile_incomplete' ? 'bg-orange-100 text-orange-700' :
+                                    log.reminder_type === 'new_missions' ? 'bg-green-100 text-green-700' :
+                                    log.reminder_type === 'new_formations' ? 'bg-purple-100 text-purple-700' :
+                                    log.reminder_type === 'new_trainers' ? 'bg-pink-100 text-pink-700' :
+                                    'bg-gray-100 text-gray-600'
+                                  }`}>
+                                    {log.reminder_type === 'profile_incomplete' ? '⚠️ Profil' :
+                                     log.reminder_type === 'new_missions' ? '🚀 Missions' :
+                                     log.reminder_type === 'new_formations' ? '📚 Formations' :
+                                     log.reminder_type === 'new_trainers' ? '👥 Formateurs' :
+                                     log.reminder_type}
+                                  </span>
+                                </td>
+                                <td className="p-3 text-slate-500 text-xs">{new Date(log.sent_at).toLocaleString('fr-FR')}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Pagination */}
+                      {emailLogsTotalPages > 1 && (
+                        <div className="flex justify-center gap-2 mt-4">
+                          <button disabled={emailLogsPage <= 1} onClick={() => fetchEmailLogs(emailLogsPage - 1)} className="px-3 py-1.5 rounded-lg text-sm bg-slate-100 hover:bg-slate-200 disabled:opacity-40">← Préc.</button>
+                          <span className="px-3 py-1.5 text-sm text-slate-600">Page {emailLogsPage} / {emailLogsTotalPages}</span>
+                          <button disabled={emailLogsPage >= emailLogsTotalPages} onClick={() => fetchEmailLogs(emailLogsPage + 1)} className="px-3 py-1.5 rounded-lg text-sm bg-slate-100 hover:bg-slate-200 disabled:opacity-40">Suiv. →</button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ===== NOTIFICATIONS SUB-TAB ===== */}
+                  {trackingSubTab === 'notifications' && (
+                    <div>
+                      {/* Stats */}
+                      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 mb-6">
+                        {[
+                          { label: 'Total', value: notifLogsStats.total_notifications || 0, color: 'bg-purple-50 text-purple-700 border-purple-200' },
+                          { label: 'Lues', value: notifLogsStats.read_count || 0, color: 'bg-green-50 text-green-700 border-green-200' },
+                          { label: 'Non lues', value: notifLogsStats.unread_count || 0, color: 'bg-red-50 text-red-700 border-red-200' },
+                          { label: '24h', value: notifLogsStats.last_24h || 0, color: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
+                          { label: '7 jours', value: notifLogsStats.last_7d || 0, color: 'bg-indigo-50 text-indigo-700 border-indigo-200' }
+                        ].map((s, i) => (
+                          <div key={i} className={`${s.color} border rounded-xl p-3 text-center`}>
+                            <div className="text-2xl font-bold">{s.value}</div>
+                            <div className="text-xs mt-1">{s.label}</div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Filters */}
+                      <div className="flex gap-3 mb-4 flex-wrap">
+                        <input
+                          type="text"
+                          placeholder="🔍 Rechercher par email/nom/titre..."
+                          value={notifLogsSearch}
+                          onChange={e => setNotifLogsSearch(e.target.value)}
+                          className="flex-1 min-w-[200px] border border-gray-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                        />
+                        <select value={notifLogsType} onChange={e => setNotifLogsType(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                          <option value="">Tous les types</option>
+                          <option value="profile_incomplete">⚠️ Profil incomplet</option>
+                          <option value="new_missions">🚀 Missions</option>
+                          <option value="new_formations">📚 Formations</option>
+                          <option value="new_trainers">👥 Formateurs</option>
+                          <option value="collaboration_request">🤝 Collaboration</option>
+                          <option value="new_message">💬 Message</option>
+                          <option value="plan_activated">✅ Plan activé</option>
+                          <option value="credits_added">💰 Crédits</option>
+                        </select>
+                      </div>
+
+                      {/* Table */}
+                      <div className="overflow-x-auto rounded-xl border border-gray-200">
+                        <table className="w-full text-sm">
+                          <thead className="bg-slate-50">
+                            <tr>
+                              <th className="text-left p-3 font-semibold text-slate-600">Destinataire</th>
+                              <th className="text-left p-3 font-semibold text-slate-600">Rôle</th>
+                              <th className="text-left p-3 font-semibold text-slate-600">Type</th>
+                              <th className="text-left p-3 font-semibold text-slate-600">Titre</th>
+                              <th className="text-left p-3 font-semibold text-slate-600">Statut</th>
+                              <th className="text-left p-3 font-semibold text-slate-600">Date</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {notifLogs.length === 0 ? (
+                              <tr><td colSpan="6" className="text-center py-10 text-slate-400">Aucune notification pour le moment</td></tr>
+                            ) : notifLogs.map(log => (
+                              <tr key={log.id} className="border-t border-gray-100 hover:bg-purple-50/30 transition-colors">
+                                <td className="p-3">
+                                  <div className="font-medium text-slate-800">{log.first_name || ''} {log.last_name || ''}</div>
+                                  <div className="text-xs text-slate-400">{log.email}</div>
+                                </td>
+                                <td className="p-3">
+                                  <span className={`px-2 py-0.5 rounded text-xs font-semibold ${
+                                    log.role === 'trainer' ? 'bg-green-100 text-green-700' :
+                                    log.role === 'company' ? 'bg-blue-100 text-blue-700' :
+                                    log.role === 'student' ? 'bg-purple-100 text-purple-700' :
+                                    'bg-gray-100 text-gray-700'
+                                  }`}>{log.role}</span>
+                                </td>
+                                <td className="p-3">
+                                  <span className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-600">{log.type}</span>
+                                </td>
+                                <td className="p-3 text-slate-700 max-w-xs truncate" title={log.title}>{log.title}</td>
+                                <td className="p-3">
+                                  {log.read ? (
+                                    <span className="px-2 py-0.5 rounded text-xs font-semibold bg-green-100 text-green-700">✅ Lue</span>
+                                  ) : (
+                                    <span className="px-2 py-0.5 rounded text-xs font-semibold bg-yellow-100 text-yellow-700">⏳ Non lue</span>
+                                  )}
+                                </td>
+                                <td className="p-3 text-slate-500 text-xs whitespace-nowrap">{new Date(log.created_at).toLocaleString('fr-FR')}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Pagination */}
+                      {notifLogsTotalPages > 1 && (
+                        <div className="flex justify-center gap-2 mt-4">
+                          <button disabled={notifLogsPage <= 1} onClick={() => fetchNotifLogs(notifLogsPage - 1)} className="px-3 py-1.5 rounded-lg text-sm bg-slate-100 hover:bg-slate-200 disabled:opacity-40">← Préc.</button>
+                          <span className="px-3 py-1.5 text-sm text-slate-600">Page {notifLogsPage} / {notifLogsTotalPages}</span>
+                          <button disabled={notifLogsPage >= notifLogsTotalPages} onClick={() => fetchNotifLogs(notifLogsPage + 1)} className="px-3 py-1.5 rounded-lg text-sm bg-slate-100 hover:bg-slate-200 disabled:opacity-40">Suiv. →</button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ===== SCHEDULE SUB-TAB ===== */}
+                  {trackingSubTab === 'schedule' && (
+                    <div>
+                      <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4 mb-6">
+                        <p className="text-sm text-blue-800">
+                          <strong>📅 Planification automatique</strong> — Ci-dessous le planning des prochains envois.
+                          Chaque job s'exécute quotidiennement à l'heure indiquée (fuseau Africa/Tunis). Les utilisateurs sont soumis à un délai de refroidissement pour éviter les doublons.
+                        </p>
+                      </div>
+
+                      {emailSchedule.length === 0 ? (
+                        <div className="text-center py-16 text-slate-400">Chargement du planning...</div>
+                      ) : emailSchedule.map((job, idx) => (
+                        <div key={job.type} className="mb-6 border border-gray-200 rounded-xl overflow-hidden">
+                          {/* Job header */}
+                          <div className={`px-5 py-4 flex flex-wrap items-center justify-between gap-3 ${
+                            idx === 0 ? 'bg-orange-50' : idx === 1 ? 'bg-green-50' : idx === 2 ? 'bg-purple-50' : 'bg-pink-50'
+                          }`}>
+                            <div>
+                              <h3 className="font-bold text-slate-800 text-base">{job.label}</h3>
+                              <div className="flex flex-wrap gap-3 mt-1 text-xs text-slate-500">
+                                <span>⏰ Heure: <strong>{job.schedule_time}</strong></span>
+                                <span>🔄 Cooldown: <strong>{job.cooldown_days} jours</strong></span>
+                                {job.data_available === false && (
+                                  <span className="text-red-500 font-semibold">⚠️ Pas de données disponibles</span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="text-xs text-slate-500">Prochain envoi</div>
+                              <div className="text-sm font-bold text-slate-800">
+                                {new Date(job.next_run).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                              <div className={`mt-1 inline-block px-3 py-0.5 rounded-full text-xs font-bold ${
+                                job.recipients_count > 0 ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500'
+                              }`}>
+                                {job.recipients_count} destinataire{job.recipients_count !== 1 ? 's' : ''}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Recipients table */}
+                          {job.recipients && job.recipients.length > 0 ? (
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-sm">
+                                <thead className="bg-slate-50">
+                                  <tr>
+                                    <th className="text-left p-3 font-semibold text-slate-600">Utilisateur</th>
+                                    <th className="text-left p-3 font-semibold text-slate-600">Email</th>
+                                    <th className="text-left p-3 font-semibold text-slate-600">Rôle</th>
+                                    <th className="text-left p-3 font-semibold text-slate-600">Dernier envoi</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {job.recipients.map((r, rIdx) => (
+                                    <tr key={rIdx} className="border-t border-gray-100 hover:bg-slate-50/50">
+                                      <td className="p-3 font-medium text-slate-800">{r.first_name || ''} {r.last_name || ''} {r.company_name ? `(${r.company_name})` : ''}</td>
+                                      <td className="p-3 text-slate-600">{r.email}</td>
+                                      <td className="p-3">
+                                        <span className={`px-2 py-0.5 rounded text-xs font-semibold ${
+                                          r.role === 'trainer' ? 'bg-green-100 text-green-700' :
+                                          r.role === 'company' ? 'bg-blue-100 text-blue-700' :
+                                          r.role === 'student' ? 'bg-purple-100 text-purple-700' :
+                                          'bg-gray-100 text-gray-700'
+                                        }`}>{r.role}</span>
+                                      </td>
+                                      <td className="p-3 text-xs text-slate-500">
+                                        {r.last_sent ? new Date(r.last_sent).toLocaleString('fr-FR') : '—  Jamais'}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                              {job.recipients_count > 30 && (
+                                <div className="text-center py-2 text-xs text-slate-400 bg-slate-50">
+                                  ...et {job.recipients_count - 30} autre(s) destinataire(s)
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-center py-8 text-slate-400 text-sm">
+                              {job.data_available === false ? 'Aucune donnée disponible pour cet envoi' : 'Aucun destinataire éligible — tous sont en période de refroidissement'}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
             </div>
           </div>
         </div>
@@ -2245,6 +3511,9 @@ const TrainingFormModal = ({ training, categories, trainers, onClose, onSuccess 
   });
 
   const [loading, setLoading] = useState(false);
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiAutoFilling, setAiAutoFilling] = useState(false);
   const toast = useToast();
 
   const handleImageUpload = (e) => {
@@ -2264,6 +3533,71 @@ const TrainingFormModal = ({ training, categories, trainers, onClose, onSuccess 
         setFormData(prev => ({ ...prev, image_url: base64 }));
       };
       reader.readAsDataURL(file);
+    }
+  };
+
+  const handleAiGenerate = async () => {
+    if (!formData.title) return;
+    setAiGenerating(true);
+    setAiError('');
+    try {
+      const selectedCategory = categories.find(c => String(c.id) === String(formData.category_id));
+      const response = await api.post('/trainings/generate-image', {
+        title: formData.title,
+        description: formData.description || '',
+        category: selectedCategory?.name || '',
+        level: formData.level || '',
+      });
+      if (response.data?.image_data) {
+        setFormData(prev => ({ ...prev, image_url: response.data.image_data }));
+        toast.show('🎨 Image générée avec succès par IA !', 'success');
+      } else {
+        setAiError("L'IA n'a pas retourné d'image. Réessayez.");
+      }
+    } catch (error) {
+      console.error('AI generation error:', error);
+      setAiError(error.response?.data?.error || "Erreur lors de la génération.");
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
+  const handleAiAutoFill = async () => {
+    if (!formData.title) return;
+    setAiAutoFilling(true);
+    setAiError('');
+    try {
+      const response = await api.post('/trainings/ai-autofill', {
+        title: formData.title,
+        categories: categories,
+      });
+      if (response.data?.data) {
+        const ai = response.data.data;
+        const matchedCategory = categories.find(c =>
+          c.name.toLowerCase() === (ai.category_name || '').toLowerCase()
+        );
+        setFormData(prev => ({
+          ...prev,
+          description: ai.description || prev.description,
+          category_id: matchedCategory ? matchedCategory.id : prev.category_id,
+          level: ai.level || prev.level,
+          duration_days: ai.duration_days || prev.duration_days,
+          duration_hours: ai.duration_hours || prev.duration_hours,
+          hours_per_day: ai.duration_hours && ai.duration_days ? Math.round(ai.duration_hours / ai.duration_days) : prev.hours_per_day,
+          price: ai.price || prev.price,
+          price_per_day: ai.price_per_day || prev.price_per_day,
+          objectives: ai.objectives || prev.objectives,
+          methodology: ai.methodology || prev.methodology,
+        }));
+        toast.show('🤖 Formulaire rempli automatiquement par IA !', 'success');
+      } else {
+        setAiError("L'IA n'a pas pu remplir le formulaire. Réessayez.");
+      }
+    } catch (error) {
+      console.error('AI auto-fill error:', error);
+      setAiError(error.response?.data?.error || "Erreur lors du remplissage automatique.");
+    } finally {
+      setAiAutoFilling(false);
     }
   };
 
@@ -2333,18 +3667,60 @@ const TrainingFormModal = ({ training, categories, trainers, onClose, onSuccess 
                 </div>
               )}
             </div>
-            <p className="text-xs text-gray-500 mt-1">JPG, PNG (Max 500KB). L'image sera optimisée automatiquement.</p>
+            <p className="text-xs text-gray-500 mt-1">JPG, PNG (Max 500KB). Dimensions recommandées : <strong>1024 × 576 px</strong> (16:9)</p>
+            <div className="mt-3 pt-3 border-t border-gray-100">
+              <p className="text-xs text-gray-400 mb-2">✨ Ou générer automatiquement avec l'IA</p>
+              <button
+                type="button"
+                onClick={handleAiGenerate}
+                disabled={aiGenerating || !formData.title}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-300 ${
+                  aiGenerating
+                    ? 'bg-blue-50 text-blue-400 cursor-wait'
+                    : !formData.title
+                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                    : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-700 hover:to-indigo-700 shadow-sm hover:shadow-md'
+                }`}
+              >
+                {aiGenerating ? (
+                  <><div className="w-4 h-4 border-2 border-blue-300 border-t-blue-600 rounded-full animate-spin"></div> Génération en cours...</>
+                ) : (
+                  <>🎨 Générer avec l'IA</>
+                )}
+              </button>
+              {!formData.title && <p className="text-[10px] text-amber-500 mt-1">⚠️ Saisissez d'abord le titre</p>}
+              {aiError && <p className="text-xs text-red-500 mt-1.5 bg-red-50 px-3 py-1.5 rounded">❌ {aiError}</p>}
+              <p className="text-[11px] text-gray-400 mt-2 italic leading-relaxed">💡 Note : L'IA ne donne pas toujours un résultat optimal. N'hésitez pas à utiliser votre propre design si possible.</p>
+            </div>
           </div>
 
           <div>
             <label className="block text-sm font-medium mb-2">Titre *</label>
-            <input
-              type="text"
-              required
-              className="input-field"
-              value={formData.title}
-              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-            />
+            <div className="flex gap-2">
+              <input
+                type="text"
+                required
+                className="input-field flex-1"
+                value={formData.title}
+                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+              />
+              <button
+                type="button"
+                onClick={handleAiAutoFill}
+                disabled={!formData.title || aiAutoFilling}
+                className="px-3 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-lg font-medium text-xs hover:from-emerald-600 hover:to-teal-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow-md flex items-center gap-1.5 whitespace-nowrap"
+                title="Remplir automatiquement tous les champs avec l'IA"
+              >
+                {aiAutoFilling ? (
+                  <><div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> Remplissage...</>
+                ) : (
+                  <>🤖 Remplir avec l'IA</>
+                )}
+              </button>
+            </div>
+            {formData.title && !aiAutoFilling && (
+              <p className="text-[10px] text-teal-600 mt-1 italic">💡 Cliquez sur "Remplir avec l'IA" pour auto-compléter tous les champs</p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-4">

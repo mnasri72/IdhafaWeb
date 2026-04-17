@@ -642,7 +642,7 @@ const CompanyProfile = () => {
                         </div>
                         <div className="flex items-center justify-between text-sm mb-3">
                           <span className="text-yellow-500">{'⭐'.repeat(Math.round(trainer.rating || 0))}</span>
-                          <span className="text-gray-600">{trainer.hourly_rate || '—'} DT/h</span>
+                          <span className="text-gray-600">{trainer.hourly_rate || '-'} DT/h</span>
                         </div>
                         <button
                           onClick={() => openTrainerProfile(trainer.id)}

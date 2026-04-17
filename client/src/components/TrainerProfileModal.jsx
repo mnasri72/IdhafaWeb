@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api, { trainersAPI, BASE_URL } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useLayout } from '../context/LayoutContext';
 import { useToast } from './ToastContext';
 import ProjectDetailModal from './ProjectDetailModal';
+import ShareProfileModal from './ShareProfileModal';
 
 // Reusable Privacy Lock Overlay Component
 const PrivacyLockOverlay = ({ title, message }) => (
@@ -21,7 +24,10 @@ const PrivacyLockOverlay = ({ title, message }) => (
 
 const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySettings = {} }) => {
   const { user } = useAuth();
+  const { layoutType } = useLayout();
+  const isClassic = layoutType === 'classic';
   const toast = useToast();
+  const navigate = useNavigate();
   const [showInviteForm, setShowInviteForm] = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [inviteMessage, setInviteMessage] = useState('');
@@ -30,6 +36,7 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
   const [currentReviews, setCurrentReviews] = useState(reviews || []);
   const [trainerData, setTrainerData] = useState(trainer);
   const [isClosing, setIsClosing] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   // Fetch portfolio projects when trainer changes or modal opens
   useEffect(() => {
@@ -222,94 +229,98 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
     }
   };
 
+  const calculateCompletion = () => {
+    let percentage = 0;
+    if (trainerData.photo_url) percentage += 20;
+    if (trainerData.bio && trainerData.bio.trim() !== '') percentage += 10;
+    if (trainerData.domaine && trainerData.specialties?.length > 0) percentage += 20;
+    if (trainerData.phone && trainerData.city) percentage += 20;
+    if (trainerData.hourly_rate && trainerData.availability_status) percentage += 10;
+    if (documents?.length > 0) percentage += 20;
+    if (percentage > 100) return 100;
+    return percentage;
+  };
+
   if (!trainerData) return null;
 
   return (
     <>
       {/* Backdrop with Blur */}
       <div
-        className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-all duration-300 z-[60] ${isClosing ? 'opacity-0' : 'opacity-100'}`}
+        className={`fixed inset-0 transition-all duration-300 z-[60] ${isClosing ? 'opacity-0' : (isClassic ? 'opacity-50' : 'opacity-100 backdrop-blur-sm')} ${isClassic ? 'bg-gray-900' : 'bg-slate-900/60'}`}
         onClick={handleClose}
+      />
+
+      <ShareProfileModal 
+        isOpen={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        profileUrl={`${window.location.origin}${isClassic ? '/classic' : ''}/formateurs?id=${trainerData.id}`}
+        trainerName={`${trainerData.first_name} ${trainerData.last_name}`}
       />
 
       {/* Modal Container */}
       <div
         className={`fixed inset-0 flex items-center justify-center z-[70] p-4 pointer-events-none transition-all duration-300 ${isClosing ? 'opacity-0 scale-95' : 'opacity-100 scale-100'}`}
       >
-        <div className="pointer-events-auto bg-white rounded-3xl max-w-5xl w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col ring-1 ring-black/5">
+        <div className={`pointer-events-auto bg-white max-h-[90vh] overflow-hidden flex flex-col ${isClassic ? 'rounded-xl max-w-4xl shadow-xl ring-1 ring-gray-200 w-full' : 'rounded-3xl max-w-5xl shadow-2xl ring-1 ring-black/5 w-full'}`}>
 
           {/* Hero Header Banner */}
-          <div className="relative h-64 bg-gradient-to-br from-violet-600 via-indigo-600 to-purple-700 shrink-0">
-            {/* Abstract Background Pattern */}
-            <div className="absolute inset-0 opacity-20" style={{
-              backgroundImage: 'radial-gradient(circle at 20% 150%, rgba(255,255,255,0.5) 0%, transparent 50%), radial-gradient(circle at 80% -50%, rgba(255,255,255,0.3) 0%, transparent 50%)'
-            }}></div>
-
-            {/* Background Image with Overlay */}
-            {(privacySettings.showPhoto !== false && trainerData.photo_url) && (
-              <div
-                className="absolute inset-0 opacity-20 mix-blend-overlay"
-                style={{
-                  backgroundImage: `url(${trainerData.photo_url})`,
-                  backgroundSize: 'cover',
-                  backgroundPosition: 'center'
-                }}
-              />
-            )}
-
-            {/* Close Button */}
-            <button
-              onClick={handleClose}
-              className="absolute top-6 right-6 z-50 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white rounded-full p-2.5 transition-all duration-200 hover:rotate-90 ring-1 ring-white/20"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-
-            {/* Profile Info Overlay */}
-            <div className="absolute bottom-0 left-0 right-0 p-8 bg-gradient-to-t from-black/60 to-transparent">
-              <div className="flex items-end gap-6">
-                {/* Profile Picture Container - Overlaps Banner */}
-                <div className="relative -mb-12 shrink-0">
-                  <div className="w-32 h-32 rounded-2xl bg-white p-1 shadow-xl rotate-3 hover:rotate-0 transition-transform duration-300">
-                    <div className="w-full h-full rounded-xl overflow-hidden bg-slate-100 relative group">
-                      {(privacySettings.showPhoto !== false && trainerData.photo_url) ? (
-                        <img
-                          src={trainerData.photo_url}
-                          alt={`${trainerData.first_name} ${trainerData.last_name}`}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-violet-100 to-indigo-100 text-violet-600 text-4xl font-bold">
-                          {trainerData.first_name?.[0]}{trainerData.last_name?.[0]}
-                        </div>
-                      )}
+          {isClassic ? (
+            <div className="relative border-b border-gray-100 flex-shrink-0 bg-white p-6 md:p-8 shrink-0">
+              <div className="absolute top-4 right-4 z-50 flex gap-2">
+                <button
+                  onClick={() => setShowShareModal(true)}
+                  className="rounded-md p-2 hover:bg-gray-50 transition-colors text-gray-400 hover:text-indigo-600 focus:outline-none"
+                  title="Partager le profil"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                  </svg>
+                </button>
+                <button
+                  onClick={handleClose}
+                  className="rounded-md p-2 hover:bg-gray-50 transition-colors text-gray-400 hover:text-gray-600 focus:outline-none"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              
+              <div className="flex items-center gap-6 mt-2">
+                <div className="w-24 h-24 rounded-lg bg-white shadow-sm border border-gray-200 flex-shrink-0 overflow-hidden">
+                  {(privacySettings.showPhoto !== false && trainerData.photo_url) ? (
+                    <img
+                      src={trainerData.photo_url}
+                      alt={`${trainerData.first_name} ${trainerData.last_name}`}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-3xl font-bold bg-blue-50 text-blue-600">
+                      {trainerData.first_name?.[0]}{trainerData.last_name?.[0]}
                     </div>
-                  </div>
+                  )}
                 </div>
-
-                {/* Name and Basic Stats */}
-                <div className="text-white pb-2 flex-1">
-                  <h1 className="text-4xl font-bold mb-2 tracking-tight text-shadow-sm">
+                <div>
+                  <h1 className="text-3xl font-bold text-gray-900 mb-3">
                     {trainerData.first_name} {trainerData.last_name}
                   </h1>
-                  <div className="flex flex-wrap items-center gap-4 text-sm font-medium text-white/90">
+                  <div className="flex flex-wrap items-center gap-3 text-sm font-medium">
                     {privacySettings.showRating !== false && (
-                      <div className="flex items-center gap-1.5 bg-black/20 backdrop-blur-md px-3 py-1 rounded-full border border-white/10">
+                      <div className="flex items-center gap-1.5 bg-gray-50 text-gray-700 px-3 py-1 rounded-md border border-gray-200/50">
                         <span className="text-amber-400">★</span>
                         <span>{trainerData.rating ? Number(trainerData.rating).toFixed(1) : '0.0'}</span>
-                        <span className="text-white/60">({trainerData.total_reviews || 0} avis)</span>
+                        <span className="text-gray-500 font-normal">({trainerData.total_reviews || 0} avis)</span>
                       </div>
                     )}
                     {(privacySettings.showAvailability !== false && trainerData.availability_status) && (
-                      <span className={`px-3 py-1 rounded-full border ${trainerData.availability_status === 'Disponible' || trainerData.availability_status === 'available'
-                        ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-100'
+                      <span className={`px-3 py-1 rounded-md border text-xs font-semibold flex items-center gap-1.5 ${trainerData.availability_status === 'Disponible' || trainerData.availability_status === 'available'
+                        ? 'bg-green-50 border-green-200 text-green-700'
                         : trainerData.availability_status === 'Indéfini' || trainerData.availability_status === 'undefined'
-                          ? 'bg-slate-500/20 border-slate-400/30 text-slate-100'
+                          ? 'bg-gray-50 border-gray-200 text-gray-700'
                           : trainerData.availability_status === 'Partiellement défini' || trainerData.availability_status === 'busy'
-                            ? 'bg-amber-500/20 border-amber-400/30 text-amber-100'
-                            : 'bg-rose-500/20 border-rose-400/30 text-rose-100'
+                            ? 'bg-amber-50 border-amber-200 text-amber-700'
+                            : 'bg-red-50 border-red-200 text-red-700'
                         }`}>
                         {
                           trainerData.availability_status === 'Disponible' || trainerData.availability_status === 'available' ? '● Disponible' :
@@ -320,14 +331,135 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                       </span>
                     )}
                   </div>
+                  
+                  {/* Classic Profile Completion Bar */}
+                  <div className="mt-4 bg-white border border-gray-100 rounded-lg p-3 shadow-sm w-full max-w-sm">
+                    <div className="flex justify-between items-center mb-1.5">
+                      <span className="text-xs font-semibold text-gray-600">Complétion du profil</span>
+                      <span className="text-xs font-bold text-blue-600">{calculateCompletion()}%</span>
+                    </div>
+                    <div className="w-full bg-gray-200 rounded-full h-1.5">
+                      <div className={`h-1.5 rounded-full ${calculateCompletion() === 100 ? 'bg-emerald-500' : 'bg-blue-600'}`} style={{ width: `${calculateCompletion()}%` }}></div>
+                    </div>
+                  </div>
+
                 </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="relative shrink-0 h-64 bg-gradient-to-br from-violet-600 via-indigo-600 to-purple-700 w-full">
+              {/* Abstract Background Pattern */}
+              <div className="absolute inset-0 opacity-20" style={{
+                backgroundImage: 'radial-gradient(circle at 20% 150%, rgba(255,255,255,0.5) 0%, transparent 50%), radial-gradient(circle at 80% -50%, rgba(255,255,255,0.3) 0%, transparent 50%)'
+              }}></div>
+
+              {/* Background Image with Overlay */}
+              {(privacySettings.showPhoto !== false && trainerData.photo_url) && (
+                <div
+                  className="absolute inset-0 opacity-20 mix-blend-overlay"
+                  style={{
+                    backgroundImage: `url(${trainerData.photo_url})`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center'
+                  }}
+                />
+              )}
+
+              {/* Close Button & Share */}
+              <div className="absolute top-6 right-6 z-50 flex gap-3">
+                <button
+                  onClick={() => setShowShareModal(true)}
+                  className="text-white rounded-full p-2.5 transition-all duration-200 ring-1 ring-white/20 bg-white/10 hover:bg-white/20 backdrop-blur-md hover:scale-110"
+                  title="Partager le profil"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                  </svg>
+                </button>
+                <button
+                  onClick={handleClose}
+                  className="text-white rounded-full p-2.5 transition-all duration-200 ring-1 ring-white/20 bg-white/10 hover:bg-white/20 backdrop-blur-md hover:rotate-90"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              {/* Profile Info Overlay */}
+              <div className="absolute bottom-0 left-0 right-0 p-8 bg-gradient-to-t from-black/60 to-transparent">
+                <div className="flex items-end gap-6">
+                  {/* Profile Picture Container - Overlaps Banner */}
+                  <div className="relative -mb-12 shrink-0">
+                    <div className="w-32 h-32 rounded-2xl bg-white p-1 shadow-xl rotate-3 hover:rotate-0 transition-transform duration-300">
+                      <div className="w-full h-full rounded-xl overflow-hidden bg-slate-100 relative group">
+                        {(privacySettings.showPhoto !== false && trainerData.photo_url) ? (
+                          <img
+                            src={trainerData.photo_url}
+                            alt={`${trainerData.first_name} ${trainerData.last_name}`}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-4xl font-bold bg-gradient-to-br from-violet-100 to-indigo-100 text-violet-600">
+                            {trainerData.first_name?.[0]}{trainerData.last_name?.[0]}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Name and Basic Stats */}
+                  <div className="text-white pb-2 flex-1">
+                    <h1 className="text-4xl font-bold mb-2 tracking-tight text-shadow-sm">
+                      {trainerData.first_name} {trainerData.last_name}
+                    </h1>
+                    <div className="flex flex-wrap items-center gap-4 text-sm font-medium text-white/90">
+                      {privacySettings.showRating !== false && (
+                        <div className="flex items-center gap-1.5 bg-black/20 backdrop-blur-md px-3 py-1 rounded-full border border-white/10">
+                          <span className="text-amber-400">★</span>
+                          <span>{trainerData.rating ? Number(trainerData.rating).toFixed(1) : '0.0'}</span>
+                          <span className="text-white/60">({trainerData.total_reviews || 0} avis)</span>
+                        </div>
+                      )}
+                      {(privacySettings.showAvailability !== false && trainerData.availability_status) && (
+                        <span className={`px-3 py-1 rounded-full border ${trainerData.availability_status === 'Disponible' || trainerData.availability_status === 'available'
+                          ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-100'
+                          : trainerData.availability_status === 'Indéfini' || trainerData.availability_status === 'undefined'
+                            ? 'bg-slate-500/20 border-slate-400/30 text-slate-100'
+                            : trainerData.availability_status === 'Partiellement défini' || trainerData.availability_status === 'busy'
+                              ? 'bg-amber-500/20 border-amber-400/30 text-amber-100'
+                              : 'bg-rose-500/20 border-rose-400/30 text-rose-100'
+                          }`}>
+                          {
+                            trainerData.availability_status === 'Disponible' || trainerData.availability_status === 'available' ? '● Disponible' :
+                              trainerData.availability_status === 'Indéfini' || trainerData.availability_status === 'undefined' ? '○ Non défini' :
+                                trainerData.availability_status === 'Partiellement défini' || trainerData.availability_status === 'busy' ? '◍ Partiellement disponible' :
+                                  '○ Non disponible'
+                          }
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Modern Profile Completion Bar */}
+                    <div className="mt-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-3 max-w-sm shadow-sm">
+                      <div className="flex justify-between items-center mb-1.5">
+                        <span className="text-xs font-medium text-white/90">Profil complété</span>
+                        <span className="text-xs font-bold text-white">{calculateCompletion()}%</span>
+                      </div>
+                      <div className="w-full bg-black/30 rounded-full h-1.5 backdrop-blur-sm shadow-inner">
+                        <div className={`h-1.5 rounded-full shadow-sm ${calculateCompletion() === 100 ? 'bg-emerald-400' : 'bg-indigo-300'}`} style={{ width: `${calculateCompletion()}%` }}></div>
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Main Content Area */}
-          <div className="overflow-y-auto flex-1 bg-slate-50/50">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 p-8 pt-16">
+          <div className={`overflow-y-auto flex-1 ${isClassic ? 'bg-white' : 'bg-slate-50/50'}`}>
+            <div className={`grid grid-cols-1 lg:grid-cols-12 gap-8 p-6 md:p-8 ${isClassic ? '' : 'pt-16'}`}>
 
               {/* Left Column - Main Info */}
               <div className="lg:col-span-8 space-y-8">
@@ -759,6 +891,14 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                   )}
                 </div>
 
+                {/* View Full Profile Button */}
+                <button
+                  onClick={() => { handleClose(); navigate(`/formateurs/${trainerData.id}`); }}
+                  className={`w-full font-bold py-3.5 px-4 rounded-xl transition-all duration-200 flex items-center justify-center gap-2 ${isClassic ? 'bg-gray-900 hover:bg-gray-800 text-white shadow-md' : 'bg-gradient-to-r from-gray-900 to-gray-800 hover:from-gray-800 hover:to-gray-700 text-white shadow-lg hover:shadow-xl transform hover:-translate-y-0.5'}`}
+                >
+                  📄 Voir le profil complet →
+                </button>
+
                 {/* Action Buttons */}
                 {user && user.role === 'company' && (
                   <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 sticky top-8">
@@ -768,7 +908,9 @@ const TrainerProfileModal = ({ trainer, documents, reviews, onClose, privacySett
                         onClick={() => setShowInviteForm(!showInviteForm)}
                         disabled={!!invitationStatus}
                         className={`w-full py-3.5 px-4 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center gap-2 ${invitationStatus
-                            ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                          ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                          : isClassic
+                            ? 'bg-blue-600 text-white hover:bg-blue-700 hover:shadow-lg'
                             : 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:shadow-lg hover:shadow-indigo-200 transform hover:-translate-y-0.5'
                           }`}
                       >

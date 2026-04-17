@@ -24,6 +24,7 @@ import opportunitiesRoutes from './routes/opportunities.js';
 import formationOrdersRoutes from './routes/formation-orders.js';
 import organismesRoutes from './routes/organismes.js';
 import runMigrations from './config/migrate.js';
+import { startEmailScheduler } from './utils/emailScheduler.js';
 
 dotenv.config();
 
@@ -88,6 +89,8 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Serve static files from uploads directory
 // Serve static files from uploads directory with proper content-type headers
+import path from 'path';
+const uploadsDir = path.join(process.cwd(), 'uploads');
 app.use('/uploads', (req, res, next) => {
   // Set proper content-type headers for different file types
   const ext = req.path.toLowerCase().split('.').pop();
@@ -101,10 +104,20 @@ app.use('/uploads', (req, res, next) => {
     res.setHeader('Content-Type', 'image/jpeg');
   } else if (ext === 'png') {
     res.setHeader('Content-Type', 'image/png');
+  } else if (ext === 'gif') {
+    res.setHeader('Content-Type', 'image/gif');
+  } else if (ext === 'webp') {
+    res.setHeader('Content-Type', 'image/webp');
+  } else if (ext === 'svg') {
+    res.setHeader('Content-Type', 'image/svg+xml');
+  } else if (ext === 'mp4') {
+    res.setHeader('Content-Type', 'video/mp4');
   }
 
+  // Allow cross-origin access to uploaded files
+  res.setHeader('Access-Control-Allow-Origin', '*');
   next();
-}, express.static('uploads'));
+}, express.static(uploadsDir));
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -156,6 +169,9 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 SERVER RESTARTED AND LISTENING ON 0.0.0.0:${PORT}`);
   console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`🔗 API URL: http://localhost:${PORT}`);
+
+  // Start scheduled email reminders
+  startEmailScheduler();
 });
 
 export default app;

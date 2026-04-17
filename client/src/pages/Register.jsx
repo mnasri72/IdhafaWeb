@@ -215,7 +215,7 @@ const Register = () => {
     if (!formData.statutSocial2) newErrors.statutSocial2 = 'Statut social requis';
     if (!formData.email2.trim()) newErrors.email2 = 'Email requis';
     if (formData.email2 && !formData.email2.includes('@')) newErrors.email2 = 'Email invalide';
-    if (selectedRole !== 'company' && selectedRole !== 'organisme' && !formData.phone2.trim()) {
+    if (selectedRole !== 'company' && selectedRole !== 'organisme' && selectedRole !== 'trainer' && !formData.phone2.trim()) {
       newErrors.phone2 = 'Téléphone requis';
     }
     if (selectedRole !== 'company' && selectedRole !== 'organisme' && !formData.vehicule2) {

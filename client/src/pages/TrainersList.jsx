@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { trainersAPI, trainingsAPI } from '../services/api';
+import api, { trainersAPI, trainingsAPI } from '../services/api';
 import { tunisianCities } from '../data/tunisianCities';
-import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import TrainerProfileModal from '../components/TrainerProfileModal';
 import LockedTrainerProfileModal from '../components/LockedTrainerProfileModal';
@@ -100,6 +99,17 @@ const TrainersList = () => {
       }
     };
     window.addEventListener('profile:refreshed', handler);
+
+    // Parse URL for shared profile
+    const params = new URLSearchParams(window.location.search);
+    const trainerId = params.get('id');
+    if (trainerId && hasAccess) {
+      // Small timeout to let initial fetch start if needed
+      setTimeout(() => {
+        openTrainerProfile(trainerId);
+      }, 500);
+    }
+
     return () => window.removeEventListener('profile:refreshed', handler);
   }, []);
 
@@ -343,7 +353,7 @@ const TrainersList = () => {
               🚀 {t('nav.trainers', 'Formateurs')} & Experts
             </div>
             <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
-              {t('trainers.hero_title', 'Trouver des')} 
+              {t('trainers.hero_title', 'Trouver des')}
               <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-blue-200 to-indigo-200">
                 {t('trainers.hero_title_accent', 'Formateurs Experts')}
               </span>
@@ -376,11 +386,11 @@ const TrainersList = () => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                 </svg>
               </div>
-              
+
               <h2 className="text-4xl md:text-5xl font-black bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mb-6">
                 Contenu Réservé
               </h2>
-              
+
               <div className="max-w-2xl mx-auto mb-10">
                 <p className="text-xl text-gray-700 leading-relaxed mb-4">
                   La liste des formateurs est <strong className="text-indigo-600">réservée aux Entreprises et Formateurs</strong>.
@@ -535,7 +545,7 @@ const TrainersList = () => {
             🚀 {t('nav.trainers', 'Formateurs')} & Experts
           </div>
           <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
-            {t('trainers.hero_title', 'Trouver des')} 
+            {t('trainers.hero_title', 'Trouver des')}
             <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-blue-200 to-indigo-200">
               {t('trainers.hero_title_accent', 'Formateurs Experts')}
             </span>
@@ -546,7 +556,7 @@ const TrainersList = () => {
 
           <div className="flex justify-center flex-wrap gap-6 items-center">
             {isTrainer && (
-              <button 
+              <button
                 onClick={() => navigate('/profile?tab=personal')}
                 className="bg-white text-indigo-900 px-10 py-4 rounded-2xl font-black text-lg hover:scale-105 transition-all shadow-2xl flex items-center gap-2 group"
               >
@@ -556,15 +566,15 @@ const TrainersList = () => {
             )}
 
             {isCompany && (
-                <button 
-                  onClick={() => navigate('/missions')}
-                  className="bg-white text-indigo-900 px-10 py-4 rounded-2xl font-black text-lg hover:scale-105 transition-all shadow-2xl flex items-center gap-2 group"
-                >
-                  <span className="group-hover:rotate-12 transition-transform">🚀</span>
-                  <span>Publier une mission</span>
-                </button>
+              <button
+                onClick={() => navigate('/missions')}
+                className="bg-white text-indigo-900 px-10 py-4 rounded-2xl font-black text-lg hover:scale-105 transition-all shadow-2xl flex items-center gap-2 group"
+              >
+                <span className="group-hover:rotate-12 transition-transform">🚀</span>
+                <span>Publier une mission</span>
+              </button>
             )}
-            
+
             {(isCompany || isTrainer || isAdmin || isModerator) && (
               <div
                 className="group relative flex items-center gap-4 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-yellow-400/20 backdrop-blur-xl px-6 py-4 rounded-2xl border border-amber-300/40 shadow-2xl cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-amber-500/30"
@@ -616,7 +626,7 @@ const TrainersList = () => {
                   </p>
                 </div>
               </div>
-              
+
               {/* View Mode Toggle - Desktop */}
               <div className="hidden md:flex bg-gray-100 p-2 rounded-2xl gap-1 shadow-inner">
                 <button

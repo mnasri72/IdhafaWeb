@@ -2,29 +2,17 @@ import { useState, useEffect } from 'react';
 import api, { BASE_URL } from '../services/api';
 import { useToast } from '../components/ToastContext';
 
+import { useAuth } from '../context/AuthContext';
+
 const LogoManager = () => {
     const toast = useToast();
-    const [logo, setLogo] = useState(null);
+    const { logo, refreshLogo } = useAuth();
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
 
     useEffect(() => {
-        fetchLogo();
+        refreshLogo();
     }, []);
-
-    const fetchLogo = async () => {
-        try {
-            setLoading(true);
-            const res = await api.get('/content/logo');
-            if (res.data.url) {
-                setLogo(res.data.url);
-            }
-        } catch (error) {
-            console.error('Error fetching logo:', error);
-        } finally {
-            setLoading(false);
-        }
-    };
 
     const handleFileChange = async (e) => {
         const file = e.target.files[0];
@@ -53,10 +41,8 @@ const LogoManager = () => {
         try {
             setUploading(true);
             const res = await api.post('/content/logo', { image: base64 });
-            setLogo(res.data.url);
+            await refreshLogo();
             toast.show('Logo mis à jour avec succès', 'success');
-            // Force reload to update logo everywhere (simple solution)
-            // window.location.reload(); 
             // Better: dispatch event or use context. For now, simple state update is fine for this component.
         } catch (error) {
             console.error('Error uploading logo:', error);

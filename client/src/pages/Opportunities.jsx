@@ -224,7 +224,7 @@ const Opportunities = () => {
                         💼 Stages & Emplois
                     </div>
                     <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight drop-shadow-2xl">
-                        Accélérez votre 
+                        Accélérez votre
                         <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-pink-200 via-rose-200 to-fuchsia-200">
                             Carrière
                         </span>
@@ -246,7 +246,7 @@ const Opportunities = () => {
                                 </span>
                             </button>
                         )}
-                        
+
                         {user && (
                             <div className="group relative flex items-center gap-4 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-yellow-400/20 backdrop-blur-xl px-6 py-4 rounded-2xl border border-amber-300/40 shadow-2xl cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-amber-500/30"
                                 onClick={() => setShowBuyCreditsModal(true)}>
@@ -742,7 +742,6 @@ const Opportunities = () => {
 
             {showBuyCreditsModal && (
                 <BuyCreditsModal
-                    show={showBuyCreditsModal}
                     onClose={() => setShowBuyCreditsModal(false)}
                     onSuccess={() => {
                         fetchUserCredits();

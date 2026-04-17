@@ -231,18 +231,7 @@ import { authenticate, checkSubscription, optionalAuthenticate } from '../middle
 const router = express.Router();
 
 // Ensure columns exist
-(async () => {
-  try {
-    await pool.query('ALTER TABLE trainings ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT false');
-    await pool.query('ALTER TABLE trainings ADD COLUMN IF NOT EXISTS sales_count INTEGER DEFAULT 0');
-    // Fix: Add missing columns for hours_per_day and format
-    await pool.query('ALTER TABLE trainings ADD COLUMN IF NOT EXISTS hours_per_day INTEGER DEFAULT 0');
-    await pool.query('ALTER TABLE trainings ADD COLUMN IF NOT EXISTS format VARCHAR(50) DEFAULT \'online\'');
-    console.log('Trainings table columns verified');
-  } catch (e) {
-    console.error('Error verifying training columns:', e);
-  }
-})();
+// Table columns are now verified in migrate.js
 
 // Get my trainings (trainer only)
 router.get('/my-trainings', authenticate, async (req, res) => {
@@ -271,8 +260,8 @@ router.get('/my-trainings', authenticate, async (req, res) => {
 // Get all trainings with filters (public)
 router.get('/', optionalAuthenticate, async (req, res) => {
   try {
-    let { category, level, type, search, filter, learningFormat, page = 1, limit = 12 } = req.query;
-    
+    let { category, level, type, search, filter, learningFormat, publishedByTrainer, page = 1, limit = 12 } = req.query;
+
     // Enforce "formation à la carte" for students
     if (req.user && req.user.role === 'student') {
       type = 'a_la_carte';
@@ -317,6 +306,13 @@ router.get('/', optionalAuthenticate, async (req, res) => {
     if (search && search.trim()) {
       query += ` AND (t.title ILIKE $${paramCount} OR t.description ILIKE $${paramCount})`;
       params.push(`%${search.trim()}%`);
+      paramCount++;
+    }
+
+    // Filter by publisher trainer ID (from trainers table)
+    if (publishedByTrainer) {
+      query += ` AND t.created_by = (SELECT user_id FROM trainers WHERE id = $${paramCount})`;
+      params.push(publishedByTrainer);
       paramCount++;
     }
 
@@ -449,9 +445,18 @@ router.get('/:id', optionalAuthenticate, async (req, res) => {
       };
     });
 
+    // Get sponsoring organisme if any
+    const collaborationResult = await pool.query(`
+      SELECT o.organisme_name, o.logo_url
+      FROM training_collaborations tc
+      JOIN organismes o ON tc.organisme_id = o.id
+      WHERE tc.training_id = $1 AND tc.status = 'accepted'
+    `, [id]);
+
     res.json({
       training: trainingResult.rows[0],
-      trainers
+      trainers,
+      sponsoring_organisme: collaborationResult.rows[0] || null
     });
   } catch (error) {
     console.error('Get training error:', error);
@@ -957,6 +962,216 @@ router.post('/:id/quotation-request', async (req, res) => {
   } catch (error) {
     console.error('Log quotation request error:', error);
     res.status(500).json({ error: 'Failed to log quotation request' });
+  }
+});
+// ═══════════════════════════════════════════════════════════════
+// AI Auto-Fill Formation using xAI Grok
+// ═══════════════════════════════════════════════════════════════
+router.post('/ai-autofill', authenticate, async (req, res) => {
+  try {
+    const { title, categories } = req.body;
+
+    if (!title) {
+      return res.status(400).json({ error: 'Le titre est requis.' });
+    }
+
+    const apiKey = process.env.XAI_API_KEY;
+    if (!apiKey) {
+      return res.status(500).json({ error: 'Clé API xAI non configurée.' });
+    }
+
+    const categoryNames = (categories || []).map(c => c.name).join(', ');
+
+    const prompt = `Tu es un expert en formation professionnelle en Tunisie. À partir du titre de formation suivant, génère les informations complètes pour remplir un formulaire de création de formation.
+
+Titre de la formation: "${title}"
+
+Catégories disponibles (choisis la plus adaptée parmi celles-ci): ${categoryNames || 'Développement Web, DevOps, Intelligence Artificielle, Cybersécurité, Data Science, Cloud Computing, Marketing Digital, Gestion de Projet, Bureautique, Réseaux'}
+
+Réponds UNIQUEMENT en JSON valide, sans commentaires, sans markdown, avec exactement cette structure:
+{
+  "improved_title": "Version améliorée et professionnelle du titre (concis, accrocheur, en français)",
+  "description": "Description courte et professionnelle de la formation (2-3 phrases en français)",
+  "category_name": "Le nom exact de la catégorie la plus adaptée parmi la liste fournie",
+  "level": "beginner ou intermediate ou advanced ou expert",
+  "duration_days": nombre de jours (entier entre 1 et 30),
+  "duration_hours": nombre d'heures total (entier entre 4 et 200),
+  "price": prix en DT (entier entre 100 et 5000),
+  "price_per_day": prix par jour intra-entreprise en DT (entier entre 500 et 3000),
+  "objectives": "Liste d'objectifs séparés par des retours à la ligne, chaque ligne commence par -",
+  "methodology": "Description de la méthodologie pédagogique (2-3 phrases en français)"
+}`;
+
+    console.log('🤖 AI auto-fill for:', title);
+
+    const grokResponse = await fetch('https://api.x.ai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: 'grok-3-mini',
+        messages: [
+          { role: 'system', content: 'Tu es un assistant expert en formation professionnelle. Réponds uniquement en JSON valide.' },
+          { role: 'user', content: prompt }
+        ],
+        temperature: 0.7,
+      }),
+    });
+
+    if (!grokResponse.ok) {
+      const errData = await grokResponse.json().catch(() => ({}));
+      console.error('Grok chat error:', grokResponse.status, errData);
+      return res.status(502).json({ error: 'Erreur du service IA. Réessayez.' });
+    }
+
+    const grokData = await grokResponse.json();
+    let aiText = grokData?.choices?.[0]?.message?.content || '';
+    
+    // Clean markdown code blocks if present
+    aiText = aiText.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
+
+    let aiResult;
+    try {
+      aiResult = JSON.parse(aiText);
+    } catch (parseErr) {
+      console.error('Failed to parse AI response:', aiText.substring(0, 500));
+      return res.status(502).json({ error: "L'IA n'a pas retourné un format valide. Réessayez." });
+    }
+
+    console.log('✅ AI auto-fill completed for:', title);
+
+    res.json({
+      success: true,
+      data: aiResult,
+      message: 'Formulaire rempli avec succès par IA'
+    });
+
+  } catch (error) {
+    console.error('AI auto-fill error:', error);
+    res.status(500).json({ error: 'Erreur lors du remplissage automatique.' });
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// AI Image Generation using xAI Grok (with Pollinations fallback)
+// ═══════════════════════════════════════════════════════════════
+router.post('/generate-image', authenticate, async (req, res) => {
+  try {
+    const { title, description, category, level } = req.body;
+
+    if (!title) {
+      return res.status(400).json({ error: 'Le titre de la formation est requis pour générer une image.' });
+    }
+
+    // Build a rich prompt from formation data
+    const promptParts = [
+      'Professional, modern, visually stunning cover image for an educational training course.',
+      'Clean, high-quality, suitable for a professional training catalog website.',
+      'Do NOT include any text, titles, or words in the image. Only visual elements.',
+      `Course title: "${title}".`,
+    ];
+    if (description) promptParts.push(`Description: "${description}".`);
+    if (category) promptParts.push(`Category: "${category}".`);
+    if (level) promptParts.push(`Level: "${level}".`);
+    promptParts.push('Style: professional, modern, tech-inspired, clean design with subtle gradients, deep blues, purples, teals, and warm accent colors. Evokes professionalism, learning, and growth. 16:9 landscape format.');
+
+    const prompt = promptParts.join(' ');
+    console.log('🎨 Generating AI image via Grok for:', title);
+
+    // ── Try xAI Grok first ──
+    const apiKey = process.env.XAI_API_KEY;
+    if (apiKey) {
+      try {
+        const grokResponse = await fetch('https://api.x.ai/v1/images/generations', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model: 'grok-imagine-image',
+            prompt: prompt,
+            n: 1,
+            response_format: 'b64_json',
+          }),
+        });
+
+        if (grokResponse.ok) {
+          const grokData = await grokResponse.json();
+          const imageB64 = grokData?.data?.[0]?.b64_json;
+          if (imageB64) {
+            const dataUri = `data:image/png;base64,${imageB64}`;
+            console.log('✅ Grok AI image generated successfully for:', title);
+            return res.json({
+              success: true,
+              image_data: dataUri,
+              message: 'Image générée avec succès par Grok AI'
+            });
+          }
+          // If b64 not found, try URL format
+          const imageUrl = grokData?.data?.[0]?.url;
+          if (imageUrl) {
+            const imgResponse = await fetch(imageUrl);
+            if (imgResponse.ok) {
+              const arrayBuffer = await imgResponse.arrayBuffer();
+              const buffer = Buffer.from(arrayBuffer);
+              const base64 = buffer.toString('base64');
+              const contentType = imgResponse.headers.get('content-type') || 'image/png';
+              const dataUri = `data:${contentType};base64,${base64}`;
+              console.log('✅ Grok AI image generated (URL) for:', title, `(${Math.round(buffer.length / 1024)}KB)`);
+              return res.json({
+                success: true,
+                image_data: dataUri,
+                message: 'Image générée avec succès par Grok AI'
+              });
+            }
+          }
+        } else {
+          const errData = await grokResponse.json().catch(() => ({}));
+          console.warn('⚠️ Grok API error:', grokResponse.status, errData?.error?.message || '');
+        }
+      } catch (grokErr) {
+        console.warn('⚠️ Grok API failed, falling back to Pollinations:', grokErr.message);
+      }
+    }
+
+    // ── Fallback: Pollinations.ai (free) ──
+    console.log('🔄 Falling back to Pollinations.ai for:', title);
+    const encodedPrompt = encodeURIComponent(prompt);
+    const seed = Math.floor(Math.random() * 999999);
+    const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=1024&height=576&seed=${seed}&nologo=true&model=flux`;
+
+    const response = await fetch(pollinationsUrl, {
+      redirect: 'follow',
+      headers: { 'Accept': 'image/*' }
+    });
+
+    if (!response.ok) {
+      console.error('Pollinations API error:', response.status);
+      return res.status(502).json({
+        error: `Erreur du service de génération d'image (${response.status}). Réessayez.`
+      });
+    }
+
+    const arrayBuffer = await response.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+    const base64 = buffer.toString('base64');
+    const contentType = response.headers.get('content-type') || 'image/jpeg';
+    const dataUri = `data:${contentType};base64,${base64}`;
+
+    console.log('✅ Pollinations image generated for:', title, `(${Math.round(buffer.length / 1024)}KB)`);
+
+    res.json({
+      success: true,
+      image_data: dataUri,
+      message: 'Image générée avec succès par IA'
+    });
+
+  } catch (error) {
+    console.error('AI image generation error:', error);
+    res.status(500).json({ error: 'Erreur lors de la génération de l\'image IA. Réessayez.' });
   }
 });
 

@@ -134,8 +134,8 @@ router.get('/requests/received', authenticate, async (req, res) => {
         cr.*,
         c.company_name,
         c.domain as company_domain,
-        c.email as company_email,
-        c.phone as company_phone,
+        c.email_1 as company_email,
+        c.phone_1 as company_phone,
         u.first_name as company_contact_first_name,
         u.last_name as company_contact_last_name
        FROM collaboration_requests cr
@@ -173,13 +173,14 @@ router.get('/requests/sent', authenticate, async (req, res) => {
     const result = await pool.query(
       `SELECT 
         cr.*,
-        t.first_name as trainer_first_name,
-        t.last_name as trainer_last_name,
-        t.email as trainer_email,
-        t.phone as trainer_phone,
+        u.first_name as trainer_first_name,
+        u.last_name as trainer_last_name,
+        u.email as trainer_email,
+        u.phone as trainer_phone,
         t.specialties as trainer_specialties
        FROM collaboration_requests cr
        JOIN trainers t ON cr.trainer_id = t.id
+       JOIN users u ON t.user_id = u.id
        WHERE cr.company_id = $1
        ORDER BY cr.created_at DESC`,
       [company_id]
@@ -241,7 +242,7 @@ router.patch('/requests/:id/status', authenticate, async (req, res) => {
     // Handle Conversation Creation and Initial Message
     if (status === 'accepted') {
       const { message, createConversation } = req.body;
-      
+
       if (createConversation || (message && message.trim())) {
         try {
           // Check if conversation already exists
@@ -268,7 +269,7 @@ router.patch('/requests/:id/status', authenticate, async (req, res) => {
               'INSERT INTO messages (conversation_id, sender_id, content) VALUES ($1, $2, $3)',
               [conversationId, userId, message.trim()]
             );
-            
+
             // Update conversation updated_at
             await pool.query(
               'UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = $1',
@@ -610,6 +611,188 @@ router.delete('/availability/:id', authenticate, async (req, res) => {
   } catch (error) {
     console.error('Error deleting availability:', error);
     res.status(500).json({ error: 'Failed to delete availability' });
+  }
+});
+
+// ==================== TRAINING COLLABORATIONS (OF <-> Trainer) ====================
+
+// Organisme: Send collaboration request to trainer for a training
+router.post('/training-requests', authenticate, async (req, res) => {
+  try {
+    const { training_id, trainer_id, message } = req.body;
+    const userId = req.user.id;
+
+    // Get organisme_id from user
+    const organismeResult = await pool.query(
+      'SELECT id, organisme_name FROM organismes WHERE user_id = $1',
+      [userId]
+    );
+
+    if (organismeResult.rows.length === 0) {
+      return res.status(403).json({ error: 'Only training organizations can send collaboration requests' });
+    }
+
+    const organisme_id = organismeResult.rows[0].id;
+    const organismeName = organismeResult.rows[0].organisme_name;
+
+    // Check if training exists and is published by this trainer
+    const trainingCheck = await pool.query(
+      'SELECT t.title FROM trainings t JOIN training_trainers tt ON t.id = tt.training_id WHERE t.id = $1 AND tt.trainer_id = $2',
+      [training_id, trainer_id]
+    );
+
+    if (trainingCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Training not found or not published by this trainer' });
+    }
+
+    const trainingTitle = trainingCheck.rows[0].title;
+
+    // Check if request already exists
+    const existingResult = await pool.query(
+      'SELECT id FROM training_collaborations WHERE training_id = $1 AND organisme_id = $2 AND trainer_id = $3',
+      [training_id, organisme_id, trainer_id]
+    );
+
+    if (existingResult.rows.length > 0) {
+      return res.status(400).json({ error: 'Une demande existe déjà pour cette formation' });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO training_collaborations (training_id, organisme_id, trainer_id, message)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [training_id, organisme_id, trainer_id, message]
+    );
+
+    // Get trainer's user_id for notification
+    const trainerUserResult = await pool.query(
+      'SELECT user_id FROM trainers WHERE id = $1',
+      [trainer_id]
+    );
+
+    if (trainerUserResult.rows.length > 0) {
+      const trainerUserId = trainerUserResult.rows[0].user_id;
+
+      await createNotification(
+        trainerUserId,
+        'training_collaboration_request',
+        'Nouvelle proposition de collaboration',
+        `${organismeName} souhaite collaborer avec vous pour la formation: ${trainingTitle}`,
+        {
+          collaborationId: result.rows[0].id,
+          trainingId: training_id,
+          organismeId: organisme_id,
+          trainingTitle: trainingTitle
+        }
+      );
+    }
+
+    res.status(201).json({ collaboration: result.rows[0] });
+  } catch (error) {
+    console.error('Error creating training collaboration:', error);
+    res.status(500).json({ error: 'Failed to send collaboration request' });
+  }
+});
+
+// Trainer/Organisme: Get collaboration requests
+router.get('/training-requests', authenticate, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { role } = req.user;
+
+    let query = '';
+    let params = [userId];
+
+    if (role === 'trainer') {
+      query = `
+        SELECT tc.*, t.title as training_title, o.organisme_name, o.logo_url as organisme_logo
+        FROM training_collaborations tc
+        JOIN trainings t ON tc.training_id = t.id
+        JOIN organismes o ON tc.organisme_id = o.id
+        JOIN trainers tr ON tc.trainer_id = tr.id
+        WHERE tr.user_id = $1
+        ORDER BY tc.created_at DESC
+      `;
+    } else if (role === 'organisme') {
+      query = `
+        SELECT tc.*, t.title as training_title, u.first_name as trainer_first_name, u.last_name as trainer_last_name
+        FROM training_collaborations tc
+        JOIN trainings t ON tc.training_id = t.id
+        JOIN organismes o ON tc.organisme_id = o.id
+        JOIN trainers tr ON tc.trainer_id = tr.id
+        JOIN users u ON tr.user_id = u.id
+        WHERE o.user_id = $1
+        ORDER BY tc.created_at DESC
+      `;
+    } else {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const result = await pool.query(query, params);
+    res.json({ collaborations: result.rows });
+  } catch (error) {
+    console.error('Error fetching training collaborations:', error);
+    res.status(500).json({ error: 'Failed to fetch collaborations' });
+  }
+});
+
+// Trainer: Update collaboration status
+router.patch('/training-requests/:id/status', authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    const userId = req.user.id;
+
+    if (!['accepted', 'rejected'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
+
+    // Check if trainer owns this request
+    const checkResult = await pool.query(
+      `SELECT tc.*, t.title as training_title, o.user_id as organisme_user_id, tr.first_name, tr.last_name
+       FROM training_collaborations tc
+       JOIN trainers tr ON tc.trainer_id = tr.id
+       JOIN trainings t ON tc.training_id = t.id
+       JOIN organismes o ON tc.organisme_id = o.id
+       WHERE tc.id = $1 AND tr.user_id = $2`,
+      [id, userId]
+    );
+
+    if (checkResult.rows.length === 0) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    const collaboration = checkResult.rows[0];
+
+    const result = await pool.query(
+      'UPDATE training_collaborations SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING *',
+      [status, id]
+    );
+
+    // Create notification for organisme
+    const trainerName = `${collaboration.first_name} ${collaboration.last_name}`;
+    await createNotification(
+      collaboration.organisme_user_id,
+      'training_collaboration_status',
+      status === 'accepted' ? 'Collaboration Acceptée!' : 'Collaboration Refusée',
+      `${trainerName} a ${status === 'accepted' ? 'accepté' : 'refusé'} votre proposition pour la formation: ${collaboration.training_title}`,
+      {
+        collaborationId: id,
+        status: status,
+        trainingTitle: collaboration.training_title
+      }
+    );
+
+    // Create chat conversation if accepted
+    if (status === 'accepted') {
+      // We can reusable the existing chat system here
+      // ... existing chat logic ...
+    }
+
+    res.json({ collaboration: result.rows[0] });
+  } catch (error) {
+    console.error('Error updating collaboration status:', error);
+    res.status(500).json({ error: 'Failed to update status' });
   }
 });
 

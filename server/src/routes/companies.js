@@ -9,6 +9,109 @@ import { sendMail } from '../utils/emailService.js';
 
 const router = express.Router();
 
+// Ensure companies table exists
+const ensureCompaniesTable = async () => {
+  try {
+    // First create the table if it doesn't exist
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS companies (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        company_name VARCHAR(255) NOT NULL,
+        fiscal_id VARCHAR(50) UNIQUE NOT NULL,
+        logo_url VARCHAR(500),
+        nom_utilisateur VARCHAR(255),
+        domain VARCHAR(255),
+        domaine_activites VARCHAR(255),
+        address_1 VARCHAR(500),
+        address_2 VARCHAR(500),
+        phone_1 VARCHAR(20),
+        phone_2 VARCHAR(20),
+        email_1 VARCHAR(255),
+        email_2 VARCHAR(255),
+        responsible_name VARCHAR(255),
+        responsible_title VARCHAR(255),
+        responsible_email VARCHAR(255),
+        responsible_phone VARCHAR(20),
+        company_type VARCHAR(100)[],
+        statut_abonnement VARCHAR(100) DEFAULT 'Test Gratuit',
+        consultations_restantes_formateur_detail INTEGER DEFAULT 10,
+        communications_restantes_formateur INTEGER DEFAULT 10,
+        consultations_restantes_appels_offres INTEGER DEFAULT 10,
+        date_fin_abonnement_gratuit DATE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    // Add missing columns if they don't exist
+    const columnsToAdd = [
+      'nom_utilisateur VARCHAR(255)',
+      'domaine_activites VARCHAR(255)',
+      'phone_1 VARCHAR(20)',
+      'phone_2 VARCHAR(20)',
+      'email_1 VARCHAR(255)',
+      'email_2 VARCHAR(255)',
+      'responsible_name VARCHAR(255)',
+      'responsible_title VARCHAR(255)',
+      'responsible_email VARCHAR(255)',
+      'responsible_phone VARCHAR(20)',
+      'company_type VARCHAR(100)[]',
+      'statut_abonnement VARCHAR(100) DEFAULT \'Test Gratuit\'',
+      'consultations_restantes_formateur_detail INTEGER DEFAULT 10',
+      'communications_restantes_formateur INTEGER DEFAULT 10',
+      'consultations_restantes_appels_offres INTEGER DEFAULT 10',
+      'date_fin_abonnement_gratuit DATE'
+    ];
+
+    for (const columnDef of columnsToAdd) {
+      const columnName = columnDef.split(' ')[0];
+      try {
+        await pool.query(`ALTER TABLE companies ADD COLUMN IF NOT EXISTS ${columnDef}`);
+        console.log(`✓ Added column ${columnName} to companies table`);
+      } catch (error) {
+        // Column might already exist or other error
+        console.log(`Note: Column ${columnName} check:`, error.message.substring(0, 50));
+      }
+    }
+
+    // Subscription plan columns on users table
+    const planColumns = [
+      'subscription_plan VARCHAR(20)',
+      'plan_expires_at TIMESTAMP',
+      'daily_views_used INTEGER DEFAULT 0',
+      'daily_views_reset_date DATE'
+    ];
+    for (const col of planColumns) {
+      try {
+        await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ${col}`);
+      } catch (e) { /* already exists */ }
+    }
+
+  } catch (error) {
+    console.warn('Companies table setup error:', error.message);
+  }
+};
+
+const ensureConsultationRequestsTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS consultation_requests (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        subject VARCHAR(255) NOT NULL,
+        message TEXT NOT NULL,
+        preferred_date DATE,
+        status VARCHAR(50) DEFAULT 'pending',
+        admin_response TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+  } catch (error) {
+    console.warn('Consultation requests table may already exist:', error.message);
+  }
+};
+
 // Ensure company_orders table exists
 const ensureCompanyOrdersTable = async () => {
   try {
@@ -43,6 +146,7 @@ router.post('/credits/buy', authenticate, async (req, res) => {
     try {
       await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS credit_amount INTEGER');
       await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS payment_method VARCHAR(50)');
+      await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS plan_type VARCHAR(20)'); // 'basic' | 'premium'
 
       // Referral System Columns
       await pool.query('ALTER TABLE companies ADD COLUMN IF NOT EXISTS referral_code VARCHAR(50) UNIQUE');
@@ -111,35 +215,40 @@ router.post('/credits/buy', authenticate, async (req, res) => {
       } else {
         return res.status(400).json({ error: 'Invalid credit amount' });
       }
+    } else if (packType === 'plan_basic') {
+      packName = 'Abonnement Basic (Mensuel)';
+      amount = 150.00;
+    } else if (packType === 'plan_premium') {
+      packName = 'Abonnement Premium (Mensuel)';
+      amount = 350.00;
+    } else {
+      return res.status(400).json({ error: 'Invalid pack type' });
     }
 
-    // Ensure trainer_id column exists in company_orders
-    try {
-      await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS trainer_id INTEGER REFERENCES trainers(id)');
-      await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS user_role VARCHAR(20)');
-      await pool.query('ALTER TABLE company_orders ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id)');
-    } catch (e) { console.log('Columns likely exist'); }
+    const planType = packType === 'plan_basic' ? 'basic' : packType === 'plan_premium' ? 'premium' : null;
+
+    // Table columns are verified in migrate.js
 
     // Insert order with correct ID column based on role
     let orderRes;
     if (req.user.role === 'company') {
       orderRes = await pool.query(
-        `INSERT INTO company_orders (company_id, order_reference, pack_name, amount, credit_amount, payment_method, user_role)
-         VALUES ($1, $2, $3, $4, $5, $6, 'company') RETURNING *`,
-        [entityId, orderReference, packName, amount, finalCreditAmount, paymentMethod]
+        `INSERT INTO company_orders (company_id, order_reference, pack_name, amount, credit_amount, payment_method, user_role, plan_type)
+         VALUES ($1, $2, $3, $4, $5, $6, 'company', $7) RETURNING *`,
+        [entityId, orderReference, packName, amount, finalCreditAmount, paymentMethod, planType]
       );
     } else if (req.user.role === 'trainer') {
       orderRes = await pool.query(
-        `INSERT INTO company_orders (trainer_id, order_reference, pack_name, amount, credit_amount, payment_method, user_role)
-         VALUES ($1, $2, $3, $4, $5, $6, 'trainer') RETURNING *`,
-        [entityId, orderReference, packName, amount, finalCreditAmount, paymentMethod]
+        `INSERT INTO company_orders (trainer_id, order_reference, pack_name, amount, credit_amount, payment_method, user_role, plan_type)
+         VALUES ($1, $2, $3, $4, $5, $6, 'trainer', $7) RETURNING *`,
+        [entityId, orderReference, packName, amount, finalCreditAmount, paymentMethod, planType]
       );
     } else {
       // Student - use user_id column
       orderRes = await pool.query(
-        `INSERT INTO company_orders (user_id, order_reference, pack_name, amount, credit_amount, payment_method, user_role)
-         VALUES ($1, $2, $3, $4, $5, $6, 'student') RETURNING *`,
-        [req.user.id, orderReference, packName, amount, finalCreditAmount, paymentMethod]
+        `INSERT INTO company_orders (user_id, order_reference, pack_name, amount, credit_amount, payment_method, user_role, plan_type)
+         VALUES ($1, $2, $3, $4, $5, $6, 'student', $7) RETURNING *`,
+        [req.user.id, orderReference, packName, amount, finalCreditAmount, paymentMethod, planType]
       );
     }
 
@@ -285,6 +394,53 @@ router.get('/credits/info', authenticate, async (req, res) => {
   }
 });
 
+// GET /api/companies/credits/plan-info - returns active plan status
+router.get('/credits/plan-info', authenticate, async (req, res) => {
+  try {
+    const userRes = await pool.query(
+      'SELECT subscription_plan, plan_expires_at, daily_views_used, daily_views_reset_date FROM users WHERE id = $1',
+      [req.user.id]
+    );
+    const user = userRes.rows[0];
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    let activePlan = null;
+    let planExpiresAt = null;
+    let dailyViewsUsed = 0;
+    let dailyViewsLimit = 0;
+
+    if (user.subscription_plan && user.plan_expires_at && new Date(user.plan_expires_at) > new Date()) {
+      activePlan = user.subscription_plan; // 'basic' or 'premium'
+      planExpiresAt = user.plan_expires_at;
+
+      if (activePlan === 'basic') {
+        dailyViewsLimit = 20;
+        // Reset daily views if date changed
+        const today = new Date().toISOString().split('T')[0];
+        if (!user.daily_views_reset_date || user.daily_views_reset_date.toISOString().split('T')[0] !== today) {
+          dailyViewsUsed = 0;
+        } else {
+          dailyViewsUsed = user.daily_views_used || 0;
+        }
+      } else if (activePlan === 'premium') {
+        dailyViewsLimit = -1; // unlimited
+        dailyViewsUsed = 0;
+      }
+    }
+
+    res.json({
+      activePlan,
+      planExpiresAt,
+      dailyViewsUsed,
+      dailyViewsLimit,
+      dailyViewsRemaining: dailyViewsLimit === -1 ? -1 : Math.max(0, dailyViewsLimit - dailyViewsUsed)
+    });
+  } catch (error) {
+    console.error('Error fetching plan info:', error);
+    res.status(500).json({ error: 'Failed to fetch plan info' });
+  }
+});
+
 // Configure multer for logo uploads
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -317,95 +473,51 @@ const upload = multer({
   }
 });
 
-// Ensure companies table exists
-const ensureCompaniesTable = async () => {
+
+
+// Get referral stats
+router.get('/referral-stats', authenticate, async (req, res) => {
   try {
-    // First create the table if it doesn't exist
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS companies (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-        company_name VARCHAR(255) NOT NULL,
-        fiscal_id VARCHAR(50) UNIQUE NOT NULL,
-        logo_url VARCHAR(500),
-        nom_utilisateur VARCHAR(255),
-        domain VARCHAR(255),
-        domaine_activites VARCHAR(255),
-        address_1 VARCHAR(500),
-        address_2 VARCHAR(500),
-        phone_1 VARCHAR(20),
-        phone_2 VARCHAR(20),
-        email_1 VARCHAR(255),
-        email_2 VARCHAR(255),
-        responsible_name VARCHAR(255),
-        responsible_title VARCHAR(255),
-        responsible_email VARCHAR(255),
-        responsible_phone VARCHAR(20),
-        company_type VARCHAR(100)[],
-        statut_abonnement VARCHAR(100) DEFAULT 'Test Gratuit',
-        consultations_restantes_formateur_detail INTEGER DEFAULT 10,
-        communications_restantes_formateur INTEGER DEFAULT 10,
-        consultations_restantes_appels_offres INTEGER DEFAULT 10,
-        date_fin_abonnement_gratuit DATE,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    // Add missing columns if they don't exist
-    const columnsToAdd = [
-      'nom_utilisateur VARCHAR(255)',
-      'domaine_activites VARCHAR(255)',
-      'phone_1 VARCHAR(20)',
-      'phone_2 VARCHAR(20)',
-      'email_1 VARCHAR(255)',
-      'email_2 VARCHAR(255)',
-      'responsible_name VARCHAR(255)',
-      'responsible_title VARCHAR(255)',
-      'responsible_email VARCHAR(255)',
-      'responsible_phone VARCHAR(20)',
-      'company_type VARCHAR(100)[]',
-      'statut_abonnement VARCHAR(100) DEFAULT \'Test Gratuit\'',
-      'consultations_restantes_formateur_detail INTEGER DEFAULT 10',
-      'communications_restantes_formateur INTEGER DEFAULT 10',
-      'consultations_restantes_appels_offres INTEGER DEFAULT 10',
-      'date_fin_abonnement_gratuit DATE'
-    ];
-
-    for (const columnDef of columnsToAdd) {
-      const columnName = columnDef.split(' ')[0];
-      try {
-        await pool.query(`ALTER TABLE companies ADD COLUMN IF NOT EXISTS ${columnDef}`);
-        console.log(`✓ Added column ${columnName} to companies table`);
-      } catch (error) {
-        // Column might already exist or other error
-        console.log(`Note: Column ${columnName} check:`, error.message.substring(0, 50));
-      }
+    if (req.user.role !== 'company') {
+      return res.status(403).json({ error: 'Only companies can check referral stats' });
     }
 
-  } catch (error) {
-    console.warn('Companies table setup error:', error.message);
-  }
-};
+    const companyRes = await pool.query('SELECT id, referral_code, user_id FROM companies WHERE user_id = $1', [req.user.id]);
+    if (companyRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+    const company = companyRes.rows[0];
 
-const ensureConsultationRequestsTable = async () => {
-  try {
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS consultation_requests (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        subject VARCHAR(255) NOT NULL,
-        message TEXT NOT NULL,
-        preferred_date DATE,
-        status VARCHAR(50) DEFAULT 'pending',
-        admin_response TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
+    // Ensure referral code exists
+    if (!company.referral_code) {
+      const newCode = 'REF-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+      await pool.query('UPDATE companies SET referral_code = $1 WHERE id = $2', [newCode, company.id]);
+      company.referral_code = newCode;
+    }
+
+    // Count referrals
+    const referralsRes = await pool.query(
+      `SELECT COUNT(*) as count FROM users WHERE referred_by = $1`,
+      [company.user_id]
+    );
+
+    // Calculate total earned credits from referrals
+    const earningsRes = await pool.query(
+      `SELECT COALESCE(SUM(amount), 0) as total FROM credit_transactions 
+       WHERE company_id = $1 AND description LIKE 'Parrainage%'`,
+      [company.id]
+    );
+
+    res.json({
+      referral_code: company.referral_code,
+      total_referrals: parseInt(referralsRes.rows[0].count),
+      earned_credits: parseInt(earningsRes.rows[0].total)
+    });
   } catch (error) {
-    console.warn('Consultation requests table may already exist:', error.message);
+    console.error('Referral stats error:', error);
+    res.status(500).json({ error: 'Failed to fetch referral stats' });
   }
-};
+});
 
 // Get company profile
 router.get('/profile', authenticate, async (req, res) => {
@@ -432,11 +544,8 @@ router.get('/profile', authenticate, async (req, res) => {
       return res.json({ company: userResult.rows[0] });
     }
 
-    // Fix logo URL port if needed
+    // Logo URL is typically relative or handled by the frontend BASE_URL config
     const company = result.rows[0];
-    if (company.logo_url && company.logo_url.includes('localhost:5001')) {
-      company.logo_url = company.logo_url.replace('localhost:5001', 'localhost:5000');
-    }
 
     res.json({ company });
   } catch (error) {
@@ -542,21 +651,49 @@ router.get('/history', authenticate, async (req, res) => {
     // 6) Aggregated subscription info
     const userRes = await pool.query('SELECT subscription_status, subscription_expires_at FROM users WHERE id = $1', [req.user.id]);
 
-    res.json({
-      company: {
-        id: company.id,
-        user_id: company.user_id,
-        company_name: company.company_name
-      },
-      subscription: userRes.rows[0] || {},
-      trainersConsulted: trainersConsultedRes.rows,
-      trainingsConsulted: trainingsConsultedRes.rows,
-      tendersConsulted: tendersConsultedRes.rows,
-      invitationsSent: invitationsSentRes.rows,
-      consultationRequests: consultationRequestsRes.rows,
-      tenders: tendersRes.rows,
-      profileViews: profileViewsRes.rows
-    });
+    // Build flattened history array
+    const history = [
+      ...trainersConsultedRes.rows.map(r => ({
+        date: r.viewed_at,
+        action: 'Consultation Formateur',
+        details: `Formateur: ${r.first_name} ${r.last_name}`
+      })),
+      ...trainingsConsultedRes.rows.map(r => ({
+        date: r.viewed_at,
+        action: 'Consultation Formation',
+        details: `Formation: ${r.title}`
+      })),
+      ...tendersConsultedRes.rows.map(r => ({
+        date: r.viewed_at,
+        action: 'Consultation Appel d\'offre',
+        details: `Appel d'offre: ${r.title}`
+      })),
+      ...invitationsSentRes.rows.map(r => ({
+        date: r.created_at,
+        action: 'Invitation envoyée',
+        details: `À: ${r.first_name || '—'} ${r.last_name || '—'} ${r.receiver_company ? `(${r.receiver_company})` : ''}`
+      })),
+      ...consultationRequestsRes.rows.map(r => ({
+        date: r.created_at,
+        action: 'Demande de consultation',
+        details: `Sujet: ${r.subject}`
+      })),
+      ...tendersRes.rows.map(r => ({
+        date: r.created_at,
+        action: 'Appel d\'offre publié',
+        details: `Titre: ${r.title}`
+      })),
+      ...profileViewsRes.rows.map(r => ({
+        date: r.viewed_at,
+        action: 'Visite de profil',
+        details: `Visiteur: ${r.first_name || 'Anonyme'} ${r.last_name || ''} (${r.role || '—'})`
+      }))
+    ];
+
+    // Sort by date descending
+    history.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    res.json(history);
   } catch (error) {
     console.error('Error fetching company history:', error);
     res.status(500).json({ error: 'Failed to fetch company history' });
@@ -1007,49 +1144,5 @@ router.get('/:id', authenticate, async (req, res) => {
   }
 });
 
-// Get referral stats
-router.get('/referral-stats', authenticate, async (req, res) => {
-  try {
-    if (req.user.role !== 'company') {
-      return res.status(403).json({ error: 'Only companies can check referral stats' });
-    }
-
-    const companyRes = await pool.query('SELECT id, referral_code FROM companies WHERE user_id = $1', [req.user.id]);
-    if (companyRes.rows.length === 0) {
-      return res.status(404).json({ error: 'Company not found' });
-    }
-    const company = companyRes.rows[0];
-
-    // Ensure referral code exists
-    if (!company.referral_code) {
-      const newCode = 'REF-' + Math.random().toString(36).substr(2, 6).toUpperCase();
-      await pool.query('UPDATE companies SET referral_code = $1 WHERE id = $2', [newCode, company.id]);
-      company.referral_code = newCode;
-    }
-
-    // Count referrals
-    const referralsRes = await pool.query(
-      `SELECT COUNT(*) as count FROM users WHERE referred_by = $1`,
-      [company.id]
-    );
-
-    // Calculate total earned credits from referrals (10 per referral)
-    // We can also query credit_transactions for precise history
-    const earningsRes = await pool.query(
-      `SELECT COALESCE(SUM(amount), 0) as total FROM credit_transactions 
-       WHERE company_id = $1 AND description LIKE 'Parrainage%'`,
-      [company.id]
-    );
-
-    res.json({
-      referral_code: company.referral_code,
-      total_referrals: parseInt(referralsRes.rows[0].count),
-      earned_credits: parseInt(earningsRes.rows[0].total)
-    });
-  } catch (error) {
-    console.error('Referral stats error:', error);
-    res.status(500).json({ error: 'Failed to fetch referral stats' });
-  }
-});
 
 export default router;
